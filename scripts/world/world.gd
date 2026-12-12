@@ -1,6 +1,6 @@
 extends Node3D
 ## World root: builds the Primeval Forest from the fixed seed, restores the save, autosaves.
-## Dev args: --skip-title, --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
+## Dev args: --skip-title, --place=x,z,tx,tz, --trace=<path>, --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
 
 const AUTOSAVE_SEC := 60.0
 
@@ -81,6 +81,13 @@ func _dev_args(args: PackedStringArray) -> void:
 			var at: Vector3 = $Discoveries.position_of(StringName(a.substr(14)))
 			if at != Vector3.INF:
 				player.place_at(Vector3(at.x + 2.0, gen.height_at(at.x + 2.0, at.z) + 0.3, at.z))
+		elif a.begins_with("--place="): # stand at x,z facing toward tx,tz
+			var v := a.substr(8).split_floats(",")
+			player.place_at(Vector3(v[0], gen.height_at(v[0], v[1]) + 0.3, v[1]))
+			$CameraRig.global_position = player.global_position
+			$CameraRig.yaw = atan2(-(v[2] - v[0]), -(v[3] - v[1]))
+		elif a.begins_with("--trace="): # log player state twice a second
+			_trace.call_deferred(a.substr(8))
 		elif a.begins_with("--cam=") or a.begins_with("--camrel="):
 			var rel := a.begins_with("--camrel=")
 			var v := a.substr(9 if rel else 6).split_floats(",")
@@ -93,6 +100,19 @@ func _dev_args(args: PackedStringArray) -> void:
 			cam.global_position = Vector3(v[0], v[1], v[2])
 			cam.look_at(Vector3(v[3], v[4], v[5]))
 			cam.make_current()
+
+## Dev: write player position / swimming / stamina / on-floor every 0.5 s until quit.
+func _trace(path: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	var ap: AnimationPlayer = player.model.find_child("AnimationPlayer", true, false)
+	f.store_line("anims: %s" % [ap.get_animation_list() if ap else []])
+	while is_inside_tree():
+		f.store_line("%.1f pos=%s ground=%.2f swim=%s floor=%s stamina=%.1f" % [Time.get_ticks_msec() / 1000.0,
+			player.global_position.snappedf(0.01), gen.height_at(player.global_position.x, player.global_position.z),
+			player.swimming, player.is_on_floor(), player.stamina.value]
+			+ (" anim=%s" % ap.current_animation if ap else ""))
+		f.flush()
+		await get_tree().create_timer(0.5).timeout
 
 ## Dev: hop near each landmark, walk toward it for 8s, record whether the player ever fell through the ground.
 func _tour(log_path: String) -> void:

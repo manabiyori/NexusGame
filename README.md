@@ -17,6 +17,7 @@
 | 移動 | WASD | 左スティック |
 | カメラ | マウス | 右スティック |
 | 走る（スタミナ消費） | Shift | 左スティック押し込み |
+| 泳ぐ（深い水に入ると自動。スタミナが尽きると岸へ戻る） | 移動と同じ／Shift で速く | 移動と同じ |
 | ジャンプ | Space | A |
 | 調べる | E | X |
 | 地図 | M | Back |
@@ -34,6 +35,6 @@
 - 確認用の起動オプション（`--` の後に指定）:
   `--quality=low|high` `--time=0..1` `--freeze-time` `--reset-save` `--teleport-to=<発見ID>`
   `--shot=<png> --delay=<秒>` `--fps-log=<txt>` `--press=action@開始-終了,...` `--tour=<log>`
-  `--cam=x,y,z,tx,ty,tz` `--camrel=...`（高さは地面からの相対）`--title-action=new|continue` `--skip-title`（タイトルを飛ばす） `--no-capture`
+  `--cam=x,y,z,tx,ty,tz` `--camrel=...`（高さは地面からの相対）`--title-action=new|continue` `--skip-title`（タイトルを飛ばす） `--place=x,z,tx,tz`（その場所に立たせる） `--trace=<path>`（主人公の状態を記録） `--no-capture`
 - 設計書・計画: `デスクトップ\ゲーム開発\PROJECT_NEXUS\docs\`
 - 素材の出典: `CREDITS.md`
