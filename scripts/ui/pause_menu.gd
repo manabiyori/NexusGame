@@ -3,6 +3,7 @@ extends CanvasLayer
 
 signal quality_changed(level: Quality.Level)
 signal save_requested
+signal title_requested
 
 var _box: VBoxContainer
 var _quality_btn: Button
@@ -64,4 +65,5 @@ func _to_title() -> void:
 	save_requested.emit()
 	get_tree().paused = false
 	UiState.set_overlay(self, false)
-	get_tree().change_scene_to_file("res://scenes/title.tscn")
+	visible = false
+	title_requested.emit()

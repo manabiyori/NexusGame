@@ -41,7 +41,7 @@ func _physics_process(_delta: float) -> void:
 	if player == null:
 		return
 	_target = InteractionPicker.pick(player.global_position, discoverables(), Discovery) as Discoverable
-	if _target:
+	if _target and player.input_enabled:
 		prompt.show_prompt(_target.radius > Discoverable.RADIUS)
 	else:
 		prompt.visible = false

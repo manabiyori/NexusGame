@@ -12,6 +12,7 @@ func _ready() -> void:
 				var p := part.split("@")
 				var r := p[1].split("-")
 				_plan.append([p[0], r[0].to_float(), r[1].to_float(), false])
+	process_mode = Node.PROCESS_MODE_ALWAYS # keep driving menus while the game is paused
 	set_process(not _plan.is_empty())
 
 func _process(delta: float) -> void:
@@ -20,7 +21,8 @@ func _process(delta: float) -> void:
 		var on: bool = _t >= e[1] and _t < e[2]
 		if on != e[3]:
 			e[3] = on
-			if on:
-				Input.action_press(e[0])
-			else:
-				Input.action_release(e[0])
+			# Sent as an input event so menus (focus, buttons) react as well as polled actions.
+			var ev := InputEventAction.new()
+			ev.action = e[0]
+			ev.pressed = on
+			Input.parse_input_event(ev)

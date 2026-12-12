@@ -34,6 +34,6 @@
 - 確認用の起動オプション（`--` の後に指定）:
   `--quality=low|high` `--time=0..1` `--freeze-time` `--reset-save` `--teleport-to=<発見ID>`
   `--shot=<png> --delay=<秒>` `--fps-log=<txt>` `--press=action@開始-終了,...` `--tour=<log>`
-  `--cam=x,y,z,tx,ty,tz` `--camrel=...`（高さは地面からの相対）`--title-action=new|continue` `--no-capture`
+  `--cam=x,y,z,tx,ty,tz` `--camrel=...`（高さは地面からの相対）`--title-action=new|continue` `--skip-title`（タイトルを飛ばす） `--no-capture`
 - 設計書・計画: `デスクトップ\ゲーム開発\PROJECT_NEXUS\docs\`
 - 素材の出典: `CREDITS.md`

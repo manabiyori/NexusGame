@@ -5,6 +5,8 @@ extends RefCounted
 enum Level { LOW, HIGH }
 
 static var current: Level = Level.LOW
+## Title screen: draw vegetation at full range so the forest reads from the air.
+static var showcase := false
 
 static func pick_auto(adapter_name: String) -> Level:
 	var n := adapter_name.to_lower()
@@ -14,7 +16,7 @@ static func pick_auto(adapter_name: String) -> Level:
 
 ## Vegetation draw-distance multiplier for the current preset.
 static func vegetation_range_mult(kind: StringName = &"") -> float:
-	if current == Level.HIGH:
+	if current == Level.HIGH or showcase:
 		return 1.0
 	return 0.33 if kind == &"tree" else 0.5
 
@@ -24,7 +26,7 @@ static func apply(level: Level, viewport: Viewport, env: Environment, sun: Direc
 	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	viewport.scaling_3d_scale = 0.6 if low else 1.0
 	viewport.msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
-	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if low else Viewport.SCREEN_SPACE_AA_FXAA
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if low and not showcase else Viewport.SCREEN_SPACE_AA_FXAA
 	env.volumetric_fog_enabled = not low
 	env.ssao_enabled = not low
 	env.ssr_enabled = false

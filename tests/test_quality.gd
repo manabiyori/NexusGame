@@ -16,3 +16,18 @@ func test_low_upscales_without_fsr_grain() -> void:
 	assert_eq(vp.scaling_3d_mode, Viewport.SCALING_3D_MODE_BILINEAR)
 	assert_true(absf(vp.scaling_3d_scale - 0.6) < 0.001)
 	vp.free()
+
+## Title screen ("showcase"): full vegetation range so the forest reads from the air;
+## resolution stays at 60% (full resolution measured 10fps on HD 620).
+func test_showcase_draws_full_vegetation_range() -> void:
+	var vp := SubViewport.new()
+	var env := Environment.new()
+	Quality.showcase = true
+	Quality.apply(Quality.Level.LOW, vp, env)
+	assert_true(absf(vp.scaling_3d_scale - 0.6) < 0.001)
+	assert_eq(Quality.vegetation_range_mult(&"tree"), 1.0)
+	Quality.showcase = false
+	Quality.apply(Quality.Level.LOW, vp, env)
+	assert_true(absf(vp.scaling_3d_scale - 0.6) < 0.001)
+	assert_true(Quality.vegetation_range_mult(&"tree") < 1.0)
+	vp.free()

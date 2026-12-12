@@ -1,11 +1,13 @@
 extends Node3D
 ## World root: builds the Primeval Forest from the fixed seed, restores the save, autosaves.
-## Dev args: --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
+## Dev args: --skip-title, --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
 
 const AUTOSAVE_SEC := 60.0
 
 var gen: TerrainGen
 var _autosave := 0.0
+## True while the title screen is shown over the world (nothing is saved then).
+var in_title := false
 
 @onready var player: Player = $Player
 @onready var env: EnvironmentController = $WorldEnvironment
@@ -35,8 +37,12 @@ func _ready() -> void:
 	$Discoveries.found.connect(func(_d, _at): save_game())
 	$PauseMenu.save_requested.connect(save_game)
 	$PauseMenu.quality_changed.connect(_on_quality_changed)
+	$PauseMenu.title_requested.connect(func(): $Title.open(self))
 	_dev_args(args)
 	$CameraRig.global_position = player.global_position
+	if TitleScreen.should_show(args) and not TitleScreen.skip_next:
+		$Title.open(self, true)
+	TitleScreen.skip_next = false
 
 func _restore(args: PackedStringArray) -> void:
 	var out := SaveBridge.restore(Discovery.extra.get("state", {}), $Exploration.grid, env.day)
@@ -48,6 +54,8 @@ func _restore(args: PackedStringArray) -> void:
 			env.day.time_of_day = a.substr(7).to_float()
 
 func save_game() -> void:
+	if in_title:
+		return
 	Discovery.extra["state"] = SaveBridge.capture(player.global_position, $Exploration.grid, env.day)
 	Discovery.save_state()
 
