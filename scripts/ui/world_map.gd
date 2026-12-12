@@ -61,6 +61,7 @@ func toggle() -> void:
 	visible = not visible
 	if player:
 		player.input_enabled = not visible
+	UiState.set_overlay(self, visible)
 	if visible:
 		_refresh()
 

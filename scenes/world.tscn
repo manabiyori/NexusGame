@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/world.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/world/terrain.gd" id="2"]
@@ -11,6 +11,8 @@
 [ext_resource type="Script" path="res://scripts/map/exploration.gd" id="9"]
 [ext_resource type="PackedScene" path="res://scenes/ui/minimap.tscn" id="10"]
 [ext_resource type="PackedScene" path="res://scenes/ui/world_map.tscn" id="11"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="12"]
+[ext_resource type="PackedScene" path="res://scenes/ui/journal.tscn" id="13"]
 
 
 [node name="World" type="Node3D"]
@@ -34,6 +36,10 @@ script = ExtResource("9")
 [node name="Minimap" parent="." instance=ExtResource("10")]
 
 [node name="WorldMap" parent="." instance=ExtResource("11")]
+
+[node name="HUD" parent="." instance=ExtResource("12")]
+
+[node name="Journal" parent="." instance=ExtResource("13")]
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 shadow_enabled = true

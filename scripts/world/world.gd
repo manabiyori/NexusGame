@@ -26,6 +26,8 @@ func _ready() -> void:
 	$Exploration.build(gen, p)
 	$Minimap.setup($Exploration, p)
 	$WorldMap.setup($Exploration, p, $Discoveries)
+	$HUD.setup(p, $CameraRig, $Discoveries)
+	$Journal.player = p
 	for a in args:
 		if a.begins_with("--teleport-to="): # dev: stand 2m from a discovery
 			var at: Vector3 = $Discoveries.position_of(StringName(a.substr(14)))
