@@ -1,21 +1,11 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/world.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/world/terrain.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3"]
 [ext_resource type="Script" path="res://scripts/camera/follow_camera.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/world/environment_controller.gd" id="5"]
 
-[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
-
-[sub_resource type="Sky" id="sky"]
-sky_material = SubResource("sky_mat")
-
-[sub_resource type="Environment" id="env"]
-background_mode = 2
-sky = SubResource("sky")
-tonemap_mode = 4
-fog_enabled = true
-fog_density = 0.002
 
 [node name="World" type="Node3D"]
 script = ExtResource("1")
@@ -24,11 +14,16 @@ script = ExtResource("1")
 script = ExtResource("2")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.5, 0.866, 0, -0.866, 0.5, 0, 50, 0)
+shadow_enabled = true
+
+[node name="Moon" type="DirectionalLight3D" parent="."]
+light_color = Color(0.62, 0.72, 1, 1)
 shadow_enabled = true
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
-environment = SubResource("env")
+script = ExtResource("5")
+sun_path = NodePath("../Sun")
+moon_path = NodePath("../Moon")
 
 [node name="Player" parent="." instance=ExtResource("3")]
 

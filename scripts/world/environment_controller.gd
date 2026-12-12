@@ -1,0 +1,101 @@
+class_name EnvironmentController
+extends WorldEnvironment
+## Physical sky, sun & moon driven by DayCycle; morning mist; applies the quality preset.
+## Dev args: --time=<0..1> start time, --quality=low|high, --freeze-time
+
+@export var sun_path: NodePath
+@export var moon_path: NodePath
+
+var day := DayCycle.new()
+var frozen := false
+var sun: DirectionalLight3D
+var moon: DirectionalLight3D
+
+const SUN_NOON := Color(1.0, 0.97, 0.92)
+const SUN_LOW := Color(1.0, 0.62, 0.35)
+
+func _ready() -> void:
+	sun = get_node(sun_path)
+	moon = get_node(moon_path)
+	environment = _make_environment()
+	var level := Quality.pick_auto(RenderingServer.get_video_adapter_name())
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--time="):
+			day.time_of_day = a.substr(7).to_float()
+		elif a == "--quality=low":
+			level = Quality.Level.LOW
+		elif a == "--quality=high":
+			level = Quality.Level.HIGH
+		elif a == "--freeze-time":
+			frozen = true
+	apply_quality(level)
+	_update()
+
+func apply_quality(level: Quality.Level) -> void:
+	Quality.apply(level, get_viewport(), environment, sun)
+
+func _make_environment() -> Environment:
+	var sky_mat := PhysicalSkyMaterial.new()
+	sky_mat.rayleigh_coefficient = 2.2
+	sky_mat.mie_coefficient = 0.006
+	sky_mat.turbidity = 8.0
+	sky_mat.ground_color = Color(0.18, 0.2, 0.16)
+	sky_mat.energy_multiplier = 1.0
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.0
+	env.glow_enabled = true
+	env.glow_intensity = 0.5
+	env.glow_bloom = 0.05
+	env.glow_hdr_threshold = 1.2
+	env.fog_enabled = true
+	env.fog_sky_affect = 0.35
+	env.fog_aerial_perspective = 0.6
+	env.volumetric_fog_density = 0.006
+	env.volumetric_fog_albedo = Color(0.9, 0.92, 0.95)
+	env.volumetric_fog_length = 96.0
+	env.ssao_radius = 1.5
+	env.ssao_intensity = 1.6
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.04
+	return env
+
+func _process(delta: float) -> void:
+	if not frozen:
+		day.advance(delta)
+	_update()
+
+func _update() -> void:
+	var elev := day.sun_elevation_deg()
+	var az := day.sun_azimuth_deg()
+	sun.rotation_degrees = Vector3(-elev, az, 0)
+	var day_k := smoothstep(-6.0, 12.0, elev) # 0 night .. 1 day
+	var low_k := 1.0 - smoothstep(0.0, 25.0, elev) # warm near horizon
+	sun.light_color = SUN_NOON.lerp(SUN_LOW, low_k)
+	sun.light_energy = 1.25 * day_k
+	sun.visible = day_k > 0.01
+	# Moon: opposite the sun, cool and dim.
+	moon.rotation_degrees = Vector3(-maxf(-elev, 8.0), az + 180.0, 0)
+	moon.light_energy = 0.22 * (1.0 - day_k)
+	moon.visible = day_k < 0.99
+	var env := environment
+	env.ambient_light_energy = lerpf(0.35, 1.0, day_k)
+	env.background_energy_multiplier = lerpf(0.08, 1.0, day_k)
+	# Fog color follows the sky; morning mist around sunrise.
+	var fog_day := Color(0.72, 0.8, 0.88)
+	var fog_dusk := Color(0.85, 0.62, 0.48)
+	var fog_night := Color(0.05, 0.07, 0.12)
+	var c := fog_day.lerp(fog_dusk, low_k * day_k)
+	env.fog_light_color = fog_night.lerp(c, day_k)
+	var mist := 1.0 - smoothstep(0.0, 0.07, absf(day.time_of_day - 0.27))
+	env.fog_density = lerpf(0.0015, 0.012, mist)
+	env.volumetric_fog_density = lerpf(0.004, 0.012, mist)
+	env.fog_depth_begin = lerpf(150.0 if Quality.current == Quality.Level.LOW else 250.0, 20.0, mist)

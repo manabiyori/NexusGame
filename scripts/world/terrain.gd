@@ -3,7 +3,7 @@ extends Node3D
 ## Terrain: 16x16 chunks with 3 distance-based detail levels, one heightmap collider, water plane.
 
 const CHUNKS := 16
-const LODS := [[1, 0.0, 180.0], [4, 170.0, 420.0], [8, 400.0, 0.0]] # [step, begin, end(0=inf)]
+const LODS := [[1, 0.0, 130.0], [4, 120.0, 380.0], [8, 360.0, 0.0]] # [step, begin, end(0=inf)]
 
 var gen: TerrainGen
 

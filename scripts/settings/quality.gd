@@ -1,0 +1,41 @@
+class_name Quality
+extends RefCounted
+## Two graphics presets. LOW targets ~30fps at 720p on Intel HD 620-class GPUs.
+
+enum Level { LOW, HIGH }
+
+static var current: Level = Level.LOW
+
+static func pick_auto(adapter_name: String) -> Level:
+	var n := adapter_name.to_lower()
+	if n == "" or n.contains("intel") or n.contains("llvmpipe") or n.contains("microsoft basic"):
+		return Level.LOW
+	return Level.HIGH
+
+## Vegetation draw-distance multiplier for the current preset.
+static func vegetation_range_mult() -> float:
+	return 0.5 if current == Level.LOW else 1.0
+
+static func apply(level: Level, viewport: Viewport, env: Environment, sun: DirectionalLight3D = null) -> void:
+	current = level
+	var low := level == Level.LOW
+	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if low else Viewport.SCALING_3D_MODE_BILINEAR
+	viewport.scaling_3d_scale = 0.6 if low else 1.0
+	viewport.msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if low else Viewport.SCREEN_SPACE_AA_FXAA
+	env.volumetric_fog_enabled = not low
+	env.ssao_enabled = not low
+	env.ssr_enabled = false
+	env.sdfgi_enabled = false
+	env.ssil_enabled = false
+	env.glow_enabled = not low
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 150.0 if low else 250.0
+	env.fog_depth_end = 420.0 if low else 900.0
+	RenderingServer.directional_shadow_atlas_set_size(2048 if low else 4096, true)
+	if sun:
+		sun.shadow_enabled = true
+		sun.directional_shadow_max_distance = 60.0 if low else 200.0
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if low else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun.shadow_blur = 1.0 if low else 1.5
