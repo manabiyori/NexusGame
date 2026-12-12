@@ -61,6 +61,8 @@ func _mist(pos: Vector3) -> void:
 	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	smat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	smat.billboard_keep_scale = true
+	smat.albedo_texture = Fx.soft_dot()
 	smat.albedo_color = Color(1, 1, 1, 0.12)
 	pmesh.material = smat
 	mist.draw_pass_1 = pmesh

@@ -6,6 +6,10 @@ var gen: TerrainGen
 
 func _ready() -> void:
 	gen = TerrainGen.new(GameConfig.NEXUS_SEED)
+	var args := OS.get_cmdline_user_args()
+	if args.has("--reset-save"):
+		Discovery.reset()
+	Discovery.load_state()
 	var t0 := Time.get_ticks_msec()
 	$Terrain.build(gen)
 	var t1 := Time.get_ticks_msec()
@@ -18,6 +22,12 @@ func _ready() -> void:
 	p.gen = gen
 	var s := TerrainGen.SPAWN_POS
 	p.place_at(Vector3(s.x, gen.height_at(s.x, s.z) + 0.5, s.z))
+	$Discoveries.build(gen, $Landmarks.positions, $Vegetation.points, p)
+	for a in args:
+		if a.begins_with("--teleport-to="): # dev: stand 2m from a discovery
+			var at: Vector3 = $Discoveries.position_of(StringName(a.substr(14)))
+			if at != Vector3.INF:
+				p.place_at(Vector3(at.x + 2.0, gen.height_at(at.x + 2.0, at.z) + 0.3, at.z))
 	$CameraRig.global_position = p.global_position
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--cam=") or a.begins_with("--camrel="):
