@@ -13,8 +13,10 @@ static func pick_auto(adapter_name: String) -> Level:
 	return Level.HIGH
 
 ## Vegetation draw-distance multiplier for the current preset.
-static func vegetation_range_mult() -> float:
-	return 0.5 if current == Level.LOW else 1.0
+static func vegetation_range_mult(kind: StringName = &"") -> float:
+	if current == Level.HIGH:
+		return 1.0
+	return 0.33 if kind == &"tree" else 0.5
 
 static func apply(level: Level, viewport: Viewport, env: Environment, sun: DirectionalLight3D = null) -> void:
 	current = level
@@ -32,7 +34,7 @@ static func apply(level: Level, viewport: Viewport, env: Environment, sun: Direc
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = 150.0 if low else 250.0
-	env.fog_depth_end = 420.0 if low else 900.0
+	env.fog_depth_end = 300.0 if low else 900.0
 	RenderingServer.directional_shadow_atlas_set_size(2048 if low else 4096, true)
 	if sun:
 		sun.shadow_enabled = true

@@ -1,10 +1,12 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/world.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/world/terrain.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3"]
 [ext_resource type="Script" path="res://scripts/camera/follow_camera.gd" id="4"]
 [ext_resource type="Script" path="res://scripts/world/environment_controller.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/world/vegetation.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/world/landmarks.gd" id="7"]
 
 
 [node name="World" type="Node3D"]
@@ -12,6 +14,12 @@ script = ExtResource("1")
 
 [node name="Terrain" type="Node3D" parent="."]
 script = ExtResource("2")
+
+[node name="Vegetation" type="Node3D" parent="."]
+script = ExtResource("6")
+
+[node name="Landmarks" type="Node3D" parent="."]
+script = ExtResource("7")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 shadow_enabled = true
