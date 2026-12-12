@@ -20,6 +20,7 @@ var _mask := FastNoiseLite.new()
 var _ridge := FastNoiseLite.new()
 var _river := FastNoiseLite.new()
 var _forest := FastNoiseLite.new()
+var _ford := FastNoiseLite.new()
 var _heights := PackedFloat32Array()
 
 func _init(p_seed: int) -> void:
@@ -29,6 +30,7 @@ func _init(p_seed: int) -> void:
 	_setup(_ridge, p_seed + 2, 0.0045, 4, FastNoiseLite.FRACTAL_RIDGED)
 	_setup(_river, p_seed + 3, 0.0019, 2, FastNoiseLite.FRACTAL_FBM)
 	_setup(_forest, p_seed + 4, 0.006, 3, FastNoiseLite.FRACTAL_FBM)
+	_setup(_ford, p_seed + 5, 0.012, 1, FastNoiseLite.FRACTAL_NONE)
 
 static func _setup(n: FastNoiseLite, s: int, freq: float, octaves: int, fractal: int) -> void:
 	n.seed = s
@@ -44,8 +46,10 @@ func _compute(x: float, z: float) -> float:
 	var r := _ridge.get_noise_2d(x, z) * 0.5 + 0.5
 	h += m * r * r * 70.0
 	var riv := absf(_river.get_noise_2d(x, z))
-	var bank := smoothstep(0.02, 0.22, riv)
-	h = lerpf(3.0, h, bank * bank * (3.0 - 2.0 * bank))
+	var bank := smoothstep(0.02, 0.4, riv)
+	# Fords: stretches where the river bed rises to wading depth so the map stays connected.
+	var bed := lerpf(3.0, WATER_LEVEL - 0.7, smoothstep(0.25, 0.45, _ford.get_noise_2d(x, z)))
+	h = lerpf(bed, h, bank * bank * (3.0 - 2.0 * bank))
 	var edge := maxf(absf(x), absf(z)) / HALF_SIZE
 	h += smoothstep(0.86, 1.0, edge) * 45.0
 	var d := Vector2(x - SPAWN_POS.x, z - SPAWN_POS.z).length()

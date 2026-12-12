@@ -19,12 +19,13 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	$Terrain.build(gen)
 	var t1 := Time.get_ticks_msec()
-	$Landmarks.build(gen)
+	var walk := Walkability.new(gen)
+	$Landmarks.build(gen, walk)
 	var t2 := Time.get_ticks_msec()
 	$Vegetation.build(gen, $Landmarks.positions.values())
 	print("[world] terrain %d ms, landmarks %d ms, vegetation %d ms" % [t1 - t0, t2 - t1, Time.get_ticks_msec() - t2])
 	player.gen = gen
-	$Discoveries.build(gen, $Landmarks.positions, $Vegetation.points, player)
+	$Discoveries.build(gen, $Landmarks.positions, $Vegetation.points, player, walk)
 	$Exploration.build(gen, player)
 	$Minimap.setup($Exploration, player)
 	$WorldMap.setup($Exploration, player, $Discoveries)
@@ -66,6 +67,8 @@ func _on_quality_changed(level: Quality.Level) -> void:
 
 func _dev_args(args: PackedStringArray) -> void:
 	for a in args:
+		if a.begins_with("--tour="): # dev: visit every landmark on foot, log falls
+			_tour.call_deferred(a.substr(7))
 		if a.begins_with("--teleport-to="): # stand 2m from a discovery
 			var at: Vector3 = $Discoveries.position_of(StringName(a.substr(14)))
 			if at != Vector3.INF:
@@ -82,3 +85,36 @@ func _dev_args(args: PackedStringArray) -> void:
 			cam.global_position = Vector3(v[0], v[1], v[2])
 			cam.look_at(Vector3(v[3], v[4], v[5]))
 			cam.make_current()
+
+## Dev: hop near each landmark, walk toward it for 8s, record whether the player ever fell through the ground.
+func _tour(log_path: String) -> void:
+	var lines: PackedStringArray = []
+	var stops: Array = [[&"spawn", TerrainGen.SPAWN_POS + Vector3(0, 0, -30)]]
+	for k in $Landmarks.positions:
+		stops.append([k, $Landmarks.positions[k]])
+	for s in stops:
+		var target: Vector3 = s[1]
+		var dir := Vector3(target.x, 0, target.z).normalized()
+		if dir == Vector3.ZERO:
+			dir = Vector3.BACK
+		var start := target - dir * 28.0
+		start.y = gen.height_at(start.x, start.z) + 0.5
+		player.place_at(start)
+		$CameraRig.global_position = start
+		var d := target - start
+		$CameraRig.yaw = atan2(-d.x, -d.z)
+		Input.action_press("move_forward")
+		var min_clear := INF
+		var t := 0.0
+		while t < 8.0:
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+			var p := player.global_position
+			min_clear = minf(min_clear, p.y - gen.height_at(p.x, p.z))
+		Input.action_release("move_forward")
+		var moved := Vector2(player.global_position.x - start.x, player.global_position.z - start.z).length()
+		var fell := min_clear < -1.0
+		lines.append("%s: moved %.1fm, min ground clearance %.2fm, %s" % [s[0], moved, min_clear, "FELL" if fell else "ok"])
+	var f := FileAccess.open(log_path, FileAccess.WRITE)
+	f.store_string("\n".join(lines) + "\n")
+	f.close()

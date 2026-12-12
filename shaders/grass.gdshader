@@ -13,7 +13,8 @@ void vertex() {
 	float t = TIME * 1.6 + wp.x * 0.25 + wp.z * 0.2;
 	VERTEX.x += sin(t) * 0.12 * k;
 	VERTEX.z += cos(t * 0.7) * 0.08 * k;
-	tint = INSTANCE_CUSTOM.rgb;
+	// MultiMesh instances carry a tint; single meshes have none (zero) -> neutral.
+	tint = dot(INSTANCE_CUSTOM.rgb, vec3(1.0)) < 0.01 ? vec3(1.0) : INSTANCE_CUSTOM.rgb;
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
 

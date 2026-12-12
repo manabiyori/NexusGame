@@ -10,9 +10,9 @@ var popup: Node
 var _target: Discoverable
 var _sfx: AudioStreamPlayer
 
-func build(gen: TerrainGen, landmarks: Dictionary, veg_points: Dictionary, p_player: Player) -> void:
+func build(gen: TerrainGen, landmarks: Dictionary, veg_points: Dictionary, p_player: Player, walk: Walkability = null) -> void:
 	player = p_player
-	var placed := DiscoveryPlacer.place(Discovery.all_defs(), gen, landmarks, veg_points)
+	var placed := DiscoveryPlacer.place(Discovery.all_defs(), gen, landmarks, veg_points, walk)
 	for def in Discovery.all_defs():
 		var d := Discoverable.new()
 		d.setup(def, placed[def.id])

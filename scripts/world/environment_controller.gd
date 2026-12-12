@@ -84,11 +84,11 @@ func _update() -> void:
 	sun.visible = day_k > 0.01
 	# Moon: opposite the sun, cool and dim.
 	moon.rotation_degrees = Vector3(-maxf(-elev, 8.0), az + 180.0, 0)
-	moon.light_energy = 0.22 * (1.0 - day_k)
+	moon.light_energy = 0.45 * (1.0 - day_k)
 	moon.visible = day_k < 0.99
 	var env := environment
-	env.ambient_light_energy = lerpf(0.35, 1.0, day_k)
-	env.background_energy_multiplier = lerpf(0.08, 1.0, day_k)
+	env.ambient_light_energy = lerpf(0.9, 1.0, day_k)
+	env.background_energy_multiplier = lerpf(0.2, 1.0, day_k)
 	# Fog color follows the sky; morning mist around sunrise.
 	var fog_day := Color(0.72, 0.8, 0.88)
 	var fog_dusk := Color(0.85, 0.62, 0.48)

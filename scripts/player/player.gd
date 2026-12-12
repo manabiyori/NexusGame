@@ -52,10 +52,10 @@ func _physics_process(delta: float) -> void:
 		speed *= SHALLOW_MULT
 
 	var target := dir * speed
-	# Block walking into deep water.
+	# Block walking into deep water (but always allow climbing out of it).
 	if gen and dir.length() > 0.01:
 		var ahead := global_position + dir.normalized() * 0.8
-		if gen.height_at(ahead.x, ahead.z) < TerrainGen.WATER_LEVEL - MAX_WADE_DEPTH:
+		if blocks_move(gen.height_at(global_position.x, global_position.z), gen.height_at(ahead.x, ahead.z)):
 			target = Vector3.ZERO
 	velocity.x = lerpf(velocity.x, target.x, clampf(ACCEL * delta, 0, 1))
 	velocity.z = lerpf(velocity.z, target.z, clampf(ACCEL * delta, 0, 1))
@@ -79,6 +79,12 @@ func _physics_process(delta: float) -> void:
 		model.rotation.y = lerp_angle(model.rotation.y, yaw, clampf(TURN_SPEED * delta, 0, 1))
 	_update_anim(flat.length(), sprinting)
 	moved.emit(global_position)
+
+## True if stepping from ground height `here` to `ahead` would take the player into deep water
+## or deeper into it. Moving toward shallower ground is always allowed, so nobody gets stuck.
+static func blocks_move(here: float, ahead: float) -> bool:
+	var limit := TerrainGen.WATER_LEVEL - MAX_WADE_DEPTH
+	return ahead < limit and ahead <= here
 
 func _in_shallow_water() -> bool:
 	return global_position.y < TerrainGen.WATER_LEVEL - 0.2

@@ -11,7 +11,8 @@ static func add_mesh(parent: Node3D, mesh: Mesh, xf: Transform3D, shape: Shape3D
 	parent.add_child(mi)
 	if shape:
 		var body := StaticBody3D.new()
-		body.transform = xf
+		# Physics bodies must not be scaled (non-uniform scale breaks collision); shapes carry the size.
+		body.transform = Transform3D(xf.basis.orthonormalized(), xf.origin)
 		var cs := CollisionShape3D.new()
 		cs.shape = shape
 		body.add_child(cs)

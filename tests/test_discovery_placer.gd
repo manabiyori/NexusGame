@@ -35,3 +35,9 @@ func test_something_near_spawn() -> void:
 		if Vector2(p.x, p.z).length() < 60.0:
 			near += 1
 	assert_true(near >= 1, "no discovery near spawn")
+
+## Independent check: flood fill from spawn (Walkability) must reach every discovery.
+func test_all_discoveries_reachable_on_foot() -> void:
+	var w := Walkability.new(TerrainGen.new(GameConfig.NEXUS_SEED))
+	for id in _placed:
+		assert_true(w.reachable(_placed[id]), "%s at %s is not reachable on foot" % [id, _placed[id]])

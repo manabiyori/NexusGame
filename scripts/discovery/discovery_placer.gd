@@ -7,7 +7,9 @@ const REACH := 140.0
 const LIMIT := 440.0
 const NEAR_SPAWN := Vector2(25.0, 55.0)
 
-static func place(defs: Array[DiscoveryDef], gen: TerrainGen, landmarks: Dictionary, veg: Dictionary) -> Dictionary:
+static func place(defs: Array[DiscoveryDef], gen: TerrainGen, landmarks: Dictionary, veg: Dictionary, walk: Walkability = null) -> Dictionary:
+	if walk == null:
+		walk = Walkability.new(gen)
 	var out := {}
 	var anchors: Array[Vector3] = [TerrainGen.SPAWN_POS]
 	var rest: Array[DiscoveryDef] = []
@@ -20,7 +22,7 @@ static func place(defs: Array[DiscoveryDef], gen: TerrainGen, landmarks: Diction
 	var pools := {}
 	for d in rest:
 		if not pools.has(d.placement):
-			pools[d.placement] = _pool(d.placement, gen, veg)
+			pools[d.placement] = _pool(d.placement, gen, veg, walk)
 	# One early find close to spawn.
 	if not rest.is_empty():
 		var first: DiscoveryDef = rest.pop_front()
@@ -55,14 +57,14 @@ static func _farthest(pool: PackedVector3Array, anchors: Array[Vector3]) -> Vect
 			best = p
 	return best
 
-static func _pool(kind: StringName, gen: TerrainGen, veg: Dictionary) -> PackedVector3Array:
+static func _pool(kind: StringName, gen: TerrainGen, veg: Dictionary, walk: Walkability) -> PackedVector3Array:
 	var src := PackedVector3Array()
 	if kind == &"riverbank":
 		var x := -LIMIT
 		while x <= LIMIT:
 			var z := -LIMIT
 			while z <= LIMIT:
-				if not gen.is_water(x, z) and gen.slope_deg_at(x, z) < 30.0:
+				if not gen.is_water(x, z) and gen.slope_deg_at(x, z) < 30.0 and walk.reachable(Vector3(x, 0, z)):
 					for a in 8:
 						var d := Vector2(cos(a * TAU / 8.0), sin(a * TAU / 8.0)) * 7.0
 						if gen.is_water(x + d.x, z + d.y):
@@ -75,6 +77,6 @@ static func _pool(kind: StringName, gen: TerrainGen, veg: Dictionary) -> PackedV
 	var stride := maxi(1, pts.size() / 600)
 	for i in range(0, pts.size(), stride):
 		var p := pts[i]
-		if absf(p.x) < LIMIT and absf(p.z) < LIMIT and not gen.is_water(p.x, p.z):
+		if absf(p.x) < LIMIT and absf(p.z) < LIMIT and not gen.is_water(p.x, p.z) and walk.reachable(p):
 			src.append(p)
 	return src

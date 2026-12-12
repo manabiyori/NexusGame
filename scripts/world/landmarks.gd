@@ -14,7 +14,9 @@ const SCENES := {
 
 var positions := {}
 
-static func compute(gen: TerrainGen) -> Dictionary:
+static func compute(gen: TerrainGen, walk: Walkability = null) -> Dictionary:
+	if walk == null:
+		walk = Walkability.new(gen)
 	var chosen := {}
 	for key in ORDER:
 		var best := Vector3.ZERO
@@ -24,7 +26,7 @@ static func compute(gen: TerrainGen) -> Dictionary:
 			var z := -440.0
 			while z <= 440.0:
 				var p := Vector3(x, gen.height_at(x, z), z)
-				if _far_enough(p, chosen):
+				if _far_enough(p, chosen) and walk.reachable(p):
 					var s := _score(gen, key, p)
 					if s > best_score:
 						best_score = s
@@ -73,8 +75,8 @@ static func _score(gen: TerrainGen, key: StringName, p: Vector3) -> float:
 			return 30.0 - slope - absf(dist - 300.0) * 0.02
 	return -INF
 
-func build(gen: TerrainGen) -> void:
-	positions = compute(gen)
+func build(gen: TerrainGen, walk: Walkability = null) -> void:
+	positions = compute(gen, walk)
 	for key in positions:
 		var scene: PackedScene = load(SCENES[key])
 		var node: Node3D = scene.instantiate()
