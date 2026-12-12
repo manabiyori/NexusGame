@@ -23,6 +23,9 @@ func _ready() -> void:
 	var s := TerrainGen.SPAWN_POS
 	p.place_at(Vector3(s.x, gen.height_at(s.x, s.z) + 0.5, s.z))
 	$Discoveries.build(gen, $Landmarks.positions, $Vegetation.points, p)
+	$Exploration.build(gen, p)
+	$Minimap.setup($Exploration, p)
+	$WorldMap.setup($Exploration, p, $Discoveries)
 	for a in args:
 		if a.begins_with("--teleport-to="): # dev: stand 2m from a discovery
 			var at: Vector3 = $Discoveries.position_of(StringName(a.substr(14)))
