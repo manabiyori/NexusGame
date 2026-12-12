@@ -5,6 +5,11 @@ extends RefCounted
 const CHUNK_CELLS := 32 # 32 cells * 2m = 64m
 const SKIRT := 6.0
 
+## World-space center of chunk (cx, cz); mesh vertices are local to it.
+static func center(cx: int, cz: int) -> Vector3:
+	var size := CHUNK_CELLS * TerrainGen.CELL
+	return Vector3(-TerrainGen.HALF_SIZE + (cx + 0.5) * size, 0.0, -TerrainGen.HALF_SIZE + (cz + 0.5) * size)
+
 ## step: grid stride (1 = full detail, 4, 8 ...). cx, cz: chunk index 0..15.
 static func build_mesh(gen: TerrainGen, cx: int, cz: int, step: int) -> ArrayMesh:
 	var h := gen.heights()
@@ -12,6 +17,7 @@ static func build_mesh(gen: TerrainGen, cx: int, cz: int, step: int) -> ArrayMes
 	var n := CHUNK_CELLS / step + 1
 	var x0 := cx * CHUNK_CELLS
 	var z0 := cz * CHUNK_CELLS
+	var c := center(cx, cz)
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var idx := PackedInt32Array()
@@ -22,7 +28,7 @@ static func build_mesh(gen: TerrainGen, cx: int, cz: int, step: int) -> ArrayMes
 			var gx := x0 + i * step
 			var gz := z0 + j * step
 			var y := h[gz * res + gx]
-			verts[j * n + i] = Vector3(-TerrainGen.HALF_SIZE + gx * TerrainGen.CELL, y, -TerrainGen.HALF_SIZE + gz * TerrainGen.CELL)
+			verts[j * n + i] = Vector3(-TerrainGen.HALF_SIZE + gx * TerrainGen.CELL - c.x, y, -TerrainGen.HALF_SIZE + gz * TerrainGen.CELL - c.z)
 			var l := h[gz * res + maxi(gx - 1, 0)]
 			var r := h[gz * res + mini(gx + 1, res - 1)]
 			var d := h[maxi(gz - 1, 0) * res + gx]

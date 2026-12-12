@@ -10,6 +10,7 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 
 InputSetup="*res://scripts/core/input_setup.gd"
 DevCapture="*res://scripts/core/dev_capture.gd"
+DevAutopilot="*res://scripts/core/dev_autopilot.gd"
 
 [display]
 

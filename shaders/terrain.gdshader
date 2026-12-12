@@ -11,16 +11,35 @@ uniform sampler2D mud_albedo : source_color, filter_linear_mipmap_anisotropic, r
 uniform sampler2D mud_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float water_level = 8.0;
 uniform float tile = 0.25;
+uniform sampler2D height_tex : filter_linear, repeat_disable;
+uniform float half_size = 512.0;
+uniform float cell = 2.0;
 
 varying vec3 world_pos;
-varying vec3 world_nrm;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// Normal from the shared height texture: identical across all detail levels (no seams).
+vec3 height_normal(vec2 xz) {
+	vec2 ts = 1.0 / vec2(textureSize(height_tex, 0));
+	vec2 uv = (xz + half_size) / (2.0 * half_size) + ts * 0.5;
+	float l = texture(height_tex, uv - vec2(ts.x, 0)).r;
+	float r = texture(height_tex, uv + vec2(ts.x, 0)).r;
+	float d = texture(height_tex, uv - vec2(0, ts.y)).r;
+	float u = texture(height_tex, uv + vec2(0, ts.y)).r;
+	return normalize(vec3(l - r, 2.0 * cell, d - u));
+}
+
+// Integer hash: exact per lattice point (sin-based hashes break into seams on GPUs).
+float hash(vec2 p) {
+	uvec2 q = uvec2(ivec2(p) + ivec2(65536));
+	uint h = (q.x * 1597334677u) ^ (q.y * 3812015801u);
+	h = (h ^ (h >> 16u)) * 2246822519u;
+	h ^= h >> 13u;
+	return float(h) * (1.0 / 4294967295.0);
+}
 float vnoise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
@@ -37,6 +56,8 @@ void fragment() {
 	vec2 uv = world_pos.xz * tile;
 	float dist = length(world_pos - CAMERA_POSITION_WORLD);
 	float far = smoothstep(20.0, 90.0, dist);
+	vec3 world_nrm = height_normal(world_pos.xz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(world_nrm, 0.0)).xyz);
 	float slope = 1.0 - world_nrm.y; // 0 flat .. 1 vertical
 	float n = vnoise(world_pos.xz * 0.05) * 0.6 + vnoise(world_pos.xz * 0.21) * 0.4;
 

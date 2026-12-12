@@ -7,6 +7,11 @@ var gen: TerrainGen
 func _ready() -> void:
 	gen = TerrainGen.new(GameConfig.NEXUS_SEED)
 	$Terrain.build(gen)
+	var p: Player = $Player
+	p.gen = gen
+	var s := TerrainGen.SPAWN_POS
+	p.place_at(Vector3(s.x, gen.height_at(s.x, s.z) + 0.5, s.z))
+	$CameraRig.global_position = p.global_position
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--cam="):
 			var v := a.substr(6).split_floats(",")

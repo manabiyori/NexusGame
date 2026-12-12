@@ -12,6 +12,10 @@ func build(p_gen: TerrainGen) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/terrain.gdshader")
 	mat.set_shader_parameter("water_level", TerrainGen.WATER_LEVEL)
+	var img := Image.create_from_data(TerrainGen.RES, TerrainGen.RES, false, Image.FORMAT_RF, gen.heights().to_byte_array())
+	mat.set_shader_parameter("height_tex", ImageTexture.create_from_image(img))
+	mat.set_shader_parameter("half_size", TerrainGen.HALF_SIZE)
+	mat.set_shader_parameter("cell", TerrainGen.CELL)
 	for layer in [["grass", "Grass004"], ["dirt", "Ground037"], ["rock", "Rock030"], ["mud", "Ground054"]]:
 		mat.set_shader_parameter(layer[0] + "_albedo", load("res://assets/textures/%s/Color.jpg" % layer[1]))
 		mat.set_shader_parameter(layer[0] + "_normal", load("res://assets/textures/%s/NormalGL.jpg" % layer[1]))
@@ -20,6 +24,7 @@ func build(p_gen: TerrainGen) -> void:
 			for lod in LODS:
 				var mi := MeshInstance3D.new()
 				mi.mesh = TerrainChunk.build_mesh(gen, cx, cz, lod[0])
+				mi.position = TerrainChunk.center(cx, cz)
 				mi.material_override = mat
 				mi.visibility_range_begin = lod[1]
 				mi.visibility_range_end = lod[2]
