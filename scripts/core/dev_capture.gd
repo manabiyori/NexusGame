@@ -33,4 +33,6 @@ func _process(delta: float) -> void:
 		if _fps_log != "":
 			var f := FileAccess.open(_fps_log, FileAccess.WRITE)
 			f.store_string("%.1f\n" % (_frames / maxf(_elapsed - 1.0, 0.001)))
+		# behave like the user closing the window (lets the world save)
+		get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
 		get_tree().quit()

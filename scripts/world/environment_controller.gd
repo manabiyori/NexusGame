@@ -18,7 +18,7 @@ func _ready() -> void:
 	sun = get_node(sun_path)
 	moon = get_node(moon_path)
 	environment = _make_environment()
-	var level := Quality.pick_auto(RenderingServer.get_video_adapter_name())
+	var level := Settings.load_quality(Settings.PATH, RenderingServer.get_video_adapter_name())
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--time="):
 			day.time_of_day = a.substr(7).to_float()

@@ -56,7 +56,6 @@ func _examine(d: Discoverable) -> void:
 	_sfx.play()
 	_burst(d.world_pos + Vector3.UP)
 	popup.show_discovery(d.def, Discovery.count(), Discovery.total())
-	Discovery.save_state()
 	found.emit(d.def, d.world_pos)
 
 func _burst(at: Vector3) -> void:

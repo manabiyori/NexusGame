@@ -1,8 +1,14 @@
 extends Node3D
-## World root: builds terrain from the fixed seed.
-## Dev arg: --cam=x,y,z,tx,ty,tz places a debug camera (for screenshots).
+## World root: builds the Primeval Forest from the fixed seed, restores the save, autosaves.
+## Dev args: --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
+
+const AUTOSAVE_SEC := 60.0
 
 var gen: TerrainGen
+var _autosave := 0.0
+
+@onready var player: Player = $Player
+@onready var env: EnvironmentController = $WorldEnvironment
 
 func _ready() -> void:
 	gen = TerrainGen.new(GameConfig.NEXUS_SEED)
@@ -16,26 +22,55 @@ func _ready() -> void:
 	$Landmarks.build(gen)
 	var t2 := Time.get_ticks_msec()
 	$Vegetation.build(gen, $Landmarks.positions.values())
-	print("[world] landmarks ", $Landmarks.positions)
 	print("[world] terrain %d ms, landmarks %d ms, vegetation %d ms" % [t1 - t0, t2 - t1, Time.get_ticks_msec() - t2])
-	var p: Player = $Player
-	p.gen = gen
-	var s := TerrainGen.SPAWN_POS
-	p.place_at(Vector3(s.x, gen.height_at(s.x, s.z) + 0.5, s.z))
-	$Discoveries.build(gen, $Landmarks.positions, $Vegetation.points, p)
-	$Exploration.build(gen, p)
-	$Minimap.setup($Exploration, p)
-	$WorldMap.setup($Exploration, p, $Discoveries)
-	$HUD.setup(p, $CameraRig, $Discoveries)
-	$Journal.player = p
+	player.gen = gen
+	$Discoveries.build(gen, $Landmarks.positions, $Vegetation.points, player)
+	$Exploration.build(gen, player)
+	$Minimap.setup($Exploration, player)
+	$WorldMap.setup($Exploration, player, $Discoveries)
+	$HUD.setup(player, $CameraRig, $Discoveries)
+	$Journal.player = player
+	_restore(args)
+	$Discoveries.found.connect(func(_d, _at): save_game())
+	$PauseMenu.save_requested.connect(save_game)
+	$PauseMenu.quality_changed.connect(_on_quality_changed)
+	_dev_args(args)
+	$CameraRig.global_position = player.global_position
+
+func _restore(args: PackedStringArray) -> void:
+	var out := SaveBridge.restore(Discovery.extra.get("state", {}), $Exploration.grid, env.day)
+	var pos: Vector3 = out["player_pos"]
+	pos.y = maxf(pos.y, gen.height_at(pos.x, pos.z) + 0.3)
+	player.place_at(pos)
 	for a in args:
-		if a.begins_with("--teleport-to="): # dev: stand 2m from a discovery
+		if a.begins_with("--time="):
+			env.day.time_of_day = a.substr(7).to_float()
+
+func save_game() -> void:
+	Discovery.extra["state"] = SaveBridge.capture(player.global_position, $Exploration.grid, env.day)
+	Discovery.save_state()
+
+func _process(delta: float) -> void:
+	_autosave += delta
+	if _autosave >= AUTOSAVE_SEC:
+		_autosave = 0.0
+		save_game()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_game()
+
+func _on_quality_changed(level: Quality.Level) -> void:
+	env.apply_quality(level)
+	$Vegetation.apply_quality()
+
+func _dev_args(args: PackedStringArray) -> void:
+	for a in args:
+		if a.begins_with("--teleport-to="): # stand 2m from a discovery
 			var at: Vector3 = $Discoveries.position_of(StringName(a.substr(14)))
 			if at != Vector3.INF:
-				p.place_at(Vector3(at.x + 2.0, gen.height_at(at.x + 2.0, at.z) + 0.3, at.z))
-	$CameraRig.global_position = p.global_position
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--cam=") or a.begins_with("--camrel="):
+				player.place_at(Vector3(at.x + 2.0, gen.height_at(at.x + 2.0, at.z) + 0.3, at.z))
+		elif a.begins_with("--cam=") or a.begins_with("--camrel="):
 			var rel := a.begins_with("--camrel=")
 			var v := a.substr(9 if rel else 6).split_floats(",")
 			if rel: # y values are relative to the ground
