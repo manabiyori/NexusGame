@@ -3,7 +3,7 @@ extends RefCounted
 ## Original monster species of the Primeval Forest, scaled by distance from the village.
 
 const BASE := {
-	&"mossling": {"name": "苔玉", "hp": 22, "attack": 9, "defense": 1, "xp": 6, "coins": Vector2i(3, 6),
+	&"mossling": {"name": "苔玉", "hp": 22, "attack": 9, "defense": 1, "xp": 6, "coins": Vector2i(4, 8),
 		"drop": &"moss_tuft", "drop_chance": 0.5, "speed": 3.2, "notice": 12.0, "attack_range": 1.6, "windup": 0.55, "recover": 0.9},
 	&"thornback": {"name": "棘背猪", "hp": 60, "attack": 14, "defense": 4, "xp": 18, "coins": Vector2i(10, 16),
 		"drop": &"thorn", "drop_chance": 0.45, "speed": 4.2, "notice": 16.0, "attack_range": 2.4, "windup": 0.8, "recover": 1.3, "charge": true},

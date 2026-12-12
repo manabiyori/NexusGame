@@ -133,11 +133,14 @@ func toast(text: String) -> void:
 	tw.tween_property(l, "modulate:a", 0.0, 0.8)
 	tw.tween_callback(l.queue_free)
 
-## Fades to black with the "力尽きた" text, calls `mid` while black, then fades back.
-func show_down(sub: String, mid: Callable) -> void:
+## Fades to black with a title and subtitle, calls `mid` while black, then fades back.
+## `wait` is how long to linger before fading (the death pose plays during it).
+func show_fade(title: String, sub: String, mid: Callable, wait := 1.2) -> void:
+	_down_title.text = title
 	_down_sub.text = sub
 	var tw := create_tween()
-	tw.tween_interval(1.2)
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_interval(wait)
 	tw.tween_property(_down, "modulate:a", 1.0, 1.0)
 	tw.tween_interval(1.6)
 	tw.tween_callback(mid)

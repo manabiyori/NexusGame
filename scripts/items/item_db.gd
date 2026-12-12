@@ -23,12 +23,12 @@ static func _ensure() -> void:
 		return
 	# Weapons
 	_row(&"branch_blade", &"weapon", "枝打ちの短剣", "旅立ちのときに持たされた、細身の短剣。", 0, {"attack": 6, "sell": 2})
-	_row(&"iron_sword", &"weapon", "鉄の片手剣", "里の鍛冶が打った、扱いやすい剣。", 120, {"attack": 12})
+	_row(&"iron_sword", &"weapon", "鉄の片手剣", "里の鍛冶が打った、扱いやすい剣。", 90, {"attack": 12})
 	_row(&"heartwood_sword", &"weapon", "樹鋼の剣", "古い樹の芯を鋼に鍛え込んだ剣。軽くて鋭い。", 380, {"attack": 20})
 	_row(&"storm_crystal_blade", &"weapon", "雷晶の大剣", "雷を宿した結晶の刃。森の奥の魔物にも通じる。", 900, {"attack": 32})
 	# Armor
 	_row(&"traveler_coat", &"armor", "旅人の外套", "風を通さない厚手の外套。", 0, {"defense": 2, "sell": 2})
-	_row(&"leather_vest", &"armor", "革の胴着", "なめした革を重ねた胴着。", 90, {"defense": 6})
+	_row(&"leather_vest", &"armor", "革の胴着", "なめした革を重ねた胴着。", 70, {"defense": 6})
 	_row(&"scale_mail", &"armor", "鱗の鎧", "川辺の獣の鱗を綴じた鎧。", 300, {"defense": 11})
 	_row(&"barkplate", &"armor", "古樹の鎧", "千年樹の樹皮を固めた、軽く硬い鎧。", 760, {"defense": 18})
 	# Consumables

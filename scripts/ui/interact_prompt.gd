@@ -19,6 +19,11 @@ func _ready() -> void:
 	add_child(_label)
 	visible = false
 
+## Any action, e.g. "話す".
+func show_text(action: String) -> void:
+	_label.text = "［E］ " + action
+	visible = true
+
 func show_prompt(is_landmark: bool) -> void:
 	_label.text = "［E］ 調べる" + ("（大きな何かがある）" if is_landmark else "")
 	visible = true

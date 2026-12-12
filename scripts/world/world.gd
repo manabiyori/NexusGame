@@ -10,6 +10,10 @@ var _autosave := 0.0
 var in_title := false
 var monsters: MonsterSpawner
 var combat_hud: CombatHud
+var village: Village
+var interact_hub: InteractHub
+var inventory_menu: InventoryMenu
+var shop_menu: ShopMenu
 
 @onready var player: Player = $Player
 @onready var env: EnvironmentController = $WorldEnvironment
@@ -26,7 +30,7 @@ func _ready() -> void:
 	var walk := Walkability.new(gen)
 	$Landmarks.build(gen, walk)
 	var t2 := Time.get_ticks_msec()
-	$Vegetation.build(gen, $Landmarks.positions.values())
+	$Vegetation.build(gen, $Landmarks.positions.values() + [Village.CENTER])
 	print("[world] terrain %d ms, landmarks %d ms, vegetation %d ms" % [t1 - t0, t2 - t1, Time.get_ticks_msec() - t2])
 	player.gen = gen
 	$Discoveries.build(gen, $Landmarks.positions, $Vegetation.points, player, walk)
@@ -62,6 +66,25 @@ func _build_adventure() -> void:
 	add_child(combat_hud)
 	combat_hud.setup(player.combat)
 	player.combat.died.connect(_on_player_died)
+	village = Village.new()
+	village.name = "Village"
+	add_child(village)
+	village.build(gen)
+	interact_hub = InteractHub.new()
+	interact_hub.name = "InteractHub"
+	add_child(interact_hub)
+	interact_hub.setup(player, $Discoveries)
+	inventory_menu = InventoryMenu.new()
+	inventory_menu.name = "InventoryMenu"
+	inventory_menu.combat = player.combat
+	add_child(inventory_menu)
+	shop_menu = ShopMenu.new()
+	shop_menu.name = "ShopMenu"
+	shop_menu.combat = player.combat
+	add_child(shop_menu)
+	village.shop_requested.connect(shop_menu.open_shop)
+	shop_menu.rested.connect(_on_rested)
+	shop_menu.closed.connect(save_game)
 
 ## Where the player wakes up after falling in battle or using a return feather.
 func respawn_point() -> Vector3:
@@ -71,18 +94,23 @@ func respawn_point() -> Vector3:
 func _on_player_died() -> void:
 	var c := player.combat
 	var lost := c.inv.coins / 10
-	combat_hud.show_down("晶貨を %d 落とした。　里で目を覚ます…" % lost if lost > 0 else "里で目を覚ます…", func():
+	combat_hud.show_fade("力尽きた…", "晶貨を %d 落とした。　里で目を覚ます…" % lost if lost > 0 else "里で目を覚ます…", func():
 		c.inv.coins -= lost
 		c.revive()
 		player.clear_oneshot()
 		player.place_at(respawn_point())
 		$CameraRig.global_position = player.global_position
-		save_game())
+		save_game(), 2.4)
+
+func _on_rested() -> void:
+	combat_hud.show_fade("ぐっすり眠った", "HPがすべて回復した", func():
+		env.day.time_of_day = 0.3
+		save_game(), 0.2)
 
 func return_home() -> void:
-	combat_hud.show_down("", func():
+	combat_hud.show_fade("", "", func():
 		player.place_at(respawn_point())
-		$CameraRig.global_position = player.global_position)
+		$CameraRig.global_position = player.global_position, 0.2)
 
 func _restore(args: PackedStringArray) -> void:
 	var out := SaveBridge.restore(Discovery.extra.get("state", {}), $Exploration.grid, env.day)
