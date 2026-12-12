@@ -7,6 +7,8 @@ const CAT_COLORS := {&"plant": Color(0.55, 0.95, 0.6), &"terrain": Color(0.6, 0.
 var exploration: Exploration
 var player: Player
 var discoveries: DiscoveryWorld
+## Returns [[world pos, name, colour], ...] for the village and the base. Set by the world.
+var places: Callable
 var _map: ColorRect
 var _marks: Control
 var _arrow: Polygon2D
@@ -92,6 +94,22 @@ func _refresh() -> void:
 			l.add_theme_constant_override("outline_size", 4)
 			l.position = at + Vector2(10, -10)
 			_marks.add_child(l)
+	if places.is_valid():
+		for pl in places.call():
+			var at2 := Exploration.to_uv(pl[0]) * MAP_PX
+			var house := Polygon2D.new()
+			house.polygon = PackedVector2Array([Vector2(-8, 2), Vector2(0, -8), Vector2(8, 2), Vector2(6, 2), Vector2(6, 8), Vector2(-6, 8), Vector2(-6, 2)])
+			house.color = pl[2]
+			house.position = at2
+			_marks.add_child(house)
+			var l2 := Label.new()
+			l2.text = pl[1]
+			l2.add_theme_font_size_override("font_size", 15)
+			l2.add_theme_color_override("font_color", pl[2])
+			l2.add_theme_color_override("font_outline_color", Color.BLACK)
+			l2.add_theme_constant_override("outline_size", 4)
+			l2.position = at2 + Vector2(11, -11)
+			_marks.add_child(l2)
 	_ratio.text = "探索率 %d%%　図鑑 %d / %d" % [roundi(exploration.grid.revealed_ratio() * 100.0), Discovery.count(), Discovery.total()]
 
 func _process(_delta: float) -> void:

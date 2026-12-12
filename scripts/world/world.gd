@@ -110,6 +110,11 @@ func _build_adventure() -> void:
 	build.bed_used.connect(_on_bed)
 	build.campfire_used.connect(_on_campfire)
 	build.base_changed.connect(_on_base_changed)
+	$WorldMap.places = func():
+		var out := [[Village.CENTER, "風見の里", Color(1.0, 0.85, 0.5)]]
+		if build.base_pos() != Vector3.INF:
+			out.append([build.base_pos(), "拠点", Color(1.0, 0.55, 0.3)])
+		return out
 
 func _on_base_changed(pos: Vector3) -> void:
 	monsters.safe_zones = [[TerrainGen.SPAWN_POS, MonsterSpawner.VILLAGE_SAFE]]

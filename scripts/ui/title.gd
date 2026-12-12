@@ -245,14 +245,14 @@ func _build_ui() -> void:
 	_loading.visible = false
 	column.add_child(_loading)
 
-	var hint := _label("WASD 移動　Shift 走る　Space ジャンプ　E 調べる　M 地図　Tab 図鑑　Esc メニュー", 13, Color(INK, 0.5), 1, 0.0)
+	var hint := _label("WASD 移動　左クリック 攻撃　右クリック 回避　E 調べる・話す　I 持ち物　B 建築　M 地図　Esc メニュー", 13, Color(INK, 0.5), 1, 0.0)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	hint.offset_left = 96
-	hint.offset_right = 900
+	hint.offset_right = 1000
 	hint.offset_top = -52
 	hint.offset_bottom = -28
 	_root.add_child(hint)
-	var ver := _label("第1段階 試作版", 13, Color(INK, 0.5), 1, 0.0)
+	var ver := _label("第2段階 試作版", 13, Color(INK, 0.5), 1, 0.0)
 	ver.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	ver.offset_left = -240
 	ver.offset_right = -40

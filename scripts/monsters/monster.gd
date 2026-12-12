@@ -185,10 +185,8 @@ func _die() -> void:
 func _update_bar(delta: float) -> void:
 	_bar_show -= delta
 	var show := _bar_show > 0.0 or brain.state in [MonsterBrain.State.CHASE, MonsterBrain.State.WINDUP, MonsterBrain.State.RECOVER]
-	_bar_root.visible = show and hp < spec.hp or (show and brain.state != MonsterBrain.State.IDLE)
-	var r := clampf(float(hp) / spec.hp, 0.0, 1.0)
-	_bar_fill.scale.x = maxf(r, 0.001)
-	_bar_fill.position.x = 0 # billboard quads cannot offset sideways reliably; shrink from both sides
+	_bar_root.visible = show
+	_bar_fill.scale.x = maxf(clampf(float(hp) / spec.hp, 0.0, 1.0), 0.001) # shrinks toward the middle
 
 func _animate(delta: float, speed: float) -> void:
 	var body: Node3D = _vis["parts"]["body"]
