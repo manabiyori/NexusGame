@@ -1,0 +1,158 @@
+class_name CombatHud
+extends CanvasLayer
+## Health, level, coins, reward toasts, hurt flash and the "力尽きた" screen.
+
+const BAR_W := 260.0
+
+var combat: PlayerCombat
+var _hp_fill: ColorRect
+var _hp_lag: ColorRect
+var _hp_text: Label
+var _level: Label
+var _coins: Label
+var _xp_fill: ColorRect
+var _toasts: VBoxContainer
+var _vignette: TextureRect
+var _down: ColorRect
+var _down_title: Label
+var _down_sub: Label
+
+func _ready() -> void:
+	layer = 4
+	var panel := Control.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	panel.offset_left = 28
+	panel.offset_top = -118
+	panel.offset_right = 28 + BAR_W
+	panel.offset_bottom = -52
+	add_child(panel)
+	_level = _label(18, Color(1, 0.9, 0.6))
+	_level.position = Vector2(0, 0)
+	panel.add_child(_level)
+	_coins = _label(18, Color(0.85, 0.95, 1.0))
+	_coins.position = Vector2(110, 0)
+	_coins.size = Vector2(BAR_W - 110, 26)
+	_coins.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	panel.add_child(_coins)
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.5)
+	bg.position = Vector2(0, 30)
+	bg.size = Vector2(BAR_W, 16)
+	panel.add_child(bg)
+	_hp_lag = ColorRect.new()
+	_hp_lag.color = Color(1, 0.85, 0.6, 0.8)
+	_hp_lag.position = Vector2(2, 32)
+	_hp_lag.size = Vector2(BAR_W - 4, 12)
+	panel.add_child(_hp_lag)
+	_hp_fill = ColorRect.new()
+	_hp_fill.color = Color(0.86, 0.26, 0.24)
+	_hp_fill.position = Vector2(2, 32)
+	_hp_fill.size = Vector2(BAR_W - 4, 12)
+	panel.add_child(_hp_fill)
+	_hp_text = _label(13, Color(1, 1, 1))
+	_hp_text.position = Vector2(6, 29)
+	panel.add_child(_hp_text)
+	var xbg := ColorRect.new()
+	xbg.color = Color(0, 0, 0, 0.45)
+	xbg.position = Vector2(0, 50)
+	xbg.size = Vector2(BAR_W, 4)
+	panel.add_child(xbg)
+	_xp_fill = ColorRect.new()
+	_xp_fill.color = Color(0.95, 0.85, 0.4)
+	_xp_fill.position = Vector2(0, 50)
+	_xp_fill.size = Vector2(0, 4)
+	panel.add_child(_xp_fill)
+	_toasts = VBoxContainer.new()
+	_toasts.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+	_toasts.offset_left = 28
+	_toasts.offset_top = 20
+	_toasts.offset_right = 600
+	_toasts.offset_bottom = 260
+	_toasts.add_theme_constant_override("separation", 4)
+	add_child(_toasts)
+	_vignette = TextureRect.new()
+	var g := Gradient.new()
+	g.set_color(0, Color(0.6, 0, 0, 0))
+	g.add_point(0.55, Color(0.6, 0, 0, 0))
+	g.set_color(g.get_point_count() - 1, Color(0.7, 0.02, 0.02, 0.85))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.05, 0.5)
+	_vignette.texture = gt
+	_vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_vignette.stretch_mode = TextureRect.STRETCH_SCALE
+	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vignette.modulate.a = 0.0
+	add_child(_vignette)
+	_down = ColorRect.new()
+	_down.color = Color(0, 0, 0, 1)
+	_down.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_down.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_down.modulate.a = 0.0
+	add_child(_down)
+	_down_title = _label(48, Color(0.95, 0.85, 0.75))
+	_down_title.text = "力尽きた…"
+	_down_title.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_down_title.offset_left = -300
+	_down_title.offset_right = 300
+	_down_title.offset_top = -50
+	_down_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_down.add_child(_down_title)
+	_down_sub = _label(20, Color(0.8, 0.8, 0.8))
+	_down_sub.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_down_sub.offset_left = -300
+	_down_sub.offset_right = 300
+	_down_sub.offset_top = 20
+	_down_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_down.add_child(_down_sub)
+
+func _label(size: int, c: Color) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", c)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	l.add_theme_constant_override("outline_size", 6)
+	return l
+
+func setup(c: PlayerCombat) -> void:
+	combat = c
+	c.hurt.connect(func(_n): _vignette.modulate.a = 1.0)
+	c.reward.connect(toast)
+
+func toast(text: String) -> void:
+	var l := _label(20, Color(1, 0.96, 0.85))
+	l.text = text
+	_toasts.add_child(l)
+	if _toasts.get_child_count() > 6:
+		_toasts.get_child(0).queue_free()
+	var tw := l.create_tween()
+	tw.tween_interval(3.2)
+	tw.tween_property(l, "modulate:a", 0.0, 0.8)
+	tw.tween_callback(l.queue_free)
+
+## Fades to black with the "力尽きた" text, calls `mid` while black, then fades back.
+func show_down(sub: String, mid: Callable) -> void:
+	_down_sub.text = sub
+	var tw := create_tween()
+	tw.tween_interval(1.2)
+	tw.tween_property(_down, "modulate:a", 1.0, 1.0)
+	tw.tween_interval(1.6)
+	tw.tween_callback(mid)
+	tw.tween_property(_down, "modulate:a", 0.0, 1.0)
+
+func _process(delta: float) -> void:
+	if combat == null:
+		return
+	var s := combat.stats
+	var r := float(s.hp) / s.max_hp()
+	_hp_fill.size.x = (BAR_W - 4) * r
+	_hp_lag.size.x = move_toward(_hp_lag.size.x, _hp_fill.size.x, delta * 120.0)
+	_hp_text.text = "HP %d / %d" % [s.hp, s.max_hp()]
+	_hp_fill.color = Color(0.86, 0.26, 0.24) if r > 0.3 else Color(1.0, 0.15, 0.15).lerp(Color(0.6, 0.1, 0.1), 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.01))
+	_level.text = "Lv %d" % s.level
+	_coins.text = "%d 晶貨" % combat.inv.coins
+	_xp_fill.size.x = BAR_W * clampf(float(s.xp) / PlayerStats.exp_to_next(s.level), 0.0, 1.0)
+	_vignette.modulate.a = move_toward(_vignette.modulate.a, 0.0, delta * 1.5)

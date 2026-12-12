@@ -28,14 +28,17 @@ var gen: TerrainGen
 var camera_yaw := 0.0 ## set by FollowCamera
 var input_enabled := true
 var swimming := false
+var combat: PlayerCombat
 
 @onready var model: Node3D = $Model
 var _anim: AnimationPlayer
 var _anim_name := ""
+var _oneshot_left := 0.0 ## seconds a one-shot animation still owns the model
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
 func _ready() -> void:
 	add_to_group("player")
+	collision_mask = 1 | 2 # terrain/props and monsters
 	floor_max_angle = deg_to_rad(MAX_CLIMB_DEG)
 	floor_snap_length = 0.6
 	_anim = model.find_child("AnimationPlayer", true, false)
@@ -44,6 +47,10 @@ func _ready() -> void:
 		for n in ["Idle", "Jog_Fwd", "Sprint", "Jump", "Walk", "Swim_Fwd", "Swim_Idle"]:
 			if _anim.has_animation(n):
 				_anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+	combat = PlayerCombat.new()
+	combat.name = "Combat"
+	add_child(combat)
+	combat.setup(self)
 
 func place_at(pos: Vector3) -> void:
 	global_position = pos
@@ -52,7 +59,8 @@ func place_at(pos: Vector3) -> void:
 
 func _physics_process(delta: float) -> void:
 	var input := Vector2.ZERO
-	if input_enabled:
+	var dead := combat != null and combat.stats.is_dead()
+	if input_enabled and not dead:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var dir := Vector3(input.x, 0, input.y).rotated(Vector3.UP, camera_yaw)
 	var wants_sprint := input_enabled and Input.is_action_pressed("sprint") and input.length() > 0.1
@@ -71,13 +79,17 @@ func _physics_process(delta: float) -> void:
 			speed *= SHALLOW_MULT
 
 	var target := dir * speed
+	if combat and combat.rolling():
+		target = combat.roll_dir * PlayerCombat.ROLL_SPEED
+	elif combat and combat.attacking():
+		target *= 0.2
 	velocity.x = lerpf(velocity.x, target.x, clampf(ACCEL * delta, 0, 1))
 	velocity.z = lerpf(velocity.z, target.z, clampf(ACCEL * delta, 0, 1))
 
 	if swimming:
 		velocity.y = swim_velocity_y(global_position.y)
 	elif is_on_floor():
-		if input_enabled and Input.is_action_just_pressed("jump"):
+		if input_enabled and not dead and not UiState.any_open() and Input.is_action_just_pressed("jump"):
 			velocity.y = JUMP_VELOCITY
 	else:
 		velocity.y -= _gravity * delta
@@ -97,7 +109,8 @@ func _physics_process(delta: float) -> void:
 	safety.record_safe(global_position, is_on_floor() and not _in_shallow_water())
 
 	var flat := Vector2(velocity.x, velocity.z)
-	if flat.length() > 0.3:
+	_oneshot_left -= delta
+	if flat.length() > 0.3 and not (combat and (combat.attacking() or combat.rolling())) and not dead:
 		var yaw := atan2(-velocity.x, -velocity.z)
 		model.rotation.y = lerp_angle(model.rotation.y, yaw, clampf(TURN_SPEED * delta, 0, 1))
 	var lift := SWIM_STROKE_LIFT if swimming and flat.length() > 0.5 else 0.0
@@ -133,7 +146,7 @@ func is_sprinting() -> bool:
 	return Input.is_action_pressed("sprint") and stamina.can_sprint() and Vector2(velocity.x, velocity.z).length() > 5.0
 
 func _update_anim(speed: float, sprinting: bool) -> void:
-	if _anim == null:
+	if _anim == null or _oneshot_left > 0.0:
 		return
 	var want := "Idle"
 	if swimming:
@@ -151,11 +164,24 @@ func _update_anim(speed: float, sprinting: bool) -> void:
 		if _anim.has_animation(want):
 			_anim.play(want, 0.2)
 
-## Plays a one-shot animation (e.g. "Interact"), then returns to locomotion.
-func play_oneshot(anim: String) -> void:
+## Plays a one-shot animation (e.g. "Interact") for `duration` s, then returns to locomotion.
+func play_oneshot(anim: String, duration := 0.8) -> void:
 	if _anim and _anim.has_animation(anim):
 		_anim_name = anim
-		_anim.play(anim, 0.15)
+		_anim.play(anim, 0.1)
+		_oneshot_left = duration
+
+## Ends a long one-shot (e.g. the death pose) so locomotion animates again.
+func clear_oneshot() -> void:
+	_oneshot_left = 0.0
+
+## Turns the model to a yaw at once (0 = facing -Z).
+func face(yaw: float) -> void:
+	model.rotation.y = yaw
+
+## Horizontal unit vector the model faces.
+func facing() -> Vector3:
+	return Vector3(-sin(model.rotation.y), 0, -cos(model.rotation.y))
 
 ## Placeholder look until an original character model exists: dark explorer suit.
 func _apply_explorer_look() -> void:

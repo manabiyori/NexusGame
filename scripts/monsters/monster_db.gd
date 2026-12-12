@@ -1,0 +1,45 @@
+class_name MonsterDB
+extends RefCounted
+## Original monster species of the Primeval Forest, scaled by distance from the village.
+
+const BASE := {
+	&"mossling": {"name": "苔玉", "hp": 22, "attack": 9, "defense": 1, "xp": 6, "coins": Vector2i(3, 6),
+		"drop": &"moss_tuft", "drop_chance": 0.5, "speed": 3.2, "notice": 12.0, "attack_range": 1.6, "windup": 0.55, "recover": 0.9},
+	&"thornback": {"name": "棘背猪", "hp": 60, "attack": 14, "defense": 4, "xp": 18, "coins": Vector2i(10, 16),
+		"drop": &"thorn", "drop_chance": 0.45, "speed": 4.2, "notice": 16.0, "attack_range": 2.4, "windup": 0.8, "recover": 1.3, "charge": true},
+	&"sporelamp": {"name": "胞子灯", "hp": 38, "attack": 10, "defense": 2, "xp": 14, "coins": Vector2i(8, 12),
+		"drop": &"glow_spore", "drop_chance": 0.4, "speed": 1.6, "notice": 15.0, "attack_range": 10.0, "windup": 1.0, "recover": 2.6, "ranged": true},
+}
+const TIER_STEP := 180.0 ## m from the village per strength tier
+const MAX_TIER := 4
+
+static func ids() -> Array:
+	return BASE.keys()
+
+## 1 near the village, up to MAX_TIER at the far edges of the forest.
+static func tier_at(p: Vector3) -> int:
+	var d := Vector2(p.x - TerrainGen.SPAWN_POS.x, p.z - TerrainGen.SPAWN_POS.z).length()
+	return clampi(1 + int(d / TIER_STEP), 1, MAX_TIER)
+
+static func spec(id: StringName, tier: int) -> MonsterSpec:
+	var b: Dictionary = BASE[id]
+	var k := 1.0 + 0.35 * (tier - 1)
+	var s := MonsterSpec.new()
+	s.id = id
+	s.tier = tier
+	s.name = b["name"]
+	s.hp = roundi(b["hp"] * k)
+	s.attack = roundi(b["attack"] * k)
+	s.defense = roundi(b["defense"] * k)
+	s.xp = roundi(b["xp"] * k * k)
+	s.coins = Vector2i(roundi(b["coins"].x * k), roundi(b["coins"].y * k))
+	s.drop = b["drop"]
+	s.drop_chance = b["drop_chance"]
+	s.speed = b["speed"]
+	s.notice = b["notice"]
+	s.attack_range = b["attack_range"]
+	s.windup = b["windup"]
+	s.recover = b["recover"]
+	s.ranged = b.get("ranged", false)
+	s.charge = b.get("charge", false)
+	return s

@@ -12,6 +12,13 @@ const ACTIONS := {
 	"toggle_map": [KEY_M, JOY_BUTTON_BACK],
 	"toggle_journal": [KEY_TAB, JOY_BUTTON_Y],
 	"pause": [KEY_ESCAPE, JOY_BUTTON_START],
+	"attack": [[&"mouse", MOUSE_BUTTON_LEFT], JOY_BUTTON_RIGHT_SHOULDER],
+	"dodge": [[&"mouse", MOUSE_BUTTON_RIGHT], JOY_BUTTON_B],
+	"quick_heal": [KEY_R, JOY_BUTTON_LEFT_SHOULDER],
+	"inventory": [KEY_I, JOY_BUTTON_DPAD_DOWN],
+	"build": [KEY_B, JOY_BUTTON_DPAD_UP],
+	"rotate_piece": [KEY_Q, JOY_BUTTON_DPAD_LEFT],
+	"remove_piece": [KEY_X, JOY_BUTTON_DPAD_RIGHT],
 }
 
 func _enter_tree() -> void:
@@ -22,9 +29,15 @@ static func register() -> void:
 		if InputMap.has_action(action):
 			continue
 		InputMap.add_action(action, 0.2)
-		var key := InputEventKey.new()
-		key.physical_keycode = ACTIONS[action][0]
-		InputMap.action_add_event(action, key)
+		var first = ACTIONS[action][0]
+		if first is Array: # [&"mouse", button]
+			var mb := InputEventMouseButton.new()
+			mb.button_index = first[1]
+			InputMap.action_add_event(action, mb)
+		else:
+			var key := InputEventKey.new()
+			key.physical_keycode = first
+			InputMap.action_add_event(action, key)
 		var pad = ACTIONS[action][1]
 		if pad is Array:
 			var m := InputEventJoypadMotion.new()

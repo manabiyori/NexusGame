@@ -2,3 +2,4 @@
 *.import.tmp
 /screens/
 /.superpowers/
+tests/_tmp_*

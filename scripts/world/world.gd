@@ -1,6 +1,6 @@
 extends Node3D
 ## World root: builds the Primeval Forest from the fixed seed, restores the save, autosaves.
-## Dev args: --skip-title, --place=x,z,tx,tz, --trace=<path>, --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
+## Dev args: --skip-title, --no-monsters, --place=x,z,tx,tz, --trace=<path>, --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
 
 const AUTOSAVE_SEC := 60.0
 
@@ -8,6 +8,8 @@ var gen: TerrainGen
 var _autosave := 0.0
 ## True while the title screen is shown over the world (nothing is saved then).
 var in_title := false
+var monsters: MonsterSpawner
+var combat_hud: CombatHud
 
 @onready var player: Player = $Player
 @onready var env: EnvironmentController = $WorldEnvironment
@@ -33,6 +35,8 @@ func _ready() -> void:
 	$WorldMap.setup($Exploration, player, $Discoveries)
 	$HUD.setup(player, $CameraRig, $Discoveries)
 	$Journal.player = player
+	add_to_group("world")
+	_build_adventure()
 	_restore(args)
 	$Discoveries.found.connect(func(_d, _at): save_game())
 	$PauseMenu.save_requested.connect(save_game)
@@ -44,11 +48,53 @@ func _ready() -> void:
 		$Title.open(self, true)
 	TitleScreen.skip_next = false
 
+## Combat layer: monsters, combat HUD, death and respawn.
+func _build_adventure() -> void:
+	monsters = MonsterSpawner.new()
+	monsters.name = "Monsters"
+	add_child(monsters)
+	monsters.build(gen, player)
+	monsters.safe_zones = [[TerrainGen.SPAWN_POS, MonsterSpawner.VILLAGE_SAFE]]
+	if OS.get_cmdline_user_args().has("--no-monsters"):
+		monsters.process_mode = Node.PROCESS_MODE_DISABLED
+	combat_hud = CombatHud.new()
+	combat_hud.name = "CombatHud"
+	add_child(combat_hud)
+	combat_hud.setup(player.combat)
+	player.combat.died.connect(_on_player_died)
+
+## Where the player wakes up after falling in battle or using a return feather.
+func respawn_point() -> Vector3:
+	var p := TerrainGen.SPAWN_POS + Vector3(0, 0, 4)
+	return Vector3(p.x, gen.height_at(p.x, p.z) + 0.3, p.z)
+
+func _on_player_died() -> void:
+	var c := player.combat
+	var lost := c.inv.coins / 10
+	combat_hud.show_down("晶貨を %d 落とした。　里で目を覚ます…" % lost if lost > 0 else "里で目を覚ます…", func():
+		c.inv.coins -= lost
+		c.revive()
+		player.clear_oneshot()
+		player.place_at(respawn_point())
+		$CameraRig.global_position = player.global_position
+		save_game())
+
+func return_home() -> void:
+	combat_hud.show_down("", func():
+		player.place_at(respawn_point())
+		$CameraRig.global_position = player.global_position)
+
 func _restore(args: PackedStringArray) -> void:
 	var out := SaveBridge.restore(Discovery.extra.get("state", {}), $Exploration.grid, env.day)
 	var pos: Vector3 = out["player_pos"]
 	pos.y = maxf(pos.y, gen.height_at(pos.x, pos.z) + 0.3)
 	player.place_at(pos)
+	var hero = Discovery.extra.get("hero", {})
+	if hero is Dictionary:
+		if hero.get("stats") is Dictionary:
+			player.combat.stats.from_dict(hero["stats"])
+		if hero.get("inv") is Dictionary:
+			player.combat.inv.from_dict(hero["inv"])
 	for a in args:
 		if a.begins_with("--time="):
 			env.day.time_of_day = a.substr(7).to_float()
@@ -57,6 +103,7 @@ func save_game() -> void:
 	if in_title:
 		return
 	Discovery.extra["state"] = SaveBridge.capture(player.global_position, $Exploration.grid, env.day)
+	Discovery.extra["hero"] = {"stats": player.combat.stats.to_dict(), "inv": player.combat.inv.to_dict()}
 	Discovery.save_state()
 
 func _process(delta: float) -> void:
@@ -110,7 +157,8 @@ func _trace(path: String) -> void:
 		f.store_line("%.1f pos=%s ground=%.2f swim=%s floor=%s stamina=%.1f" % [Time.get_ticks_msec() / 1000.0,
 			player.global_position.snappedf(0.01), gen.height_at(player.global_position.x, player.global_position.z),
 			player.swimming, player.is_on_floor(), player.stamina.value]
-			+ (" anim=%s" % ap.current_animation if ap else ""))
+			+ (" anim=%s" % ap.current_animation if ap else "")
+			+ " hp=%d lv=%d coins=%d monsters=%d" % [player.combat.stats.hp, player.combat.stats.level, player.combat.inv.coins, monsters.live_count()])
 		f.flush()
 		await get_tree().create_timer(0.5).timeout
 

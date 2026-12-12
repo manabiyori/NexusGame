@@ -10,7 +10,9 @@ const DAWN := 0.34
 const DESCEND_SEC := 2.2
 const GOLD := Color(1.0, 0.86, 0.52)
 const INK := Color(0.93, 0.94, 0.9)
-const GAME_UI := ["HUD", "Minimap", "WorldMap", "Journal", "PauseMenu"]
+const GAME_UI := ["HUD", "Minimap", "WorldMap", "Journal", "PauseMenu", "CombatHud", "Monsters"]
+## Hidden (not just paused) while the title shows.
+const HIDE_IN_TITLE := ["HUD", "Minimap", "CombatHud", "Monsters"]
 
 ## Set before a reload to go straight into play (new game over an old save).
 static var skip_next := false
@@ -91,7 +93,7 @@ func _set_game_ui(on: bool) -> void:
 			node.process_mode = Node.PROCESS_MODE_DISABLED
 		else:
 			node.process_mode = Node.PROCESS_MODE_ALWAYS if n == "PauseMenu" else Node.PROCESS_MODE_INHERIT
-		if n in ["HUD", "Minimap"]:
+		if n in HIDE_IN_TITLE:
 			node.visible = on
 
 func _set_showcase(on: bool) -> void:

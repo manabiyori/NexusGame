@@ -1,0 +1,222 @@
+class_name Monster
+extends CharacterBody3D
+## One monster in the world: body, brain, health bar, hit reactions, death and rewards.
+
+signal killed(m: Monster)
+
+const GRAVITY := 20.0
+const FLASH_WINDUP := Color(1.0, 0.45, 0.1)
+const FLASH_HIT := Color(1.0, 1.0, 1.0)
+
+var spec: MonsterSpec
+var brain: MonsterBrain
+var gen: TerrainGen
+var hp := 1
+var player: Player
+var _vis: Dictionary
+var _t := 0.0
+var _flash := 0.0
+var _bar_root: Node3D
+var _bar_fill: MeshInstance3D
+var _bar_show := 0.0
+var _dying := 0.0
+var _lunge := Vector3.ZERO
+var _appear := 0.0 ## grows in over the first moments
+
+static func create(p_spec: MonsterSpec, p_gen: TerrainGen, home: Vector3, p_player: Player) -> Monster:
+	var m := Monster.new()
+	m.spec = p_spec
+	m.gen = p_gen
+	m.player = p_player
+	m.brain = MonsterBrain.new(p_spec, home)
+	m.hp = p_spec.hp
+	m.position = home
+	return m
+
+func _ready() -> void:
+	add_to_group("monster")
+	collision_layer = 2
+	collision_mask = 1 | 2
+	floor_max_angle = deg_to_rad(55.0)
+	_vis = MonsterVisuals.build(spec.id, spec.tier)
+	add_child(_vis["root"])
+	var shape := CapsuleShape3D.new()
+	shape.radius = _vis["radius"]
+	shape.height = maxf(_vis["height"], shape.radius * 2.0)
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	cs.position.y = shape.height * 0.5
+	add_child(cs)
+	_build_bar()
+	rotation.y = randf() * TAU
+	brain.jitter = randf_range(0.0, 0.7)
+	_t = randf() * 10.0
+
+func alive() -> bool:
+	return brain.state != MonsterBrain.State.DEAD
+
+func radius() -> float:
+	return _vis["radius"]
+
+func _build_bar() -> void:
+	_bar_root = Node3D.new()
+	_bar_root.position.y = _vis["height"] + 0.45
+	add_child(_bar_root)
+	var bg := _bar_quad(Color(0, 0, 0, 0.6), Vector2(1.0, 0.11))
+	_bar_root.add_child(bg)
+	_bar_fill = _bar_quad(Color(0.9, 0.25, 0.2), Vector2(0.96, 0.07))
+	_bar_fill.position.z = 0.001
+	_bar_root.add_child(_bar_fill)
+	var name_label := Label3D.new()
+	name_label.text = "%s%s" % [spec.name, "" if spec.tier == 1 else "  ★%d" % spec.tier]
+	name_label.font_size = 56
+	name_label.font = UiFont.get_font()
+	name_label.pixel_size = 0.005
+	name_label.position.y = 0.17
+	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	name_label.outline_size = 10
+	name_label.no_depth_test = true
+	_bar_root.add_child(name_label)
+	_bar_root.visible = false
+
+static func _bar_quad(c: Color, size: Vector2) -> MeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = size
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = c
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.no_depth_test = true
+	m.render_priority = 2 if c.r > 0.5 else 1
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+func _physics_process(delta: float) -> void:
+	_t += delta
+	if _dying > 0.0:
+		_dying -= delta
+		var k := clampf(_dying / 0.6, 0.0, 1.0)
+		_vis["root"].scale = Vector3.ONE * maxf(k, 0.01)
+		if _dying <= 0.0:
+			queue_free()
+		return
+	var p_alive: bool = player != null and not player.combat.stats.is_dead()
+	var event := brain.update(delta, global_position, player.global_position, p_alive)
+	if event == &"strike":
+		_strike()
+	var target := brain.move_target(global_position, player.global_position)
+	var want := Vector3.ZERO
+	if target != Vector3.INF:
+		var d := target - global_position
+		d.y = 0.0
+		if d.length() > 0.3:
+			want = d.normalized() * spec.speed * (0.6 if brain.state == MonsterBrain.State.RETURN else 1.0)
+			# Monsters do not swim: stop at deep water.
+			var ahead := global_position + d.normalized() * 1.0
+			if gen and gen.height_at(ahead.x, ahead.z) < TerrainGen.WATER_LEVEL - 0.4:
+				want = Vector3.ZERO
+	if brain.state == MonsterBrain.State.WINDUP:
+		want = Vector3.ZERO
+		_face(player.global_position, delta * 8.0)
+	elif want.length() > 0.1:
+		_face(global_position + want, delta * 6.0)
+	want += _lunge
+	_lunge = _lunge.move_toward(Vector3.ZERO, delta * 30.0)
+	velocity.x = lerpf(velocity.x, want.x, clampf(8.0 * delta, 0, 1))
+	velocity.z = lerpf(velocity.z, want.z, clampf(8.0 * delta, 0, 1))
+	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
+	move_and_slide()
+	if gen and global_position.y < gen.height_at(global_position.x, global_position.z) - 2.0:
+		global_position.y = gen.height_at(global_position.x, global_position.z) + 0.5 # fell through: put back
+	_appear = minf(_appear + delta * 1.5, 1.0)
+	_vis["root"].scale = Vector3.ONE * ease(_appear, 0.4)
+	_animate(delta, Vector2(velocity.x, velocity.z).length())
+	_update_bar(delta)
+
+func _face(at: Vector3, k: float) -> void:
+	var d := at - global_position
+	if Vector2(d.x, d.z).length() < 0.05:
+		return
+	rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.z), clampf(k, 0, 1))
+
+func _strike() -> void:
+	if spec.ranged:
+		var from: Vector3 = global_position + Vector3.UP * (_vis["height"] - 0.2)
+		var shot := SporeShot.create(from, player.global_position + Vector3.UP * 1.0, spec.attack, player)
+		get_parent().add_child(shot)
+		return
+	if spec.charge:
+		var d := player.global_position - global_position
+		d.y = 0.0
+		_lunge = d.normalized() * 14.0
+	var reach := spec.attack_range + 0.9 + (1.5 if spec.charge else 0.0)
+	if global_position.distance_to(player.global_position) <= reach:
+		player.combat.take_hit(spec.attack, global_position)
+
+func take_hit(dmg: int, from: Vector3) -> void:
+	if not alive():
+		return
+	hp -= dmg
+	_flash = 1.0
+	_bar_show = 5.0
+	brain.hurt()
+	DamageNumber.spawn(get_parent(), global_position + Vector3.UP * (_vis["height"] + 0.2), str(dmg), Color(1, 0.95, 0.7))
+	var push := global_position - from
+	push.y = 0.0
+	_lunge = push.normalized() * (3.0 if spec.charge else 6.0)
+	if hp <= 0:
+		_die()
+
+func _die() -> void:
+	brain.die()
+	_dying = 0.6
+	_bar_root.visible = false
+	collision_layer = 0
+	var coins := randi_range(spec.coins.x, spec.coins.y)
+	var drop: StringName = spec.drop if randf() < spec.drop_chance else &""
+	player.combat.grant(spec.xp, coins, drop)
+	Burst.spawn(get_parent(), global_position + Vector3.UP * 0.6, Color(0.95, 0.85, 0.5))
+	killed.emit(self)
+
+func _update_bar(delta: float) -> void:
+	_bar_show -= delta
+	var show := _bar_show > 0.0 or brain.state in [MonsterBrain.State.CHASE, MonsterBrain.State.WINDUP, MonsterBrain.State.RECOVER]
+	_bar_root.visible = show and hp < spec.hp or (show and brain.state != MonsterBrain.State.IDLE)
+	var r := clampf(float(hp) / spec.hp, 0.0, 1.0)
+	_bar_fill.scale.x = maxf(r, 0.001)
+	_bar_fill.position.x = 0 # billboard quads cannot offset sideways reliably; shrink from both sides
+
+func _animate(delta: float, speed: float) -> void:
+	var body: Node3D = _vis["parts"]["body"]
+	var windup := brain.state == MonsterBrain.State.WINDUP
+	_flash = maxf(_flash - delta * 4.0, 0.0)
+	var glow := FLASH_HIT * _flash
+	if windup:
+		glow = FLASH_WINDUP * (0.6 + 0.4 * sin(_t * 30.0))
+	for m in _vis["tint"]:
+		(m as StandardMaterial3D).emission = glow
+		(m as StandardMaterial3D).emission_energy_multiplier = 1.0 if glow.get_luminance() > 0.01 else 0.0
+	match spec.id:
+		&"mossling":
+			var hop := absf(sin(_t * (9.0 if speed > 0.5 else 3.0)))
+			body.position.y = hop * (0.35 if speed > 0.5 else 0.06)
+			var squash := 1.0 - 0.12 * (1.0 - hop)
+			body.scale = Vector3(1.0 / sqrt(squash), squash, 1.0 / sqrt(squash))
+			if windup:
+				body.scale = Vector3(1.15, 0.8, 1.15)
+		&"thornback":
+			var legs: Array = _vis["parts"]["legs"]
+			for i in legs.size():
+				var ph := _t * speed * 2.6 + (PI if i in [1, 2] else 0.0)
+				(legs[i] as Node3D).rotation.x = sin(ph) * 0.6 * clampf(speed / 3.0, 0.0, 1.0)
+			body.rotation.x = -0.15 if windup else 0.0
+			(_vis["parts"]["head"] as Node3D).rotation.x = 0.3 * sin(_t * 18.0) if windup else 0.0
+		&"sporelamp":
+			body.rotation.z = sin(_t * 1.3) * 0.08
+			body.rotation.x = sin(_t * 1.1) * 0.06
+			var light: OmniLight3D = _vis["parts"]["light"]
+			light.light_energy = 2.5 if windup else 0.8 + 0.2 * sin(_t * 2.0)
