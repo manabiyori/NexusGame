@@ -1,0 +1,25 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="PROJECT: NEXUS"
+config/features=PackedStringArray("4.8", "Forward Plus")
+
+[autoload]
+
+InputSetup="*res://scripts/core/input_setup.gd"
+DevCapture="*res://scripts/core/dev_capture.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+
+[gui]
+
+theme/custom_font="res://assets/fonts/NotoSansJP-Regular.otf"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
