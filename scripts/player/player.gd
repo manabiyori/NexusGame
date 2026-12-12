@@ -29,6 +29,7 @@ var camera_yaw := 0.0 ## set by FollowCamera
 var input_enabled := true
 var swimming := false
 var combat: PlayerCombat
+var building := false ## build mode: the attack button places pieces instead of swinging
 
 @onready var model: Node3D = $Model
 var _anim: AnimationPlayer

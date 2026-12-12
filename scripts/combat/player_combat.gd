@@ -29,6 +29,8 @@ var roll_dir := Vector3.ZERO
 var _since_hurt := 99.0
 var _regen_acc := 0.0
 var _sword_slot: BoneAttachment3D
+## Called on every swing's hit moment with no arguments (gathering wood and stone). Set by the world.
+var swing_hook: Callable
 
 func setup(p: Player) -> void:
 	player = p
@@ -66,7 +68,7 @@ func invulnerable() -> bool:
 	return rolling() and _roll_t < IFRAMES
 
 func _can_act() -> bool:
-	return player.input_enabled and not player.swimming and player.is_on_floor() and not stats.is_dead() and not UiState.any_open()
+	return player.input_enabled and not player.building and not player.swimming and player.is_on_floor() and not stats.is_dead() and not UiState.any_open()
 
 func _physics_process(delta: float) -> void:
 	if player == null or stats.is_dead():
@@ -130,10 +132,8 @@ func _strike() -> void:
 		var dmg := CombatMath.damage(attack_power(), m.spec.defense, CombatMath.roll())
 		m.take_hit(dmg, player.global_position)
 		hit_landed.emit(m, dmg)
-	_hit_trees()
-
-func _hit_trees() -> void:
-	pass # gathering hooks in here (set by the world)
+	if swing_hook.is_valid():
+		swing_hook.call()
 
 func _nearest_monster(max_d: float) -> Node3D:
 	var best: Node3D = null

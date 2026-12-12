@@ -10,7 +10,7 @@ const DAWN := 0.34
 const DESCEND_SEC := 2.2
 const GOLD := Color(1.0, 0.86, 0.52)
 const INK := Color(0.93, 0.94, 0.9)
-const GAME_UI := ["HUD", "Minimap", "WorldMap", "Journal", "PauseMenu", "CombatHud", "Monsters"]
+const GAME_UI := ["HUD", "Minimap", "WorldMap", "Journal", "PauseMenu", "CombatHud", "Monsters", "BuildBar"]
 ## Hidden (not just paused) while the title shows.
 const HIDE_IN_TITLE := ["HUD", "Minimap", "CombatHud", "Monsters"]
 
@@ -49,6 +49,7 @@ func open(p_world: Node3D, at_boot := false) -> void:
 	visible = true
 	world.in_title = true
 	world.player.input_enabled = false
+	world.build.set_active(false)
 	_set_game_ui(false)
 	UiState.set_overlay(self, true)
 	var env: EnvironmentController = world.env

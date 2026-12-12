@@ -1,6 +1,6 @@
 extends Node3D
 ## World root: builds the Primeval Forest from the fixed seed, restores the save, autosaves.
-## Dev args: --skip-title, --no-monsters, --place=x,z,tx,tz, --trace=<path>, --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
+## Dev args: --skip-title, --no-monsters, --give=id:n,..., --place=x,z,tx,tz, --trace=<path>, --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
 
 const AUTOSAVE_SEC := 60.0
 
@@ -14,6 +14,11 @@ var village: Village
 var interact_hub: InteractHub
 var inventory_menu: InventoryMenu
 var shop_menu: ShopMenu
+var gathering := Gathering.new()
+var build: BuildSystem
+var build_bar: BuildBar
+var storage_menu: StorageMenu
+var _clock := 0.0
 
 @onready var player: Player = $Player
 @onready var env: EnvironmentController = $WorldEnvironment
@@ -85,16 +90,73 @@ func _build_adventure() -> void:
 	village.shop_requested.connect(shop_menu.open_shop)
 	shop_menu.rested.connect(_on_rested)
 	shop_menu.closed.connect(save_game)
+	gathering.setup($Vegetation.points[&"tree"], $Vegetation.points[&"rock"])
+	player.combat.swing_hook = _on_swing
+	build = BuildSystem.new()
+	build.name = "Building"
+	add_child(build)
+	build.setup(gen, player)
+	build_bar = BuildBar.new()
+	build_bar.name = "BuildBar"
+	add_child(build_bar)
+	build_bar.setup(build)
+	storage_menu = StorageMenu.new()
+	storage_menu.name = "StorageMenu"
+	storage_menu.combat = player.combat
+	storage_menu.store = build.storage
+	add_child(storage_menu)
+	storage_menu.closed.connect(save_game)
+	build.chest_opened.connect(storage_menu.open)
+	build.bed_used.connect(_on_bed)
+	build.campfire_used.connect(_on_campfire)
+	build.base_changed.connect(_on_base_changed)
+
+func _on_base_changed(pos: Vector3) -> void:
+	monsters.safe_zones = [[TerrainGen.SPAWN_POS, MonsterSpawner.VILLAGE_SAFE]]
+	if pos != Vector3.INF:
+		monsters.safe_zones.append([pos, 32.0])
+		if build.active: # placed just now (not loaded from the save)
+			combat_hud.toast("拠点ができた。倒れてもここで目覚める")
+
+func _on_bed() -> void:
+	player.combat.stats.heal(player.combat.stats.max_hp())
+	combat_hud.show_fade("ぐっすり眠った", "HPがすべて回復した", func():
+		env.day.time_of_day = 0.3
+		save_game(), 0.2)
+
+func _on_campfire() -> void:
+	player.combat.stats.heal(player.combat.stats.max_hp())
+	player.play_oneshot("Interact", 0.6)
+	combat_hud.toast("焚き火で体を休めた。HPが回復した")
+	save_game()
+
+func _on_swing() -> void:
+	var r := gathering.hit(player.global_position, player.facing(), _clock)
+	if r.is_empty():
+		return
+	var at: Vector3 = r["at"]
+	var top := Vector3(at.x, player.global_position.y + 1.6, at.z)
+	if r.has("depleted"):
+		DamageNumber.spawn(self, top, "もう取れない", Color(0.75, 0.75, 0.75))
+		return
+	var it := ItemDB.get_item(r["item"])
+	player.combat.inv.add(r["item"], r["count"])
+	DamageNumber.spawn(self, top, "+%d %s" % [r["count"], it.name], Color(0.85, 1.0, 0.75))
+	Burst.spawn(self, top - Vector3.UP * 0.6, Color(0.75, 0.6, 0.4) if r["item"] == &"wood" else Color(0.8, 0.8, 0.78), 16)
 
 ## Where the player wakes up after falling in battle or using a return feather.
 func respawn_point() -> Vector3:
+	var base := build.base_pos() if build else Vector3.INF
+	if base != Vector3.INF:
+		var b := base + Vector3(1.6, 0, 1.6)
+		return Vector3(b.x, maxf(gen.height_at(b.x, b.z), base.y) + 0.3, b.z)
 	var p := TerrainGen.SPAWN_POS + Vector3(0, 0, 4)
 	return Vector3(p.x, gen.height_at(p.x, p.z) + 0.3, p.z)
 
 func _on_player_died() -> void:
 	var c := player.combat
 	var lost := c.inv.coins / 10
-	combat_hud.show_fade("力尽きた…", "晶貨を %d 落とした。　里で目を覚ます…" % lost if lost > 0 else "里で目を覚ます…", func():
+	combat_hud.show_fade("力尽きた…", ("晶貨を %d 落とした。　" % lost if lost > 0 else "") + ("拠点で" if build.base_pos() != Vector3.INF else "里で") + "目を覚ます…", func():
 		c.inv.coins -= lost
 		c.revive()
 		player.clear_oneshot()
@@ -123,6 +185,7 @@ func _restore(args: PackedStringArray) -> void:
 			player.combat.stats.from_dict(hero["stats"])
 		if hero.get("inv") is Dictionary:
 			player.combat.inv.from_dict(hero["inv"])
+	build.from_data(Discovery.extra.get("build", {}))
 	for a in args:
 		if a.begins_with("--time="):
 			env.day.time_of_day = a.substr(7).to_float()
@@ -132,9 +195,11 @@ func save_game() -> void:
 		return
 	Discovery.extra["state"] = SaveBridge.capture(player.global_position, $Exploration.grid, env.day)
 	Discovery.extra["hero"] = {"stats": player.combat.stats.to_dict(), "inv": player.combat.inv.to_dict()}
+	Discovery.extra["build"] = build.to_data()
 	Discovery.save_state()
 
 func _process(delta: float) -> void:
+	_clock += delta
 	_autosave += delta
 	if _autosave >= AUTOSAVE_SEC:
 		_autosave = 0.0
@@ -161,6 +226,13 @@ func _dev_args(args: PackedStringArray) -> void:
 			player.place_at(Vector3(v[0], gen.height_at(v[0], v[1]) + 0.3, v[1]))
 			$CameraRig.global_position = player.global_position
 			$CameraRig.yaw = atan2(-(v[2] - v[0]), -(v[3] - v[1]))
+		elif a.begins_with("--give="): # dev: --give=wood:40,stone:20
+			for part in a.substr(7).split(","):
+				var kv := part.split(":")
+				player.combat.inv.add(StringName(kv[0]), kv[1].to_int() if kv.size() > 1 else 1)
+		elif a.begins_with("--build-demo="): # dev: a small house of every piece at x,z
+			var v := a.substr(13).split_floats(",")
+			_build_demo(Vector3(v[0], 0, v[1]))
 		elif a.begins_with("--trace="): # log player state twice a second
 			_trace.call_deferred(a.substr(8))
 		elif a.begins_with("--cam=") or a.begins_with("--camrel="):
@@ -175,6 +247,35 @@ func _dev_args(args: PackedStringArray) -> void:
 			cam.global_position = Vector3(v[0], v[1], v[2])
 			cam.look_at(Vector3(v[3], v[4], v[5]))
 			cam.make_current()
+
+## Dev: lays out a 2x2-cell house with every kind of piece, snapped like the player would.
+func _build_demo(at: Vector3) -> void:
+	var c := Vector3(floorf(at.x / 3.0) * 3.0, 0, floorf(at.z / 3.0) * 3.0)
+	var plan := [
+		[&"floor", c + Vector3(1.5, 0, 1.5), 0], [&"floor", c + Vector3(4.5, 0, 1.5), 0],
+		[&"floor", c + Vector3(1.5, 0, 4.5), 0], [&"floor", c + Vector3(4.5, 0, 4.5), 0],
+		[&"door_wall", c + Vector3(1.5, 0, 0.2), 0], [&"window_wall", c + Vector3(4.5, 0, 0.2), 0],
+		[&"wall", c + Vector3(0.2, 0, 1.5), 0], [&"stone_wall", c + Vector3(0.2, 0, 4.5), 0],
+		[&"wall", c + Vector3(5.8, 0, 1.5), 0], [&"window_wall", c + Vector3(5.8, 0, 4.5), 0],
+		[&"wall", c + Vector3(1.5, 0, 5.8), 0], [&"wall", c + Vector3(4.5, 0, 5.8), 0],
+		[&"roof", c + Vector3(1.5, 0, 1.5), 2], [&"roof", c + Vector3(4.5, 0, 1.5), 2],
+		[&"roof", c + Vector3(1.5, 0, 4.5), 0], [&"roof", c + Vector3(4.5, 0, 4.5), 0],
+		[&"chest", c + Vector3(1.0, 0, 5.0), 0], [&"bed", c + Vector3(4.5, 0, 4.2), 0],
+		[&"campfire", c + Vector3(3.0, 0, -3.0), 0], [&"torch", c + Vector3(-0.8, 0, -0.8), 0],
+		[&"fence", c + Vector3(7.5, 0, 0.0), 1], [&"fence", c + Vector3(7.5, 0, 3.0), 1],
+		[&"stairs", c + Vector3(-1.5, 0, 7.5), 2],
+	]
+	for e in plan:
+		var t: StringName = e[0]
+		var p: Vector3 = e[1]
+		var y := gen.height_at(p.x, p.z)
+		var hit := Vector3(p.x, y, p.z)
+		if BuildCatalog.kind_of(t) == &"object":
+			var f = BuildGrid._floor_in(BuildGrid._cell_center(hit), build.pieces)
+			if f != null:
+				hit.y = f["pos"].y
+		var s := BuildGrid.snap(t, hit, Vector3.UP, build.pieces, gen.height_at, e[2])
+		build.load_pieces([{"type": t, "pos": s["pos"], "rot": s["rot"]}])
 
 ## Dev: write player position / swimming / stamina / on-floor every 0.5 s until quit.
 func _trace(path: String) -> void:
