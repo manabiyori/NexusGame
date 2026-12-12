@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"giant_tree"
+display_name = "始祖の樹"
+category = &"terrain"
+description = "森のすべての根がこの樹につながっているという。幹に耳を当てると、遠い水音が聞こえる。"
+placement = &"giant_tree"

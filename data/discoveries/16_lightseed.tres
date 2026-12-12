@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"lightseed"
+display_name = "ヒカリノホ"
+category = &"plant"
+description = "穂先に光る種をつける。種は風に乗って何日も漂う。"
+placement = &"grass"

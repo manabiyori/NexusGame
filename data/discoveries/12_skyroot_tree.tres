@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"skyroot_tree"
+display_name = "サカサネノキ"
+category = &"plant"
+description = "根の一部が空へ向かって伸びる木。雨の日には根から水を吸い上げているらしい。"
+placement = &"tree"

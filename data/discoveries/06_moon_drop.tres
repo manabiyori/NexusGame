@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"moon_drop"
+display_name = "ツキノシズク"
+category = &"plant"
+description = "月明かりを溜めて昼に放つ草。葉の先に、乾かない雫が一粒だけ残る。"
+placement = &"glowplant"

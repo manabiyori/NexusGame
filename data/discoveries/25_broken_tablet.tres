@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"broken_tablet"
+display_name = "欠けた石板"
+category = &"ruin"
+description = "古代文字が刻まれた石板の破片。続きはどこかに埋もれている。"
+placement = &"rock"

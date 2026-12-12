@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"floating_pebble"
+display_name = "浮き石"
+category = &"terrain"
+description = "地面からわずかに浮いている小石。持ち上げると、なぜか少し軽い。"
+placement = &"rock"

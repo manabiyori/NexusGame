@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sleeping_stonebud"
+display_name = "イワネムリ"
+category = &"plant"
+description = "岩の割れ目で眠るように丸まる植物。百年に一度だけ開くという。"
+placement = &"rock"

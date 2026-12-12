@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"warm_ring"
+display_name = "刻印の環"
+category = &"ruin"
+description = "地面に埋め込まれた石の輪。中に立つと、かすかに足元が温かい。"
+placement = &"flower"

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"lantern_bloom"
+display_name = "ヨスガランタン"
+category = &"plant"
+description = "提灯のような袋状の花。中に小さな羽虫を住まわせ、その羽音で受粉する。"
+placement = &"glowplant"

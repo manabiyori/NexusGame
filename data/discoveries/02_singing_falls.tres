@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"singing_falls"
+display_name = "鳴き滝"
+category = &"terrain"
+description = "落ちる水が低く歌うように響く滝。夜明けには水しぶきが淡く光る。"
+placement = &"waterfall"

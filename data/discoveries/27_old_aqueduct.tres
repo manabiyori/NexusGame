@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"old_aqueduct"
+display_name = "古の水路跡"
+category = &"ruin"
+description = "石で組まれた細い水路。今も少しだけ水が流れている。"
+placement = &"riverbank"

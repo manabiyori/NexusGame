@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"singing_sandbar"
+display_name = "歌う砂州"
+category = &"terrain"
+description = "川の流れで、砂が鈴のような音を立てる浅瀬。"
+placement = &"riverbank"

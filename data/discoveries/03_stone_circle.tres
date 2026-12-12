@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"stone_circle"
+display_name = "環状列石の祭壇"
+category = &"ruin"
+description = "九本の石柱が円を描く。中央の祭壇には、まだ誰も読めない文字が刻まれている。"
+placement = &"ruins"

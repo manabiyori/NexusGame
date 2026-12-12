@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"whisper_grass"
+display_name = "ササヤキススキ"
+category = &"plant"
+description = "穂が擦れ合う音が、人の話し声のように聞こえる草。"
+placement = &"grass"

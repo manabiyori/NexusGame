@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"blue_glowmoss"
+display_name = "アオビカリゴケ"
+category = &"plant"
+description = "水辺の石を覆う発光する苔。踏むと光の足跡がしばらく残る。"
+placement = &"glowplant"

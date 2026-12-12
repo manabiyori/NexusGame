@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sky_obelisk"
+display_name = "天指しのオベリスク"
+category = &"ruin"
+description = "丘の頂に立つ石柱。先端の結晶は、昼も夜も同じ方角を照らしている。"
+placement = &"lookout"

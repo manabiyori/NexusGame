@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"firefly_bulb"
+display_name = "ホタルダマ"
+category = &"plant"
+description = "夜になると球状の実が脈打つように光る。光の速さは、近くにいる生き物の鼓動に合わせて変わる。"
+placement = &"glowplant"

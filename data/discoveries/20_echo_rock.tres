@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"echo_rock"
+display_name = "共鳴岩"
+category = &"terrain"
+description = "叩くと、遠くの別の岩が同じ音で応える。"
+placement = &"rock"

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"windreader"
+display_name = "カゼヨミソウ"
+category = &"plant"
+description = "風が吹く少し前に、花びらを風下へ向ける小さな花。"
+placement = &"flower"

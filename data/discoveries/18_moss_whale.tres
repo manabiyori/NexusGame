@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"moss_whale"
+display_name = "コケクジラ"
+category = &"plant"
+description = "岩を覆う苔が、遠目にはクジラの背のように見える。ゆっくり位置を変えているらしい。"
+placement = &"rock"

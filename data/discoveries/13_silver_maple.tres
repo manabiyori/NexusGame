@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"silver_maple"
+display_name = "シロガネカエデ"
+category = &"plant"
+description = "樹皮が銀色に輝くカエデ。刻まれた傷は、翌朝には跡形もなく消えている。"
+placement = &"tree"

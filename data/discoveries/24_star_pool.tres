@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DiscoveryDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/discovery/discovery_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"star_pool"
+display_name = "星映しの淵"
+category = &"terrain"
+description = "昼間でも、水面に星空が映る深い淵。"
+placement = &"riverbank"
