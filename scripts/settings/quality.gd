@@ -21,7 +21,7 @@ static func vegetation_range_mult(kind: StringName = &"") -> float:
 static func apply(level: Level, viewport: Viewport, env: Environment, sun: DirectionalLight3D = null) -> void:
 	current = level
 	var low := level == Level.LOW
-	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if low else Viewport.SCALING_3D_MODE_BILINEAR
+	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	viewport.scaling_3d_scale = 0.6 if low else 1.0
 	viewport.msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
 	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if low else Viewport.SCREEN_SPACE_AA_FXAA
