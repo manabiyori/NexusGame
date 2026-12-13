@@ -19,6 +19,7 @@ const ORDER := [[&"big_forest", &"root_climb"], [&"big_meadow", &"wind_ride"],
 var intro_seen := false
 var talked_elder := false
 var finale_seen := false
+var horse_given := false ## the elder's horse, given after the first guardian falls
 var tutorial_step := 0
 var hints_on := true
 
@@ -40,10 +41,16 @@ func complete_step(id: StringName) -> bool:
 func current_step() -> StringName:
 	return TUTORIAL[tutorial_step]["id"] if tutorial_active() else &""
 
+## The elder has a horse waiting: after the first guardian, once.
+func horse_ready(powers: int) -> bool:
+	return talked_elder and powers >= 1 and not horse_given
+
 ## One line for the HUD.
 func objective(powers: int) -> String:
 	if not talked_elder:
 		return "風見の里の長老に話を聞く"
+	if horse_ready(powers) and powers < 4:
+		return "里へ戻り、長老に報告する"
 	if powers < 4:
 		return "大ダンジョンの主を倒し、力を集める（%d/4）" % powers
 	if not finale_seen:
@@ -58,12 +65,13 @@ static func next_site(owned: Dictionary) -> StringName:
 	return &""
 
 func to_dict() -> Dictionary:
-	return {"intro": intro_seen, "elder": talked_elder, "finale": finale_seen, "step": tutorial_step, "hints": hints_on}
+	return {"intro": intro_seen, "elder": talked_elder, "finale": finale_seen, "step": tutorial_step, "hints": hints_on, "horse": horse_given}
 
 ## `legacy`: a save from before the story existed — show the story, skip the beginner hints.
 func from_dict(d: Dictionary, legacy: bool) -> void:
 	intro_seen = bool(d.get("intro", false))
 	talked_elder = bool(d.get("elder", false))
 	finale_seen = bool(d.get("finale", false))
+	horse_given = bool(d.get("horse", false))
 	hints_on = bool(d.get("hints", true))
 	tutorial_step = clampi(int(d.get("step", TUTORIAL.size() if legacy else 0)), 0, TUTORIAL.size())

@@ -52,6 +52,11 @@ func attach_sword() -> void:
 	skel.add_child(_sword_slot)
 	_refresh_sword()
 
+## The sword is put away while riding (both hands on the reins).
+func show_sword(on: bool) -> void:
+	if _sword_slot:
+		_sword_slot.visible = on
+
 func _refresh_sword() -> void:
 	if _sword_slot == null:
 		return
@@ -142,6 +147,11 @@ func _tick_shield(delta: float) -> void:
 func using_technique() -> bool:
 	return _tech != &""
 
+## What the hero may do from the saddle: only ranged attacks (none yet) — the sword,
+## techniques and the dodge roll need both feet on the ground. Healing and the shield work.
+static func mounted_can_use(kind: StringName) -> bool:
+	return kind == &"ranged"
+
 func _can_act() -> bool:
 	return player.input_enabled and not player.building and not player.swimming and player.is_on_floor() and not stats.is_dead() and not UiState.any_open()
 
@@ -158,14 +168,18 @@ func _physics_process(delta: float) -> void:
 			stats.heal(int(_regen_acc))
 			_regen_acc -= int(_regen_acc)
 	if not attacking() and not rolling() and not using_technique() and _can_act():
+		var riding := player.riding()
 		for slot in [1, 2, 3]:
-			if Input.is_action_just_pressed("skill_%d" % slot):
+			if Input.is_action_just_pressed("skill_%d" % slot) and (not riding or mounted_can_use(&"technique")):
 				_try_technique(slot)
 		if using_technique():
 			pass
+		elif Input.is_action_just_pressed("attack") and riding:
+			if not mounted_can_use(&"melee"):
+				reward.emit("馬の上では剣を振れない（降りるには［E］）")
 		elif Input.is_action_just_pressed("attack"):
 			_start_attack()
-		elif Input.is_action_just_pressed("dodge") and player.stamina.value >= ROLL_COST:
+		elif Input.is_action_just_pressed("dodge") and not riding and player.stamina.value >= ROLL_COST:
 			_start_roll()
 		elif Input.is_action_just_pressed("quick_heal"):
 			use_best_heal()

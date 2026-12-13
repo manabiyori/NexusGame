@@ -25,7 +25,7 @@ const REGIONS := {
 	&"feet": ["Foot", "Toes"],
 }
 
-const LOOPED := ["Idle", "Idle_Talking", "Jog_Fwd", "Sprint", "Jump", "Walk", "Swim_Fwd", "Swim_Idle", "Push"]
+const LOOPED := ["Driving", "Idle", "Idle_Talking", "Jog_Fwd", "Sprint", "Jump", "Walk", "Swim_Fwd", "Swim_Idle", "Push"]
 
 static var _library: AnimationLibrary
 static var _masked := {} ## "sex|regions" -> ArrayMesh
@@ -37,6 +37,7 @@ var _body_root: Node3D
 var _outfit_meshes: Array[MeshInstance3D] = []
 var _body_mesh: MeshInstance3D
 var _full_body: Mesh
+var _ride_legs: RideLegs
 
 func build(l: HeroLook) -> void:
 	look = l
@@ -65,6 +66,15 @@ func build(l: HeroLook) -> void:
 	_body_root.add_child(anim)
 	anim.root_node = NodePath("..")
 	anim.add_animation_library(&"", _anim_library())
+	_ride_legs = RideLegs.new()
+	_ride_legs.hero = self
+	_ride_legs.active = false
+	skeleton.add_child(_ride_legs)
+
+## Riding seat: legs astride, hips moved onto the saddle point (see Horse.SADDLE_Y).
+func set_riding(on: bool) -> void:
+	if _ride_legs:
+		_ride_legs.active = on
 
 ## Skins every mesh of a glTF onto our skeleton; returns the meshes added.
 func _attach(path: String, tint: Variant, list: Variant) -> Array[MeshInstance3D]:

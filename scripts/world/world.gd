@@ -21,6 +21,7 @@ var build: BuildSystem
 var build_bar: BuildBar
 var storage_menu: StorageMenu
 var story: StoryDirector
+var horse: Horse ## the elder's horse, once given
 var _clock := 0.0
 
 @onready var player: Player = $Player
@@ -209,6 +210,8 @@ func respawn_point() -> Vector3:
 	return Vector3(p.x, gen.height_at(p.x, p.z) + 0.3, p.z)
 
 func _on_player_died() -> void:
+	if horse and player.riding():
+		horse.dismount()
 	var c := player.combat
 	var lost := roundi(c.inv.coins * maxf(0.0, 0.1 - c.skills.bonus(&"death_loss_cut")))
 	combat_hud.show_fade("力尽きた…", ("晶貨を %d 落とした。　" % lost if lost > 0 else "") + ("拠点で" if build.base_pos() != Vector3.INF else "里で") + "目を覚ます…", func():
@@ -249,6 +252,11 @@ func _restore(args: PackedStringArray) -> void:
 	build.from_data(Discovery.extra.get("build", {}))
 	var sd = Discovery.extra.get("story")
 	story.restore(sd if sd is Dictionary else {}, not (sd is Dictionary) and Discovery.extra.has("state"))
+	if story.story.horse_given:
+		var hd = Discovery.extra.get("horse")
+		spawn_horse(village.horse_spot())
+		if hd is Dictionary:
+			horse.from_dict(hd)
 	var dd = Discovery.extra.get("dungeons", {})
 	if dd is Dictionary:
 		dungeons.from_data(dd)
@@ -275,6 +283,8 @@ func save_game() -> void:
 	Discovery.extra["hero"] = {"stats": player.combat.stats.to_dict(), "inv": player.combat.inv.to_dict(), "skills": player.combat.skills.to_dict(), "powers": player.combat.powers.to_dict()}
 	Discovery.extra["build"] = build.to_data()
 	Discovery.extra["story"] = story.to_dict()
+	if horse:
+		Discovery.extra["horse"] = horse.to_dict()
 	if has_look():
 		Discovery.extra["look"] = player.hero.look.to_dict()
 	Discovery.save_state()
@@ -285,7 +295,28 @@ func has_look() -> bool:
 
 var _look_chosen := false
 
+## Puts the elder's horse into the world (once), standing at `at`.
+func spawn_horse(at: Vector3) -> void:
+	if horse == null:
+		horse = Horse.new()
+		horse.name = "Horse"
+		horse.setup(player, gen)
+		add_child(horse)
+	horse.global_position = at
+	horse.rotation.y = PI * 0.75
+
+func _call_horse() -> void:
+	if horse == null:
+		combat_hud.toast("まだ馬を持っていない")
+	elif dungeons.in_dungeon():
+		combat_hud.toast("ダンジョンの中には馬を呼べない")
+	elif not player.riding():
+		horse.call_to(player)
+		combat_hud.toast("口笛を吹いた")
+
 func _process(delta: float) -> void:
+	if not in_title and Input.is_action_just_pressed("call_horse") and player.input_enabled and not UiState.any_open():
+		_call_horse()
 	_clock += delta
 	_autosave += delta
 	if _autosave >= AUTOSAVE_SEC:
@@ -319,6 +350,11 @@ func _dev_args(args: PackedStringArray) -> void:
 		elif a.begins_with("--warp="): # dev: --warp=goal after --enter
 			var kind := StringName(a.substr(7))
 			get_tree().create_timer(9.0).timeout.connect(func(): dungeons.warp(kind))
+		elif a == "--horse": # dev: have the elder's horse, standing beside the player
+			story.story.horse_given = true
+			spawn_horse(player.global_position + Vector3(2.5, 0, 0))
+		elif a == "--ride": # dev: with --horse, start in the saddle after a moment
+			get_tree().create_timer(3.0).timeout.connect(func(): if horse: horse.mount(player))
 		elif a == "--boss": # dev: after --enter=big_*, go straight to the boss hall
 			get_tree().create_timer(8.0).timeout.connect(func(): dungeons.dev_boss())
 		elif a == "--flow": # dev: after --enter, clear a floor, descend and leave (prints [flow])

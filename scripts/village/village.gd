@@ -351,6 +351,10 @@ func _elder() -> void:
 func set_wind(k: float) -> void:
 	_vane_speed = lerpf(0.25, 1.8, clampf(k, 0.0, 1.0))
 
+## Where the elder's horse waits when it is first given (beside the pillar square).
+func horse_spot() -> Vector3:
+	return _ground(CENTER + ELDER_AT + Vector3(3.0, 0, 1.5)) + Vector3.UP * 0.2
+
 func elder_position() -> Vector3:
 	return _ground(CENTER + ELDER_AT)
 

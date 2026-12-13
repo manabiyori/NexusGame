@@ -27,6 +27,9 @@ const CLIMB_DRAIN := 12.0 ## stamina per second while climbing (根渡り)
 const GLIDE_FALL := 1.8 ## max sink speed while gliding (風乗り)
 const GLIDE_SPEED := 7.5
 const DIVE_SPEED := 3.5 ## 水息
+const RIDE_LIFT := 1.14 ## model raise so the seated hero's hips rest on the saddle (Horse.SADDLE_Y)
+const RIDE_SEAT_Z := -0.32 ## the seated pose puts the hips behind the feet: centre them on the saddle
+const RIDE_TURN := 5.0
 
 var stamina := Stamina.new()
 var safety := PlayerSafety.new()
@@ -41,6 +44,7 @@ var climbing := false
 var gliding := false
 var diving := false
 var _air_jumps := 0
+var mount: Horse ## the horse being ridden, or null
 
 @onready var model: Node3D = $Model
 var hero: HeroModel
@@ -83,7 +87,23 @@ func _bind_anim() -> void:
 	_anim = hero.anim
 	_anim_name = ""
 
+func riding() -> bool:
+	return mount != null
+
+## Called by the horse when the hero gets on (h) or off (null).
+func set_mount(h: Horse) -> void:
+	mount = h
+	velocity = Vector3.ZERO
+	_anim_name = ""
+	_oneshot_left = 0.0
+	model.position = Vector3(0, RIDE_LIFT, 0) if h else Vector3.ZERO
+	hero.position = Vector3(0, 0, RIDE_SEAT_Z) if h else Vector3.ZERO
+	hero.set_riding(h != null)
+	combat.show_sword(h == null)
+
 func place_at(pos: Vector3) -> void:
+	if mount: # a warp (death, return feather, dungeon) leaves the horse where it stands
+		mount.dismount(false)
 	global_position = pos
 	safety.record_safe(pos, true)
 	velocity = Vector3.ZERO
@@ -99,7 +119,17 @@ func _physics_process(delta: float) -> void:
 	var sprinting := false
 	var speed := WALK_SPEED
 	var breath := _has(&"water_breath")
-	if swimming:
+	if mount and swimming: # the horse won't swim: the hero slides off, it turns back to the bank
+		var h := mount
+		h.dismount(false)
+		h.global_position = safety.last_safe + Vector3.UP * 0.2
+	if mount:
+		stamina.tick(delta, false)
+		sprinting = wants_sprint
+		speed = Horse.GALLOP_SPEED if sprinting else Horse.WALK_SPEED
+		if _in_shallow_water():
+			speed *= 0.75
+	elif swimming:
 		var fast := wants_sprint and (breath or not stamina.exhausted())
 		if breath:
 			stamina.tick(delta, false)
@@ -139,10 +169,10 @@ func _physics_process(delta: float) -> void:
 	elif is_on_floor():
 		_air_jumps = 0
 		if can_input and Input.is_action_just_pressed("jump"):
-			velocity.y = JUMP_VELOCITY
+			velocity.y = Horse.JUMP_VELOCITY if mount else JUMP_VELOCITY
 	else:
 		velocity.y -= _gravity * delta
-		if can_input and _has(&"wind_ride"):
+		if can_input and _has(&"wind_ride") and not mount:
 			if Input.is_action_just_pressed("jump") and _air_jumps < 1:
 				_air_jumps += 1
 				velocity.y = JUMP_VELOCITY * 1.15
@@ -156,7 +186,7 @@ func _physics_process(delta: float) -> void:
 
 	var was_climbing := climbing
 	move_and_slide()
-	climbing = _climb_check(dir, can_input, swimming, delta)
+	climbing = false if mount else _climb_check(dir, can_input, swimming, delta)
 	if was_climbing and not climbing and can_input and dir.length() > 0.1 and not is_on_floor() and not stamina.exhausted():
 		velocity = dir * 3.5 + Vector3.UP * 4.5 # pull up over the lip
 
@@ -177,9 +207,9 @@ func _physics_process(delta: float) -> void:
 	_oneshot_left -= delta
 	if not climbing and flat.length() > 0.3 and not (combat and (combat.attacking() or combat.rolling() or combat.using_technique())) and not dead:
 		var yaw := atan2(-velocity.x, -velocity.z)
-		model.rotation.y = lerp_angle(model.rotation.y, yaw, clampf(TURN_SPEED * delta, 0, 1))
-	var lift := SWIM_STROKE_LIFT if swimming and flat.length() > 0.5 else 0.0
-	model.position.y = move_toward(model.position.y, lift, delta * 2.0)
+		model.rotation.y = lerp_angle(model.rotation.y, yaw, clampf((RIDE_TURN if mount else TURN_SPEED) * delta, 0, 1))
+	var lift := RIDE_LIFT if mount else (SWIM_STROKE_LIFT if swimming and flat.length() > 0.5 else 0.0)
+	model.position.y = lift if mount else move_toward(model.position.y, lift, delta * 2.0)
 	_update_anim(flat.length(), sprinting)
 	moved.emit(global_position)
 
@@ -227,13 +257,17 @@ func _in_shallow_water() -> bool:
 	return not in_dungeon and global_position.y < TerrainGen.WATER_LEVEL - 0.2
 
 func is_sprinting() -> bool:
+	if mount:
+		return Vector2(velocity.x, velocity.z).length() > 9.0
 	return Input.is_action_pressed("sprint") and stamina.can_sprint() and Vector2(velocity.x, velocity.z).length() > 5.0
 
 func _update_anim(speed: float, sprinting: bool) -> void:
 	if _anim == null or _oneshot_left > 0.0:
 		return
 	var want := "Idle"
-	if climbing:
+	if mount:
+		want = "Driving"
+	elif climbing:
 		want = "Push"
 	elif swimming:
 		want = "Swim_Fwd" if speed > 0.5 else "Swim_Idle"

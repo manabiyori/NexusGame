@@ -1,4 +1,4 @@
-# PROJECT: NEXUS — 第3段階 試作版
+# PROJECT: NEXUS — 第3段階 試作版（＋馬）
 
 「まだ誰も知らない世界を、発見しよう。」
 
@@ -48,6 +48,9 @@
 | 二段ジャンプ・滑空（風乗り） | 空中で Space ／ 押し続ける | A |
 | 崖を登る（根渡り） | 崖に向かって移動 | 左スティック |
 | 潜る・浮かぶ（水息） | 泳ぎ中に右クリック ／ Space | B ／ A |
+| 馬を呼ぶ（最初の主を倒して長老にもらってから） | H | — |
+| 馬に乗る・降りる | 馬のそばで E | X |
+| 馬：並足／駆け足／跳ぶ（馬上では剣・技・前転は使えない） | W ／ Shift ／ Space | 左スティック ／ 押し込み ／ A |
 | 地図 | M | Back |
 | 図鑑（Q/E で分類切り替え） | Tab | Y |
 | メニュー（画質・操作のヒント表示・保存してタイトルへ） | Esc | Start |
@@ -64,6 +67,6 @@
   `--quality=low|high` `--time=0..1` `--freeze-time` `--reset-save` `--teleport-to=<発見ID>`
   `--shot=<png> --delay=<秒>` `--fps-log=<txt>` `--press=action@開始-終了,...` `--tour=<log>`
   `--cam=x,y,z,tx,ty,tz` `--camrel=...`（高さは地面からの相対）`--title-action=new|continue` `--skip-title`（タイトルを飛ばす） `--no-monsters` `--give=wood:40,stone:20`（持ち物を足す） `--build-demo=x,z`（全部品の小屋を建てる） `--place=x,z,tx,tz`（その場所に立たせる） `--trace=<path>`（主人公の状態を記録） `--no-capture`
-  `--save=<名前>`（別の保存先を使う） `--look=female:髪:色` `--level=<n>` `--learn=<スキルID,...>` `--open=skills` `--enter=<ダンジョンID>` `--warp=goal|stairs|treasure|room` `--boss`（大ダンジョンの主の部屋へ） `--flow`（階段と出口の確認） `--power=<力ID,...>`
+  `--save=<名前>`（別の保存先を使う） `--look=female:髪:色` `--level=<n>` `--learn=<スキルID,...>` `--open=skills` `--enter=<ダンジョンID>` `--warp=goal|stairs|treasure|room` `--boss`（大ダンジョンの主の部屋へ） `--flow`（階段と出口の確認） `--power=<力ID,...>` `--horse`（長老の馬をそばに出す） `--ride`（--horse と一緒に。乗った状態で始める）
 - 設計書・計画: `デスクトップ\ゲーム開発\PROJECT_NEXUS\docs\`
 - 素材の出典: `CREDITS.md`

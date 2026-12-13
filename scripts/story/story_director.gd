@@ -17,6 +17,13 @@ const ELDER_FIRST := [
 	"四つの力を集めて、柱に風を取り戻してはくれんか。まずは森の「根の大洞」を目指すとよい。地図に印をつけておこう。",
 	"魔物は手強い。里の店で装備を整え、強くなったら［K］で技を覚えるのじゃぞ。",
 ]
+const ELDER_HORSE := [
+	"おお、戻ったか！　森の主を倒したそうじゃな。見事なものじゃ。",
+	"この先のダンジョンは、里からずっと遠い。歩いていては日が暮れてしまうじゃろう。",
+	"そこで、これを授けよう。里でいちばん足の速い栗毛の馬じゃ。",
+	"［H］の口笛で呼べば、どこにいても駆けつけてくれる。［E］で乗り降りじゃ。",
+	"ただし馬の上では剣は振れん。戦うときは降りるのじゃぞ。",
+]
 const ELDER_FINALE := [
 	"おお……！　その力、まさか四つすべてを……！",
 	"見よ、柱が……回り出した！　島に風が戻ってきたぞ！",
@@ -87,6 +94,12 @@ func _on_elder() -> void:
 			story.complete_step(&"elder")
 			world.dungeons.state(&"big_forest")["found"] = true
 			world.combat_hud.toast("地図に「根の大洞」が記された（［M］で地図）")
+			world.save_game())
+	elif story.horse_ready(n):
+		dialogue.say(Village.ELDER_NAME, ELDER_HORSE, func():
+			story.horse_given = true
+			world.spawn_horse(world.village.horse_spot())
+			world.combat_hud.banner("馬を手に入れた", "［H］口笛で呼ぶ　［E］乗る・降りる\n［W］並足　［Shift］駆け足　［Space］跳ぶ", Color(0.95, 0.8, 0.55), 6.0)
 			world.save_game())
 	elif n < 4:
 		var next := Story.next_site(player.combat.powers.owned)

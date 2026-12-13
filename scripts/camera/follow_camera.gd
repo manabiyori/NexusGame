@@ -7,6 +7,8 @@ const PAD_SENS := 2.6
 const BASE_LENGTH := 4.5
 const SPRINT_EXTRA := 0.5
 const HEIGHT := 1.6
+const RIDE_HEIGHT := 1.0 ## extra while on horseback: the rider sits high
+const RIDE_LENGTH := 1.8
 
 @export var target_path: NodePath
 var target: Player
@@ -36,8 +38,9 @@ func _process(delta: float) -> void:
 	if rs.length() > 0.2:
 		yaw -= rs.x * PAD_SENS * delta
 		pitch = clampf(pitch - rs.y * PAD_SENS * delta, -1.2, 0.6)
-	global_position = global_position.lerp(target.global_position + Vector3.UP * HEIGHT, clampf(12.0 * delta, 0, 1))
+	var riding := target.riding()
+	global_position = global_position.lerp(target.global_position + Vector3.UP * (HEIGHT + (RIDE_HEIGHT if riding else 0.0)), clampf(12.0 * delta, 0, 1))
 	rotation = Vector3(pitch, yaw, 0)
-	var want := BASE_LENGTH + (SPRINT_EXTRA if target.is_sprinting() else 0.0)
+	var want := BASE_LENGTH + (SPRINT_EXTRA if target.is_sprinting() else 0.0) + (RIDE_LENGTH if riding else 0.0)
 	arm.spring_length = lerpf(arm.spring_length, want, clampf(3.0 * delta, 0, 1))
 	target.camera_yaw = yaw
