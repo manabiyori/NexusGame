@@ -311,7 +311,7 @@ func warp(kind: StringName) -> void:
 func dev_boss() -> void:
 	_build_floor(layout.floors.size() - 1)
 	warp(&"goal")
-	player.global_position += Vector3(0, 0, 4.0)
+	player.global_position += Vector3(0, 0, 1.0)
 
 ## Dev: kill this floor's monsters, take the stairs, then walk out — printing each step.
 func dev_flow() -> void:
