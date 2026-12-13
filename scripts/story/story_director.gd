@@ -32,6 +32,7 @@ var _walked := 0.0
 var _last := Vector3.INF
 var _menus_t := 0.0
 var _hints_btn: Button
+var _entered_any := false
 
 func setup(w: Node3D) -> void:
 	world = w
@@ -47,7 +48,7 @@ func setup(w: Node3D) -> void:
 	journey.dungeons = w.dungeons
 	add_child(journey)
 	w.village.elder_talked.connect(_on_elder)
-	w.dungeons.entered.connect(func(_s): story.complete_step(&"dungeon"))
+	w.dungeons.entered.connect(func(_s): _entered_any = true)
 	w.dungeons.power_gained.connect(func(_p): _update_wind())
 	_hints_btn = MenuStyle.button(_hints_label(), func():
 		story.hints_on = not story.hints_on
@@ -141,5 +142,6 @@ func _tick_tutorial(delta: float) -> void:
 			if _menus_t > 14.0 or journey.visible:
 				story.complete_step(&"menus")
 		&"dungeon":
-			pass # done on entering any dungeon
+			if _entered_any or world.dungeons.in_dungeon():
+				story.complete_step(&"dungeon")
 	_last = player.global_position
