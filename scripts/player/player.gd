@@ -21,6 +21,12 @@ const SWIM_FLOAT_K := 4.0
 const SWIM_STROKE_LIFT := 0.6
 const ACCEL := 12.0
 const TURN_SPEED := 10.0
+# Powers from the dungeon guardians (see Powers)
+const CLIMB_SPEED := 3.2
+const CLIMB_DRAIN := 12.0 ## stamina per second while climbing (根渡り)
+const GLIDE_FALL := 1.8 ## max sink speed while gliding (風乗り)
+const GLIDE_SPEED := 7.5
+const DIVE_SPEED := 3.5 ## 水息
 
 var stamina := Stamina.new()
 var safety := PlayerSafety.new()
@@ -29,9 +35,15 @@ var camera_yaw := 0.0 ## set by FollowCamera
 var input_enabled := true
 var swimming := false
 var combat: PlayerCombat
+var in_dungeon := false ## inside a dungeon (far outside the map): no map bounds, no water
 var building := false ## build mode: the attack button places pieces instead of swinging
+var climbing := false
+var gliding := false
+var diving := false
+var _air_jumps := 0
 
 @onready var model: Node3D = $Model
+var hero: HeroModel
 var _anim: AnimationPlayer
 var _anim_name := ""
 var _oneshot_left := 0.0 ## seconds a one-shot animation still owns the model
@@ -42,16 +54,34 @@ func _ready() -> void:
 	collision_mask = 1 | 2 # terrain/props and monsters
 	floor_max_angle = deg_to_rad(MAX_CLIMB_DEG)
 	floor_snap_length = 0.6
-	_anim = model.find_child("AnimationPlayer", true, false)
-	_apply_explorer_look()
-	if _anim:
-		for n in ["Idle", "Jog_Fwd", "Sprint", "Jump", "Walk", "Swim_Fwd", "Swim_Idle"]:
-			if _anim.has_animation(n):
-				_anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+	hero = HeroModel.new()
+	hero.name = "Hero"
+	hero.rotation_degrees.y = 180.0 # the base character faces +Z; the player faces -Z
+	model.add_child(hero)
+	hero.build(HeroLook.new())
+	_bind_anim()
 	combat = PlayerCombat.new()
 	combat.name = "Combat"
 	add_child(combat)
 	combat.setup(self)
+	combat.inv.changed.connect(refresh_outfit)
+	refresh_outfit()
+
+## Rebuilds the body for a new look (character creation / loading a save).
+func apply_look(l: HeroLook) -> void:
+	hero.build(l)
+	_bind_anim()
+	combat.attach_sword()
+	refresh_outfit()
+
+func refresh_outfit() -> void:
+	var a: StringName = combat.inv.armor
+	var sx: StringName = hero.look.sex
+	hero.set_outfit(OutfitDb.parts(sx, a), OutfitDb.tint(a), OutfitDb.skin(sx, a))
+
+func _bind_anim() -> void:
+	_anim = hero.anim
+	_anim_name = ""
 
 func place_at(pos: Vector3) -> void:
 	global_position = pos
@@ -65,13 +95,17 @@ func _physics_process(delta: float) -> void:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var dir := Vector3(input.x, 0, input.y).rotated(Vector3.UP, camera_yaw)
 	var wants_sprint := input_enabled and Input.is_action_pressed("sprint") and input.length() > 0.1
-	swimming = gen != null and swim_state(gen.height_at(global_position.x, global_position.z), global_position.y)
+	swimming = gen != null and not in_dungeon and swim_state(gen.height_at(global_position.x, global_position.z), global_position.y)
 	var sprinting := false
 	var speed := WALK_SPEED
+	var breath := _has(&"water_breath")
 	if swimming:
-		var fast := wants_sprint and not stamina.exhausted()
-		stamina.tick_swim(delta, fast)
-		speed = SWIM_FAST_SPEED if fast else SWIM_SPEED
+		var fast := wants_sprint and (breath or not stamina.exhausted())
+		if breath:
+			stamina.tick(delta, false)
+		else:
+			stamina.tick_swim(delta, fast)
+		speed = (SWIM_FAST_SPEED if fast else SWIM_SPEED) * (1.0 + (combat.skills.bonus(&"swim_pct") if combat else 0.0))
 	else:
 		stamina.tick(delta, wants_sprint)
 		sprinting = wants_sprint and stamina.can_sprint()
@@ -82,22 +116,52 @@ func _physics_process(delta: float) -> void:
 	var target := dir * speed
 	if combat and combat.rolling():
 		target = combat.roll_dir * PlayerCombat.ROLL_SPEED
+	elif combat and combat.using_technique():
+		target = combat.tech_velocity
 	elif combat and combat.attacking():
 		target *= 0.2
 	velocity.x = lerpf(velocity.x, target.x, clampf(ACCEL * delta, 0, 1))
 	velocity.z = lerpf(velocity.z, target.z, clampf(ACCEL * delta, 0, 1))
 
+	var can_input := input_enabled and not dead and not UiState.any_open()
+	diving = false
+	gliding = false
 	if swimming:
 		velocity.y = swim_velocity_y(global_position.y)
+		if breath and can_input:
+			if Input.is_action_pressed("dodge"):
+				diving = true
+				velocity.y = -DIVE_SPEED
+			elif Input.is_action_pressed("jump") and global_position.y < SWIM_FEET_Y - 0.3:
+				velocity.y = DIVE_SPEED
+	elif climbing:
+		velocity.y = CLIMB_SPEED
 	elif is_on_floor():
-		if input_enabled and not dead and not UiState.any_open() and Input.is_action_just_pressed("jump"):
+		_air_jumps = 0
+		if can_input and Input.is_action_just_pressed("jump"):
 			velocity.y = JUMP_VELOCITY
 	else:
 		velocity.y -= _gravity * delta
+		if can_input and _has(&"wind_ride"):
+			if Input.is_action_just_pressed("jump") and _air_jumps < 1:
+				_air_jumps += 1
+				velocity.y = JUMP_VELOCITY * 1.15
+				Burst.spawn(get_parent(), global_position + Vector3.UP * 0.3, Color(0.75, 0.9, 1.0), 18)
+			elif Input.is_action_pressed("jump") and velocity.y < 0.0:
+				gliding = true
+				velocity.y = maxf(velocity.y, -GLIDE_FALL)
+				var g := dir * GLIDE_SPEED
+				velocity.x = lerpf(velocity.x, g.x, clampf(3.0 * delta, 0, 1))
+				velocity.z = lerpf(velocity.z, g.z, clampf(3.0 * delta, 0, 1))
 
+	var was_climbing := climbing
 	move_and_slide()
+	climbing = _climb_check(dir, can_input, swimming, delta)
+	if was_climbing and not climbing and can_input and dir.length() > 0.1 and not is_on_floor() and not stamina.exhausted():
+		velocity = dir * 3.5 + Vector3.UP * 4.5 # pull up over the lip
 
-	global_position = safety.clamp_to_bounds(global_position, TerrainGen.HALF_SIZE)
+	if not in_dungeon:
+		global_position = safety.clamp_to_bounds(global_position, TerrainGen.HALF_SIZE)
 	if safety.should_respawn(global_position):
 		place_at(safety.last_safe + Vector3.UP * 1.0)
 	elif swimming and stamina.exhausted():
@@ -111,13 +175,32 @@ func _physics_process(delta: float) -> void:
 
 	var flat := Vector2(velocity.x, velocity.z)
 	_oneshot_left -= delta
-	if flat.length() > 0.3 and not (combat and (combat.attacking() or combat.rolling())) and not dead:
+	if not climbing and flat.length() > 0.3 and not (combat and (combat.attacking() or combat.rolling() or combat.using_technique())) and not dead:
 		var yaw := atan2(-velocity.x, -velocity.z)
 		model.rotation.y = lerp_angle(model.rotation.y, yaw, clampf(TURN_SPEED * delta, 0, 1))
 	var lift := SWIM_STROKE_LIFT if swimming and flat.length() > 0.5 else 0.0
 	model.position.y = move_toward(model.position.y, lift, delta * 2.0)
 	_update_anim(flat.length(), sprinting)
 	moved.emit(global_position)
+
+func _has(power: StringName) -> bool:
+	return combat != null and combat.powers.has(power)
+
+## 根渡り: pushing into a wall too steep to walk climbs it while stamina lasts.
+func _climb_check(dir: Vector3, can_input: bool, swim: bool, delta: float) -> bool:
+	if not _has(&"root_climb") or not can_input or swim or dir.length() < 0.3 or stamina.exhausted():
+		return false
+	if building or (combat and (combat.attacking() or combat.rolling())):
+		return false
+	for i in get_slide_collision_count():
+		var n := get_slide_collision(i).get_normal()
+		if n.y < 0.5 and n.y > -0.3 and dir.normalized().dot(Vector3(-n.x, 0, -n.z).normalized()) > 0.5:
+			stamina.spend(CLIMB_DRAIN * delta)
+			velocity.x = -n.x * 1.0
+			velocity.z = -n.z * 1.0
+			model.rotation.y = atan2(n.x, n.z)
+			return true
+	return false
 
 ## True if the player swims: the ground under them is too deep to stand on and their body
 ## is already in the water (a jump or fall from a bank swims only once it reaches the water).
@@ -141,7 +224,7 @@ static func swim_velocity_y(feet_y: float) -> float:
 	return clampf((SWIM_FEET_Y - feet_y) * SWIM_FLOAT_K, -4.0, 3.0)
 
 func _in_shallow_water() -> bool:
-	return global_position.y < TerrainGen.WATER_LEVEL - 0.2
+	return not in_dungeon and global_position.y < TerrainGen.WATER_LEVEL - 0.2
 
 func is_sprinting() -> bool:
 	return Input.is_action_pressed("sprint") and stamina.can_sprint() and Vector2(velocity.x, velocity.z).length() > 5.0
@@ -150,7 +233,9 @@ func _update_anim(speed: float, sprinting: bool) -> void:
 	if _anim == null or _oneshot_left > 0.0:
 		return
 	var want := "Idle"
-	if swimming:
+	if climbing:
+		want = "Push"
+	elif swimming:
 		want = "Swim_Fwd" if speed > 0.5 else "Swim_Idle"
 	elif not is_on_floor():
 		want = "Jump"
@@ -184,12 +269,3 @@ func face(yaw: float) -> void:
 func facing() -> Vector3:
 	return Vector3(-sin(model.rotation.y), 0, -cos(model.rotation.y))
 
-## Placeholder look until an original character model exists: dark explorer suit.
-func _apply_explorer_look() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.22, 0.27, 0.30)
-	mat.roughness = 0.55
-	mat.rim_enabled = true
-	mat.rim = 0.25
-	for mi in model.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).material_override = mat

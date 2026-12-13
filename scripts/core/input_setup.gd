@@ -19,6 +19,12 @@ const ACTIONS := {
 	"build": [KEY_B, JOY_BUTTON_DPAD_UP],
 	"rotate_piece": [KEY_Q, JOY_BUTTON_DPAD_LEFT],
 	"remove_piece": [KEY_X, JOY_BUTTON_DPAD_RIGHT],
+	"skill_1": [KEY_1, JOY_BUTTON_RIGHT_STICK],
+	"skill_2": [KEY_2, [JOY_AXIS_TRIGGER_LEFT, 1.0]],
+	"skill_3": [KEY_3, [JOY_AXIS_TRIGGER_RIGHT, 1.0]],
+	"skills": [KEY_K],
+	"guard": [KEY_F],
+	"journey": [KEY_J],
 }
 
 func _enter_tree() -> void:
@@ -38,6 +44,8 @@ static func register() -> void:
 			var key := InputEventKey.new()
 			key.physical_keycode = first
 			InputMap.action_add_event(action, key)
+		if ACTIONS[action].size() < 2:
+			continue
 		var pad = ACTIONS[action][1]
 		if pad is Array:
 			var m := InputEventJoypadMotion.new()

@@ -100,6 +100,8 @@ func remove_piece(pc: Dictionary) -> void:
 func set_active(on: bool) -> void:
 	if active == on:
 		return
+	if on and player.in_dungeon:
+		return # no building underground
 	active = on
 	player.building = on
 	if not on and _ghost:

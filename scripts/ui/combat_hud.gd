@@ -16,6 +16,19 @@ var _vignette: TextureRect
 var _down: ColorRect
 var _down_title: Label
 var _down_sub: Label
+var _shield_lbl: Label
+var _objective: Label
+var _hint: PanelContainer
+var _hint_text: Label
+var _boss: Node ## the Boss shown in the top bar, if any
+var _boss_root: Control
+var _boss_name: Label
+var _boss_fill: ColorRect
+var _boss_lag: ColorRect
+var _banner: Control
+var _banner_title: Label
+var _banner_sub: Label
+const BOSS_W := 620.0
 
 func _ready() -> void:
 	layer = 4
@@ -62,6 +75,10 @@ func _ready() -> void:
 	_xp_fill.position = Vector2(0, 50)
 	_xp_fill.size = Vector2(0, 4)
 	panel.add_child(_xp_fill)
+	_shield_lbl = _label(14, Color(0.85, 0.7, 1.0))
+	_shield_lbl.position = Vector2(BAR_W + 12, 28)
+	_shield_lbl.visible = false
+	panel.add_child(_shield_lbl)
 	_toasts = VBoxContainer.new()
 	_toasts.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
 	_toasts.offset_left = 28
@@ -108,6 +125,126 @@ func _ready() -> void:
 	_down_sub.offset_top = 20
 	_down_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_down.add_child(_down_sub)
+
+	_build_boss_bar()
+	_build_banner()
+	_objective = _label(17, Color(1.0, 0.92, 0.72))
+	_objective.position = Vector2(28, 22)
+	_objective.size = Vector2(560, 26)
+	add_child(_objective)
+	_hint = PanelContainer.new()
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_hint.offset_left = -330
+	_hint.offset_right = 330
+	_hint.offset_top = 118
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var hs := StyleBoxFlat.new()
+	hs.bg_color = Color(0.02, 0.04, 0.05, 0.72)
+	hs.border_color = Color(0.93, 0.82, 0.52, 0.5)
+	hs.set_border_width_all(1)
+	hs.set_corner_radius_all(5)
+	hs.content_margin_left = 18
+	hs.content_margin_right = 18
+	hs.content_margin_top = 8
+	hs.content_margin_bottom = 8
+	_hint.add_theme_stylebox_override("panel", hs)
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.visible = false
+	add_child(_hint)
+	_hint_text = _label(18, Color(1, 1, 1))
+	_hint_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.add_child(_hint_text)
+
+## The current goal, always shown at the top left ("" hides it).
+func set_objective(text: String) -> void:
+	_objective.text = ("目的：" + text) if text != "" else ""
+
+## A beginner hint under the compass ("" hides it). A new hint pops in.
+func set_hint(text: String) -> void:
+	if text == _hint_text.text and _hint.visible == (text != ""):
+		return
+	_hint_text.text = text
+	_hint.visible = text != ""
+	if _hint.visible:
+		_hint.modulate.a = 0.0
+		_hint.create_tween().tween_property(_hint, "modulate:a", 1.0, 0.4)
+
+func _build_boss_bar() -> void:
+	_boss_root = Control.new()
+	_boss_root.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_boss_root.offset_left = -BOSS_W * 0.5
+	_boss_root.offset_right = BOSS_W * 0.5
+	_boss_root.offset_top = 64
+	_boss_root.offset_bottom = 110
+	_boss_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_root.visible = false
+	add_child(_boss_root)
+	_boss_name = _label(22, Color(1.0, 0.88, 0.7))
+	_boss_name.size = Vector2(BOSS_W, 28)
+	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_root.add_child(_boss_name)
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.6)
+	bg.position = Vector2(0, 30)
+	bg.size = Vector2(BOSS_W, 14)
+	_boss_root.add_child(bg)
+	_boss_lag = ColorRect.new()
+	_boss_lag.color = Color(1, 0.85, 0.6, 0.85)
+	_boss_lag.position = Vector2(2, 32)
+	_boss_lag.size = Vector2(BOSS_W - 4, 10)
+	_boss_root.add_child(_boss_lag)
+	_boss_fill = ColorRect.new()
+	_boss_fill.color = Color(0.78, 0.2, 0.3)
+	_boss_fill.position = Vector2(2, 32)
+	_boss_fill.size = Vector2(BOSS_W - 4, 10)
+	_boss_root.add_child(_boss_fill)
+	var notch := ColorRect.new() # marks the half-HP turn into phase two
+	notch.color = Color(1, 1, 1, 0.5)
+	notch.position = Vector2(BOSS_W * 0.5 - 1, 29)
+	notch.size = Vector2(2, 16)
+	_boss_root.add_child(notch)
+
+func _build_banner() -> void:
+	_banner = Control.new()
+	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_banner.offset_left = -420
+	_banner.offset_right = 420
+	_banner.offset_top = -170
+	_banner.offset_bottom = -40
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.modulate.a = 0.0
+	add_child(_banner)
+	_banner_title = _label(44, Color(1.0, 0.9, 0.6))
+	_banner_title.size = Vector2(840, 60)
+	_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.add_child(_banner_title)
+	_banner_sub = _label(20, Color(0.95, 0.95, 0.95))
+	_banner_sub.position = Vector2(0, 66)
+	_banner_sub.size = Vector2(840, 60)
+	_banner_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_banner.add_child(_banner_sub)
+
+## Shows the top boss bar for `b` (a Boss) until it dies or `hide_boss` is called.
+func show_boss(b: Node) -> void:
+	_boss = b
+	_boss_name.text = b.display_name()
+	_boss_lag.size.x = (BOSS_W - 4) * b.ratio()
+	_boss_root.visible = true
+
+func hide_boss() -> void:
+	_boss = null
+	_boss_root.visible = false
+
+## Big centred words that fade in and out (a power gained, a boss awakening).
+func banner(title: String, sub: String, c := Color(1.0, 0.9, 0.6), hold := 3.5) -> void:
+	_banner_title.text = title
+	_banner_title.add_theme_color_override("font_color", c)
+	_banner_sub.text = sub
+	var tw := _banner.create_tween()
+	tw.tween_property(_banner, "modulate:a", 1.0, 0.5)
+	tw.tween_interval(hold)
+	tw.tween_property(_banner, "modulate:a", 0.0, 0.9)
 
 func _label(size: int, c: Color) -> Label:
 	var l := Label.new()
@@ -159,3 +296,19 @@ func _process(delta: float) -> void:
 	_coins.text = "%d 晶貨" % combat.inv.coins
 	_xp_fill.size.x = BAR_W * clampf(float(s.xp) / PlayerStats.exp_to_next(s.level), 0.0, 1.0)
 	_vignette.modulate.a = move_toward(_vignette.modulate.a, 0.0, delta * 1.5)
+	_shield_lbl.visible = combat.powers.has(&"crystal_guard")
+	if _shield_lbl.visible:
+		if combat.shielded():
+			_shield_lbl.text = "◆ 晶護 展開中"
+		elif combat.shield_cd > 0.0:
+			_shield_lbl.text = "◇ 晶護 あと%d秒" % ceili(combat.shield_cd)
+		else:
+			_shield_lbl.text = "◆ 晶護 [F] 使える"
+	if _boss_root.visible:
+		if not is_instance_valid(_boss) or not _boss.alive():
+			hide_boss()
+		else:
+			var br: float = _boss.ratio()
+			_boss_fill.size.x = (BOSS_W - 4) * br
+			_boss_lag.size.x = move_toward(_boss_lag.size.x, _boss_fill.size.x, delta * 160.0)
+			_boss_fill.color = Color(0.78, 0.2, 0.3) if _boss.brain.phase == 1 else Color(0.95, 0.35, 0.15)

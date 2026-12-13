@@ -68,12 +68,42 @@ func _make_environment() -> Environment:
 	env.adjustment_contrast = 1.04
 	return env
 
+var underground := false
+var _under_tint := Color(0.2, 0.22, 0.26)
+
+## Inside a dungeon: no sky, sun or moon; dim tinted ambient light and close dark fog.
+func set_underground(on: bool, tint := Color(0.2, 0.22, 0.26)) -> void:
+	underground = on
+	_under_tint = tint
+	var env := environment
+	if on:
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.01, 0.012, 0.015)
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.volumetric_fog_enabled = false
+	else:
+		env.background_mode = Environment.BG_SKY
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		apply_quality(Quality.current) # restores volumetric fog per preset
+	_update()
+
 func _process(delta: float) -> void:
 	if not frozen:
 		day.advance(delta)
 	_update()
 
 func _update() -> void:
+	if underground:
+		sun.visible = false
+		moon.visible = false
+		var e := environment
+		e.ambient_light_color = _under_tint
+		e.ambient_light_energy = 1.0
+		e.fog_light_color = _under_tint * 0.25
+		e.fog_density = 0.022
+		e.fog_depth_begin = 6.0
+		e.fog_depth_end = 45.0
+		return
 	var elev := day.sun_elevation_deg()
 	var az := day.sun_azimuth_deg()
 	sun.rotation_degrees = Vector3(-elev, az, 0)

@@ -9,7 +9,16 @@ const BASE := {
 		"drop": &"thorn", "drop_chance": 0.45, "speed": 4.2, "notice": 16.0, "attack_range": 2.4, "windup": 0.8, "recover": 1.3, "charge": true},
 	&"sporelamp": {"name": "胞子灯", "hp": 38, "attack": 10, "defense": 2, "xp": 14, "coins": Vector2i(8, 12),
 		"drop": &"glow_spore", "drop_chance": 0.4, "speed": 1.6, "notice": 15.0, "attack_range": 10.0, "windup": 1.0, "recover": 2.6, "ranged": true},
+	# deep places only (dungeons)
+	&"duskwing": {"name": "影羽", "hp": 26, "attack": 11, "defense": 1, "xp": 12, "coins": Vector2i(6, 10),
+		"drop": &"dusk_feather", "drop_chance": 0.4, "speed": 5.4, "notice": 16.0, "attack_range": 2.6, "windup": 0.6, "recover": 1.1, "charge": true},
+	&"shellcrab": {"name": "岩殻蟹", "hp": 80, "attack": 15, "defense": 8, "xp": 22, "coins": Vector2i(10, 18),
+		"drop": &"rock_shell", "drop_chance": 0.45, "speed": 2.4, "notice": 12.0, "attack_range": 2.0, "windup": 0.9, "recover": 1.2},
+	&"wisp": {"name": "鬼火", "hp": 30, "attack": 12, "defense": 2, "xp": 18, "coins": Vector2i(8, 14),
+		"drop": &"wisp_ember", "drop_chance": 0.4, "speed": 2.2, "notice": 16.0, "attack_range": 11.0, "windup": 0.9, "recover": 2.2, "ranged": true},
 }
+## Species that live in the open world (the rest appear only in dungeons).
+const OVERWORLD := [&"mossling", &"thornback", &"sporelamp"]
 const TIER_STEP := 180.0 ## m from the village per strength tier
 const MAX_TIER := 4
 

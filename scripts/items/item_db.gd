@@ -26,11 +26,16 @@ static func _ensure() -> void:
 	_row(&"iron_sword", &"weapon", "鉄の片手剣", "里の鍛冶が打った、扱いやすい剣。", 90, {"attack": 12})
 	_row(&"heartwood_sword", &"weapon", "樹鋼の剣", "古い樹の芯を鋼に鍛え込んだ剣。軽くて鋭い。", 380, {"attack": 20})
 	_row(&"storm_crystal_blade", &"weapon", "雷晶の大剣", "雷を宿した結晶の刃。森の奥の魔物にも通じる。", 900, {"attack": 32})
+	_row(&"rootfang_blade", &"weapon", "根喰いの牙剣", "根喰いの古獣の牙を削り出した剣。土の底の力が宿る。", 0, {"attack": 26, "sell": 300})
+	_row(&"crystalwing_blade", &"weapon", "晶翼の剣", "晶翼の守り手の翼から生まれた、透きとおる刃。", 0, {"attack": 44, "sell": 900})
 	# Armor
 	_row(&"traveler_coat", &"armor", "旅人の外套", "風を通さない厚手の外套。", 0, {"defense": 2, "sell": 2})
 	_row(&"leather_vest", &"armor", "革の胴着", "なめした革を重ねた胴着。", 70, {"defense": 6})
 	_row(&"scale_mail", &"armor", "鱗の鎧", "川辺の獣の鱗を綴じた鎧。", 300, {"defense": 11})
 	_row(&"barkplate", &"armor", "古樹の鎧", "千年樹の樹皮を固めた、軽く硬い鎧。", 760, {"defense": 18})
+	_row(&"stormhide_mail", &"armor", "嵐角の皮鎧", "嵐角の大獣の毛皮を張った鎧。風をはらんで軽い。", 0, {"defense": 15, "sell": 400})
+	_row(&"marshscale_mail", &"armor", "大顎の鱗鎧", "沼の大顎の硬い鱗を綴じた鎧。", 0, {"defense": 24, "sell": 700})
+	_row(&"windward_garb", &"armor", "風守の装束", "四つの力を集めた者に贈られる、風見の里の守り人の装束。", 0, {"defense": 34, "sell": 1200})
 	# Consumables
 	_row(&"heal_herb", &"consumable", "癒し草", "かじると傷が少し癒える。HPを35回復。", 8, {"heal": 35})
 	_row(&"forest_elixir", &"consumable", "森の霊薬", "森の恵みを煮詰めた薬。HPを100回復。", 40, {"heal": 100})
@@ -39,6 +44,9 @@ static func _ensure() -> void:
 	_row(&"moss_tuft", &"material", "苔のかたまり", "苔玉が落とす、ふかふかの苔。", 0, {"sell": 3})
 	_row(&"thorn", &"material", "硬い棘", "棘背猪の背から抜けた、鉄のように硬い棘。", 0, {"sell": 8})
 	_row(&"glow_spore", &"material", "光る胞子", "胞子灯が落とす、ほのかに光る胞子。", 0, {"sell": 12})
+	_row(&"dusk_feather", &"material", "影羽の羽", "影羽が落とす、光を吸う黒い羽。", 0, {"sell": 14})
+	_row(&"rock_shell", &"material", "岩殻のかけら", "岩殻蟹の甲羅のかけら。石より硬い。", 0, {"sell": 16})
+	_row(&"wisp_ember", &"material", "鬼火の残り火", "鬼火が消えたあとに残る、冷たい火。", 0, {"sell": 18})
 	_row(&"wood", &"material", "木材", "木から切り出した材木。建築に使う。", 0, {"sell": 1})
 	_row(&"stone", &"material", "石", "岩から割り取った石。建築に使う。", 0, {"sell": 1})
 

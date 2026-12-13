@@ -76,7 +76,8 @@ func _refresh() -> void:
 		for id in Shop.stock(_shop):
 			var it := ItemDB.get_item(id)
 			var owned := combat.inv.count(id) + (1 if id in [combat.inv.weapon, combat.inv.armor] else 0)
-			var b := row(it.name + ("　（所持 %d）" % owned if owned > 0 else ""), "%d 晶貨" % it.price, _buy.bind(id), it.price > combat.inv.coins)
+			var cost := Shop.price(id, combat.skills.bonus(&"shop_discount"))
+			var b := row(it.name + ("　（所持 %d）" % owned if owned > 0 else ""), "%d 晶貨" % cost, _buy.bind(id), cost > combat.inv.coins)
 			b.focus_entered.connect(_describe.bind(id))
 			b.mouse_entered.connect(_describe.bind(id))
 			_list.add_child(b)
@@ -92,6 +93,11 @@ func _refresh_inn() -> void:
 	var price := Shop.inn_price(combat.stats)
 	var stay := row("泊まる", "%d 晶貨" % price, _rest, price > combat.inv.coins)
 	_list.add_child(stay)
+	if combat.skills.spent() > 0:
+		var rp := Shop.respec_price(combat.stats)
+		var re := row("スキルを振り直す", "%d 晶貨" % rp, _respec, rp > combat.inv.coins)
+		re.focus_entered.connect(func(): _desc.text = "宿の主人の昔話を聞きながら一晩考え直す。覚えたスキルをすべて忘れ、ポイントが戻る。")
+		_list.add_child(re)
 	_list.add_child(row("やめておく", "", close))
 	_desc.text = "ひと晩ぐっすり眠ると、HPがすべて回復して朝になる。"
 	stay.grab_focus()
@@ -107,7 +113,7 @@ func _describe(id: StringName) -> void:
 	_desc.text = stat + it.desc
 
 func _buy(id: StringName) -> void:
-	match Shop.buy(combat.inv, id):
+	match Shop.buy(combat.inv, id, combat.skills.bonus(&"shop_discount")):
 		Shop.OK:
 			var it := ItemDB.get_item(id)
 			_greet.text = "まいどあり！　%s だね。" % it.name
@@ -122,6 +128,13 @@ func _sell(id: StringName) -> void:
 	var it := ItemDB.get_item(id)
 	if Shop.sell(combat.inv, id) == Shop.OK:
 		_greet.text = "%s を %d 晶貨で引き取ったよ。" % [it.name, it.sell]
+	_refresh()
+
+func _respec() -> void:
+	if Shop.respec(combat.inv, combat.stats, combat.skills) == Shop.OK:
+		_greet.text = "さあ、まっさらな気持ちで。ポイントは全部戻ったよ。"
+	else:
+		_greet.text = "すまないね、晶貨が足りないよ。"
 	_refresh()
 
 func _rest() -> void:

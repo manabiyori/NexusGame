@@ -13,13 +13,19 @@ const STOCK := {
 static func stock(shop: StringName) -> Array:
 	return STOCK.get(shop, [])
 
-static func buy(inv: Inventory, id: StringName) -> int:
+## Buying price after the 値切り上手 discount (0..1).
+static func price(id: StringName, discount := 0.0) -> int:
+	var it := ItemDB.get_item(id)
+	return 0 if it == null else maxi(1, roundi(it.price * (1.0 - discount)))
+
+static func buy(inv: Inventory, id: StringName, discount := 0.0) -> int:
 	var it := ItemDB.get_item(id)
 	if it == null or it.price <= 0 or not STOCK.values().any(func(l): return id in l):
 		return NOT_SOLD
-	if inv.coins < it.price:
+	var cost := price(id, discount)
+	if inv.coins < cost:
 		return NO_MONEY
-	inv.coins -= it.price
+	inv.coins -= cost
 	inv.add(id)
 	return OK
 
@@ -40,5 +46,18 @@ static func rest(inv: Inventory, st: PlayerStats) -> int:
 		return NO_MONEY
 	inv.coins -= price
 	st.heal(st.max_hp())
+	inv.changed.emit()
+	return OK
+
+static func respec_price(st: PlayerStats) -> int:
+	return 50 + 10 * st.level
+
+## Forgets every skill for coins, refunding all points.
+static func respec(inv: Inventory, st: PlayerStats, tree: SkillTree) -> int:
+	var cost := respec_price(st)
+	if inv.coins < cost:
+		return NO_MONEY
+	inv.coins -= cost
+	tree.respec()
 	inv.changed.emit()
 	return OK

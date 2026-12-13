@@ -245,7 +245,7 @@ func _build_ui() -> void:
 	_loading.visible = false
 	column.add_child(_loading)
 
-	var hint := _label("WASD 移動　左クリック 攻撃　右クリック 回避　E 調べる・話す　I 持ち物　B 建築　M 地図　Esc メニュー", 13, Color(INK, 0.5), 1, 0.0)
+	var hint := _label("WASD 移動　左クリック 攻撃　右クリック 回避　E 調べる・話す　1/2/3 技　K スキル　J 旅の目的　F 晶護　I 持ち物　B 建築　M 地図　Esc メニュー", 13, Color(INK, 0.5), 1, 0.0)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	hint.offset_left = 96
 	hint.offset_right = 1000

@@ -11,7 +11,7 @@ var attack := 1
 var player: Player
 var _life := LIFE
 
-static func create(from: Vector3, at: Vector3, p_attack: int, p_player: Player) -> SporeShot:
+static func create(from: Vector3, at: Vector3, p_attack: int, p_player: Player, col := Color(0.4, 1.0, 0.85)) -> SporeShot:
 	var s := SporeShot.new()
 	s.position = from
 	s.dir = (at - from).normalized()
@@ -24,9 +24,9 @@ static func create(from: Vector3, at: Vector3, p_attack: int, p_player: Player) 
 	mi.mesh = sm
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(0.6, 1.0, 0.9)
+	m.albedo_color = col.lightened(0.3)
 	m.emission_enabled = true
-	m.emission = Color(0.4, 1.0, 0.85)
+	m.emission = col
 	m.emission_energy_multiplier = 4.0
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -40,5 +40,5 @@ func _physics_process(delta: float) -> void:
 	if global_position.distance_to(chest) < HIT_RADIUS:
 		player.combat.take_hit(attack, global_position - dir)
 		queue_free()
-	elif _life <= 0.0 or (player.gen and global_position.y < player.gen.height_at(global_position.x, global_position.z)):
+	elif _life <= 0.0 or (player.gen and not player.in_dungeon and global_position.y < player.gen.height_at(global_position.x, global_position.z)):
 		queue_free()

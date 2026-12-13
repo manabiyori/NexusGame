@@ -62,3 +62,24 @@ func test_inn_price_grows_with_level_and_needs_money() -> void:
 	inv.coins = 0
 	st.take(10)
 	assert_eq(Shop.rest(inv, st), Shop.NO_MONEY)
+
+func test_discount_lowers_the_price() -> void:
+	assert_eq(Shop.price(&"iron_sword", 0.0), 90)
+	assert_eq(Shop.price(&"iron_sword", 0.2), 72)
+	var inv := Inventory.new()
+	inv.coins = 72
+	assert_eq(Shop.buy(inv, &"iron_sword", 0.2), Shop.OK)
+	assert_eq(inv.coins, 0)
+
+func test_respec_costs_coins() -> void:
+	var inv := Inventory.new()
+	var st := PlayerStats.new()
+	st.level = 10
+	var t := SkillTree.new()
+	t.learn(&"sw_edge", 10)
+	inv.coins = Shop.respec_price(st) - 1
+	assert_eq(Shop.respec(inv, st, t), Shop.NO_MONEY)
+	inv.coins += 1
+	assert_eq(Shop.respec(inv, st, t), Shop.OK)
+	assert_eq(inv.coins, 0)
+	assert_eq(t.points_available(10), 9)

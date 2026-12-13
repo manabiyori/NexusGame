@@ -36,6 +36,13 @@ func tick_swim(delta: float, fast: bool) -> void:
 	if value <= 0.0:
 		_locked = true
 
+## Spends stamina on an effort (climbing); no regeneration this frame.
+func spend(amount: float) -> void:
+	value = maxf(value - amount, 0.0)
+	_idle = 0.0
+	if value <= 0.0:
+		_locked = true
+
 func exhausted() -> bool:
 	return value <= 0.0
 

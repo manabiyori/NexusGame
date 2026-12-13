@@ -9,6 +9,12 @@ static func build(id: StringName, tier: int) -> Dictionary:
 			return _thornback(tier)
 		&"sporelamp":
 			return _sporelamp(tier)
+		&"duskwing":
+			return _duskwing(tier)
+		&"shellcrab":
+			return _shellcrab(tier)
+		&"wisp":
+			return _wisp(tier)
 	return _mossling(tier)
 
 static func _mat(c: Color, rough := 0.85, emit := Color(0, 0, 0), emit_e := 0.0) -> StandardMaterial3D:
@@ -129,3 +135,83 @@ static func _sporelamp(tier: int) -> Dictionary:
 	light.position = Vector3(0, 1.3, 0)
 	body_pivot.add_child(light)
 	return {"root": root, "parts": {"body": body_pivot, "head": head, "light": light}, "tint": [cap, stalk], "height": 1.6, "radius": 0.5}
+
+## 影羽 — a dark, sharp-winged flier that dives at intruders.
+static func _duskwing(tier: int) -> Dictionary:
+	var root := Node3D.new()
+	var body := Node3D.new()
+	body.position.y = 1.4
+	root.add_child(body)
+	var fur := _mat(_tier_tint(Color(0.16, 0.14, 0.2), tier), 0.9)
+	var membrane := _mat(_tier_tint(Color(0.28, 0.2, 0.34), tier), 0.7)
+	membrane.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mesh(body, _sphere(0.3), fur, Vector3.ZERO, Vector3(0.9, 0.85, 1.3))
+	_mesh(body, _sphere(0.2, 10), fur, Vector3(0, 0.12, -0.32))
+	for sx in [-1.0, 1.0]:
+		_mesh(body, _cyl(0.0, 0.07, 0.22, 6), fur, Vector3(sx * 0.1, 0.32, -0.3), Vector3.ONE, Vector3(0, 0, -sx * 15))
+	_eyes(body, 0.16, -0.48, 0.08, 0.04, Color(1.0, 0.3, 0.5))
+	var wings := []
+	for sx in [-1.0, 1.0]:
+		var w := Node3D.new()
+		w.position = Vector3(sx * 0.2, 0.05, 0)
+		body.add_child(w)
+		var q := PrismMesh.new()
+		q.size = Vector3(1.1, 0.7, 0.02)
+		q.left_to_right = 0.0 if sx > 0 else 1.0
+		_mesh(w, q, membrane, Vector3(sx * 0.6, 0, 0.05), Vector3.ONE, Vector3(90, 0, 0))
+		wings.append(w)
+	return {"root": root, "parts": {"body": body, "wing_l": wings[0], "wing_r": wings[1]}, "tint": [fur, membrane], "height": 1.8, "radius": 0.5}
+
+## 岩殻蟹 — a crab whose shell is a slab of living rock.
+static func _shellcrab(tier: int) -> Dictionary:
+	var root := Node3D.new()
+	var body := Node3D.new()
+	root.add_child(body)
+	var shell := _mat(_tier_tint(Color(0.46, 0.43, 0.4), tier), 0.95)
+	var flesh := _mat(_tier_tint(Color(0.62, 0.32, 0.22), tier), 0.7)
+	var moss := _mat(Color(0.3, 0.45, 0.22), 0.95)
+	_mesh(body, _sphere(0.6, 12), shell, Vector3(0, 0.6, 0), Vector3(1.5, 0.6, 1.2))
+	for i in 5:
+		var a := TAU * i / 5.0
+		_mesh(body, _sphere(0.2, 6), shell, Vector3(cos(a) * 0.45, 0.88, sin(a) * 0.35), Vector3(1.2, 0.7, 1.0))
+	_mesh(body, _sphere(0.16, 8), moss, Vector3(0.2, 0.98, 0.1), Vector3(1.6, 0.4, 1.2))
+	_eyes(body, 0.78, -0.62, 0.16, 0.06, Color(1.0, 0.8, 0.3))
+	var claws := []
+	for sx in [-1.0, 1.0]:
+		var c := Node3D.new()
+		c.position = Vector3(sx * 0.7, 0.55, -0.5)
+		body.add_child(c)
+		_mesh(c, _cyl(0.08, 0.1, 0.45, 8), flesh, Vector3(0, 0, -0.2), Vector3.ONE, Vector3(90, 0, 0))
+		_mesh(c, _sphere(0.22, 10), flesh, Vector3(0, 0.02, -0.5), Vector3(0.8, 0.7, 1.3))
+		_mesh(c, _cyl(0.0, 0.07, 0.3, 6), shell, Vector3(0, 0.1, -0.78), Vector3.ONE, Vector3(-80, 0, 0))
+		claws.append(c)
+	var legs := []
+	for sx in [-1.0, 1.0]:
+		for k in 3:
+			var l := Node3D.new()
+			l.position = Vector3(sx * 0.75, 0.5, -0.15 + k * 0.3)
+			root.add_child(l)
+			_mesh(l, _cyl(0.04, 0.05, 0.7, 6), flesh, Vector3(sx * 0.25, -0.2, 0), Vector3.ONE, Vector3(0, 0, sx * 55))
+			legs.append(l)
+	return {"root": root, "parts": {"body": body, "claws": claws, "legs": legs}, "tint": [shell, flesh], "height": 1.1, "radius": 0.75}
+
+## 鬼火 — a cold floating flame that spits sparks from afar.
+static func _wisp(tier: int) -> Dictionary:
+	var root := Node3D.new()
+	var body := Node3D.new()
+	body.position.y = 1.1
+	root.add_child(body)
+	var core := _mat(Color(0.75, 0.9, 1.0), 0.2, Color(0.5, 0.8, 1.0), 4.0)
+	var halo := _mat(_tier_tint(Color(0.3, 0.55, 1.0, 0.45), tier), 0.2, Color(0.3, 0.55, 1.0), 2.0)
+	halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mesh(body, _sphere(0.22, 12), core, Vector3.ZERO)
+	_mesh(body, _sphere(0.42, 14), halo, Vector3(0, 0.08, 0), Vector3(1, 1.3, 1))
+	_mesh(body, _cyl(0.0, 0.25, 0.6, 10), halo, Vector3(0, 0.5, 0))
+	_eyes(body, 0.05, -0.2, 0.08, 0.045, Color(0.1, 0.2, 0.6))
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.5, 0.75, 1.0)
+	light.light_energy = 1.4
+	light.omni_range = 5.0
+	light.shadow_enabled = false
+	body.add_child(light)
+	return {"root": root, "parts": {"body": body, "light": light}, "tint": [halo], "height": 1.6, "radius": 0.45}
