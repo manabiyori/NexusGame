@@ -308,6 +308,8 @@ func _dev_args(args: PackedStringArray) -> void:
 		elif a.begins_with("--warp="): # dev: --warp=goal after --enter
 			var kind := StringName(a.substr(7))
 			get_tree().create_timer(9.0).timeout.connect(func(): dungeons.warp(kind))
+		elif a == "--boss": # dev: after --enter=big_*, go straight to the boss hall
+			get_tree().create_timer(8.0).timeout.connect(func(): dungeons.dev_boss())
 		elif a == "--flow": # dev: after --enter, clear a floor, descend and leave (prints [flow])
 			get_tree().create_timer(9.0).timeout.connect(func(): dungeons.dev_flow())
 		elif a.begins_with("--power="): # dev: --power=wind_ride,root_climb

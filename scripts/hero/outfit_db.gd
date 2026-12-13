@@ -13,6 +13,9 @@ const OUTFITS := {
 	&"leather_vest": [_LEATHER, Color.WHITE],
 	&"scale_mail": [_FULL, Color(0.62, 0.78, 0.92)],
 	&"barkplate": [_FULL + ["Ranger_Head_Hood"], Color(0.80, 0.62, 0.42)],
+	&"stormhide_mail": [_FULL, Color(0.95, 0.9, 0.74)],
+	&"marshscale_mail": [_FULL + ["Ranger_Head_Hood"], Color(0.46, 0.72, 0.64)],
+	&"windward_garb": [_FULL + ["Ranger_Head_Hood"], Color(1.0, 0.86, 0.56)],
 }
 ## The female files spell two parts differently.
 const _FEMALE_NAMES := {"Ranger_Acc_Pauldron": "Ranger_Acc_Pauldrons", "Ranger_Feet_KneePads": "Ranger_Feet_Kneepads"}

@@ -6,7 +6,7 @@ extends Node3D
 ## bottom of a lake (水息).
 
 const CLIMB_HEIGHT := 11.0
-const LEDGE_HEIGHT := 3.9
+const LEDGE_HEIGHT := 2.9 ## above the highest ground beside it: past one jump (2.15 m), within two
 
 var site: Dictionary
 var _door_at := Vector3.ZERO ## local
@@ -20,11 +20,14 @@ func build(s: Dictionary, gen: TerrainGen, on_enter: Callable) -> void:
 	var base := 0.0
 	match s["needs"]:
 		&"root_climb":
-			base = CLIMB_HEIGHT
-			_pillar(CLIMB_HEIGHT, 4.2, true)
+			var g := _ground_span(gen, p, 4.2)
+			base = g.y + CLIMB_HEIGHT
+			_pillar(base, g.x - 1.0, 4.2, true)
 		&"wind_ride":
-			base = LEDGE_HEIGHT
-			_pillar(LEDGE_HEIGHT, 3.6, false)
+			# measured from the highest ground beside it, so no slope lets a plain jump reach it
+			var g2 := _ground_span(gen, p, 3.6)
+			base = maxf(g2.x + LEDGE_HEIGHT + 1.3, g2.y + LEDGE_HEIGHT - 0.4)
+			_pillar(base, g2.x - 1.0, 3.6, false)
 	if s["big"]:
 		_big_gate(base, s["biome"])
 	else:
@@ -133,7 +136,24 @@ func _big_gate(base: float, biome: StringName) -> void:
 	_door_at = Vector3(0, base, 0)
 
 ## A sheer rock with the door on top. `sheer` = too steep to climb without 根渡り.
-func _pillar(h: float, r: float, sheer: bool) -> void:
+## (lowest, highest) ground around a pillar of radius `r`, relative to the site height.
+func _ground_span(gen: TerrainGen, p: Vector3, r: float) -> Vector2:
+	var lo := 0.0
+	var hi := 0.0
+	if gen == null:
+		return Vector2.ZERO
+	for i in 12:
+		var a := TAU * i / 12.0
+		var at := Transform3D(Basis(Vector3.UP, rotation.y), p) * Vector3(cos(a) * (r + 1.2), 0, sin(a) * (r + 1.2) - 1.0)
+		var y := gen.height_at(at.x, at.z) - p.y
+		lo = minf(lo, y)
+		hi = maxf(hi, y)
+	return Vector2(lo, hi)
+
+## A rock column from `bottom` up to `top` (local heights).
+func _pillar(top: float, bottom: float, r: float, sheer: bool) -> void:
+	var h := top
+	var span := top - bottom
 	var body := StaticBody3D.new()
 	add_child(body)
 	var rock := DungeonFloor.stone_material(Color(0.46, 0.44, 0.4), 0.35, 0.95)
@@ -143,16 +163,16 @@ func _pillar(h: float, r: float, sheer: bool) -> void:
 	var c := CylinderMesh.new()
 	c.top_radius = r
 	c.bottom_radius = r * (1.08 if sheer else 1.15)
-	c.height = h + 2.0
+	c.height = top - bottom
 	c.radial_segments = 7
 	mi.mesh = c
 	mi.material_override = rock
-	mi.position = Vector3(0, h * 0.5 - 1.0, -1.0)
+	mi.position = Vector3(0, (top + bottom) * 0.5, -1.0)
 	add_child(mi)
 	var cs := CollisionShape3D.new()
 	var shape := CylinderShape3D.new()
 	shape.radius = r
-	shape.height = h + 2.0
+	shape.height = top - bottom
 	cs.shape = shape
 	cs.position = mi.position
 	body.add_child(cs)
@@ -161,10 +181,10 @@ func _pillar(h: float, r: float, sheer: bool) -> void:
 		var a := TAU * i / 7.0 + rng.randf() * 0.4
 		var slab := MeshInstance3D.new()
 		var b := BoxMesh.new()
-		b.size = Vector3(rng.randf_range(1.6, 2.6), rng.randf_range(h * 0.35, h * 0.8), 1.0)
+		b.size = Vector3(rng.randf_range(1.6, 2.6), rng.randf_range(span * 0.35, span * 0.75), 1.0)
 		slab.mesh = b
 		slab.material_override = rock
-		slab.position = Vector3(cos(a) * (r - 0.35), b.size.y * 0.5 + rng.randf_range(0.0, h * 0.3) - 0.5, sin(a) * (r - 0.35) - 1.0)
+		slab.position = Vector3(cos(a) * (r - 0.35), bottom + b.size.y * 0.5 + rng.randf_range(0.0, span * 0.2), sin(a) * (r - 0.35) - 1.0)
 		slab.rotation.y = -a + PI * 0.5
 		add_child(slab)
 	if sheer: # hanging roots hint at the way up

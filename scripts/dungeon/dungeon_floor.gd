@@ -13,7 +13,7 @@ const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), 
 
 ## Per area: wall, floor, accent (decor), torch light, decor kind.
 const THEMES := {
-	&"forest": [Color(0.36, 0.33, 0.27), Color(0.24, 0.22, 0.17), Color(0.35, 0.55, 0.25), Color(1.0, 0.7, 0.4), &"roots"],
+	&"forest": [Color(0.36, 0.33, 0.27), Color(0.24, 0.22, 0.17), Color(0.3, 0.21, 0.13), Color(1.0, 0.7, 0.4), &"roots"],
 	&"meadow": [Color(0.62, 0.55, 0.42), Color(0.5, 0.43, 0.32), Color(0.85, 0.75, 0.5), Color(1.0, 0.78, 0.5), &"sand"],
 	&"riverbank": [Color(0.32, 0.38, 0.4), Color(0.22, 0.27, 0.29), Color(0.3, 0.55, 0.6), Color(0.6, 0.85, 1.0), &"water"],
 	&"highland": [Color(0.42, 0.4, 0.48), Color(0.3, 0.28, 0.36), Color(0.75, 0.55, 1.0), Color(0.8, 0.7, 1.0), &"crystal"],
@@ -137,8 +137,17 @@ func _decorate(c: Vector3, i: int) -> void:
 				var hgt := _rng.randf_range(0.8, 2.4)
 				_spike(_accent, p, 0.35 * hgt, hgt)
 			&"roots":
-				var r := _rng.randf_range(0.15, 0.35)
-				_box(_accent, p + Vector3(0, r, 0), Vector3(_rng.randf_range(2.0, 5.0), r * 2.0, r * 2.0), false, _rng.randf() * PI)
+				# a gnarled root: thick at the wall end, thinning and bending as it creeps out
+				var r := _rng.randf_range(0.22, 0.4)
+				var ang := _rng.randf() * TAU
+				var at := p
+				for seg in 4:
+					var l := _rng.randf_range(1.0, 1.8)
+					var dir := Vector3(cos(ang), 0, sin(ang))
+					_box(_accent, at + dir * l * 0.5 + Vector3(0, r * 0.55, 0), Vector3(l + r, r * 2.0, r * 2.0), false, -ang)
+					at += dir * l
+					ang += _rng.randf_range(-0.6, 0.6)
+					r *= 0.72
 			&"water":
 				_box(_accent, p + Vector3(0, 0.02, 0), Vector3(_rng.randf_range(1.5, 3.5), 0.04, _rng.randf_range(1.5, 3.5)), false)
 			&"sand":

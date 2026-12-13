@@ -7,6 +7,7 @@ extends Node3D
 
 signal entered(site: Dictionary)
 signal left(site: Dictionary)
+signal power_gained(id: StringName)
 signal goal_reached(site: Dictionary)
 
 const ORIGIN := Vector3(3000.0, 0.0, 0.0)
@@ -14,10 +15,10 @@ const SITE_GAP := 400.0
 const FOUND_RADIUS := 35.0
 ## Species that roam each area's dungeons (new dungeon dwellers join in stage 4).
 const SPECIES := {
-	&"forest": [&"mossling", &"thornback", &"sporelamp"],
-	&"meadow": [&"thornback", &"mossling"],
-	&"riverbank": [&"sporelamp", &"mossling"],
-	&"highland": [&"sporelamp", &"thornback"],
+	&"forest": [&"mossling", &"thornback", &"sporelamp", &"duskwing"],
+	&"meadow": [&"thornback", &"duskwing", &"mossling", &"duskwing"],
+	&"riverbank": [&"shellcrab", &"sporelamp", &"wisp", &"shellcrab"],
+	&"highland": [&"wisp", &"shellcrab", &"duskwing", &"wisp"],
 }
 
 var world: Node3D
@@ -32,6 +33,7 @@ var layout: DungeonLayout
 var _return_pos := Vector3.ZERO
 var _entrances := {} ## id -> DungeonEntrance
 var _content: Node3D
+var boss: Boss ## the guardian of the current big dungeon's last floor, while it lives
 var _check_t := 0.0
 
 func setup(p_world: Node3D, p_gen: TerrainGen, p_player: Player, walk: Walkability, avoid: Array) -> void:
@@ -40,7 +42,7 @@ func setup(p_world: Node3D, p_gen: TerrainGen, p_player: Player, walk: Walkabili
 	player = p_player
 	sites = DungeonSites.plan(gen, walk, avoid)
 	if OS.is_debug_build():
-		print("[dungeons] ", ", ".join(sites.map(func(s): return "%s(%d,%d)" % [s["id"], s["pos"].x, s["pos"].z])))
+		print("[dungeons] ", ", ".join(sites.map(func(s): return "%s(%d,%.1f,%d)" % [s["id"], s["pos"].x, s["pos"].y, s["pos"].z])))
 	for s in sites:
 		var e := DungeonEntrance.new()
 		e.name = "Entrance_" + String(s["id"])
@@ -204,8 +206,16 @@ func _stairs(c: Vector3, i: int, rng: RandomNumberGenerator) -> void:
 
 func _goal(c: Vector3, i: int, rng: RandomNumberGenerator) -> void:
 	if current["big"]:
-		goal_reached.emit(current) # stage 4: the boss arena takes over here
-		_chest(c + Vector3(0, 0, -3.0), i, true)
+		var prize := _chest(c + Vector3(0, 0, -6.0), i, true)
+		var opened: bool = "%d:%d" % [floor_index, i] in state(current["id"])["chests"]
+		if prize and not opened:
+			prize.visible = false
+		boss = Boss.create(current["id"], c + Vector3(0, 0.3, -1.5), player)
+		_content.add_child(boss)
+		boss.awakened.connect(_on_boss_awake)
+		boss.enraged.connect(func(b): _toast("%sが怒り狂った！" % b.display_name()))
+		boss.killed.connect(func(b): _on_boss_killed(b, prize))
+		goal_reached.emit(current)
 		return
 	var guards := _monsters(c, rng, 1, 1)
 	var chest := _chest(c + Vector3(0, 0, -3.0), i, true)
@@ -214,6 +224,34 @@ func _goal(c: Vector3, i: int, rng: RandomNumberGenerator) -> void:
 		guards[0].killed.connect(func(_m):
 			chest.visible = true
 			_toast("主を倒した！ 宝箱が現れた"))
+
+func _on_boss_awake(b: Boss) -> void:
+	world.combat_hud.show_boss(b)
+	world.combat_hud.banner(b.display_name(), "%sの主が目を覚ました" % current["name"], b.data["color"].lerp(Color.WHITE, 0.4), 1.6)
+
+## First win: the power and the boss's gear. Every win: xp and coins (granted by the boss).
+func _on_boss_killed(b: Boss, prize: Node3D) -> void:
+	var st := state(current["id"])
+	st["boss_kills"] = int(st.get("boss_kills", 0)) + 1
+	st["cleared"] = true
+	if prize:
+		prize.visible = true
+	var c2: PlayerCombat = player.combat
+	var d := b.data
+	var pw: StringName = d["power"]
+	if not c2.powers.has(pw):
+		c2.powers.grant(pw)
+		c2.inv.add(d["gear"])
+		var gear_name := ItemDB.get_item(d["gear"]).name
+		world.combat_hud.banner("力を授かった：%s" % Powers.NAMES[pw], "%s\n%s を手に入れた" % [Powers.DESCS[pw], gear_name], d["color"].lerp(Color.WHITE, 0.3), 5.5)
+		if c2.powers.count() == Powers.NAMES.size() and c2.inv.count(BossDB.ALL_FOUR_GEAR) == 0 and c2.inv.armor != BossDB.ALL_FOUR_GEAR:
+			c2.inv.add(BossDB.ALL_FOUR_GEAR)
+			get_tree().create_timer(7.0).timeout.connect(func():
+				world.combat_hud.banner("四つの力がそろった", "風見の柱に力が満ちていく…\n%s を手に入れた" % ItemDB.get_item(BossDB.ALL_FOUR_GEAR).name, Color(1.0, 0.9, 0.55), 5.5))
+		power_gained.emit(pw)
+	else:
+		_toast("%sを再び倒した" % b.display_name())
+	world.save_game()
 
 func _chest(at: Vector3, room: int, big: bool) -> Node3D:
 	var key := "%d:%d" % [floor_index, room]
@@ -269,6 +307,12 @@ func warp(kind: StringName) -> void:
 			world.get_node("CameraRig").global_position = player.global_position
 			return
 
+## Dev: jump to the last floor and stand at the edge of the boss's hall.
+func dev_boss() -> void:
+	_build_floor(layout.floors.size() - 1)
+	warp(&"goal")
+	player.global_position += Vector3(0, 0, 4.0)
+
 ## Dev: kill this floor's monsters, take the stairs, then walk out — printing each step.
 func dev_flow() -> void:
 	for m in _content.get_children():
@@ -301,6 +345,8 @@ func leave(instant := false) -> void:
 
 func _teardown() -> void:
 	current = {}
+	boss = null
+	world.combat_hud.hide_boss()
 	if floor_node:
 		floor_node.queue_free()
 		floor_node = null

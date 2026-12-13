@@ -182,6 +182,16 @@ func _die() -> void:
 	Burst.spawn(get_parent(), global_position + Vector3.UP * 0.6, Color(0.95, 0.85, 0.5))
 	killed.emit(self)
 
+## Fades away without rewards (a boss's helpers when the boss falls).
+func vanish() -> void:
+	if not alive():
+		return
+	brain.die()
+	_dying = 0.6
+	_bar_root.visible = false
+	collision_layer = 0
+	Burst.spawn(get_parent(), global_position + Vector3.UP * 0.6, Color(0.7, 0.7, 0.8), 15)
+
 func _update_bar(delta: float) -> void:
 	_bar_show -= delta
 	var show := _bar_show > 0.0 or brain.state in [MonsterBrain.State.CHASE, MonsterBrain.State.WINDUP, MonsterBrain.State.RECOVER]
@@ -213,6 +223,24 @@ func _animate(delta: float, speed: float) -> void:
 				(legs[i] as Node3D).rotation.x = sin(ph) * 0.6 * clampf(speed / 3.0, 0.0, 1.0)
 			body.rotation.x = -0.15 if windup else 0.0
 			(_vis["parts"]["head"] as Node3D).rotation.x = 0.3 * sin(_t * 18.0) if windup else 0.0
+		&"duskwing":
+			body.position.y = 1.4 + sin(_t * 2.2) * 0.25 - (0.5 if windup else 0.0)
+			var flap := sin(_t * (22.0 if windup else 14.0)) * 0.8
+			(_vis["parts"]["wing_l"] as Node3D).rotation.z = flap
+			(_vis["parts"]["wing_r"] as Node3D).rotation.z = -flap
+		&"shellcrab":
+			var claws: Array = _vis["parts"]["claws"]
+			for i in claws.size():
+				(claws[i] as Node3D).rotation.x = (-0.7 if windup else 0.15 * sin(_t * 3.0 + i))
+			var legs2: Array = _vis["parts"]["legs"]
+			for i in legs2.size():
+				(legs2[i] as Node3D).rotation.y = sin(_t * speed * 3.0 + i * 1.3) * 0.35 * clampf(speed, 0.0, 1.0)
+			body.position.y = absf(sin(_t * speed * 3.0)) * 0.05
+		&"wisp":
+			body.position.y = 1.1 + sin(_t * 1.8) * 0.2
+			var s2 := 1.0 + 0.12 * sin(_t * 9.0) + (0.25 if windup else 0.0)
+			body.scale = Vector3(s2, s2 * 1.1, s2)
+			(_vis["parts"]["light"] as OmniLight3D).light_energy = 3.0 if windup else 1.4
 		&"sporelamp":
 			body.rotation.z = sin(_t * 1.3) * 0.08
 			body.rotation.x = sin(_t * 1.1) * 0.06

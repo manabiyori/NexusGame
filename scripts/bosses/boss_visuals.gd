@@ -1,0 +1,195 @@
+class_name BossVisuals
+extends RefCounted
+## The four guardians, built from simple shapes like the other monsters but much larger.
+## Returns {root, parts: {...}, tint: [materials]}; Boss animates the parts.
+
+static func build(id: StringName) -> Dictionary:
+	match id:
+		&"storm_horn":
+			return _storm_horn()
+		&"bog_maw":
+			return _bog_maw()
+		&"crystal_warden":
+			return _crystal_warden()
+	return _root_beast()
+
+static func _mat(c: Color, rough := 0.85, emit := Color(0, 0, 0), e := 0.0) -> StandardMaterial3D:
+	return MonsterVisuals._mat(c, rough, emit, e)
+
+static func _mesh(p: Node3D, mesh: Mesh, mat: Material, pos: Vector3, scale := Vector3.ONE, rot := Vector3.ZERO) -> MeshInstance3D:
+	return MonsterVisuals._mesh(p, mesh, mat, pos, scale, rot)
+
+static func _sph(r: float, segs := 18) -> SphereMesh:
+	return MonsterVisuals._sphere(r, segs)
+
+static func _cyl(top: float, bottom: float, h: float, segs := 10) -> CylinderMesh:
+	return MonsterVisuals._cyl(top, bottom, h, segs)
+
+static func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	parent.add_child(n)
+	return n
+
+static func _legs(root: Node3D, mat: Material, at: Array, top: float, bottom: float, h: float) -> Array:
+	var out := []
+	for p in at:
+		var leg := _pivot(root, p)
+		_mesh(leg, _cyl(top, bottom, h), mat, Vector3(0, -h * 0.5, 0))
+		_mesh(leg, _sph(bottom * 1.3, 10), mat, Vector3(0, -h + 0.05, 0), Vector3(1, 0.5, 1.2))
+		out.append(leg)
+	return out
+
+static func _eye_glow(parent: Node3D, pos: Vector3, sep: float, r: float, c: Color) -> void:
+	var eye := _mat(Color(0.02, 0.02, 0.02), 0.2, c, 3.0)
+	for sx in [-1.0, 1.0]:
+		_mesh(parent, _sph(r, 10), eye, pos + Vector3(sx * sep, 0, 0))
+
+## 根喰いの古獣 — a hulking boar-bear grown over with roots and moss.
+static func _root_beast() -> Dictionary:
+	var root := Node3D.new()
+	var body := _pivot(root, Vector3.ZERO)
+	var bark := _mat(Color(0.3, 0.21, 0.14), 0.95)
+	var bark_dark := _mat(Color(0.2, 0.14, 0.09), 0.95)
+	var moss := _mat(Color(0.26, 0.46, 0.17), 0.95)
+	var bone := _mat(Color(0.88, 0.82, 0.66), 0.45)
+	var glow := _mat(Color(0.3, 0.6, 0.2), 0.6, Color(0.4, 1.0, 0.3), 1.6)
+	_mesh(body, _sph(1.0), bark, Vector3(0, 2.0, 0.2), Vector3(2.0, 1.6, 2.8))
+	_mesh(body, _sph(1.0), bark_dark, Vector3(0, 1.6, 0.4), Vector3(1.8, 1.2, 2.4))
+	for i in 9: # mossy hump
+		var a := TAU * i / 9.0
+		_mesh(body, _sph(0.55, 10), moss, Vector3(cos(a) * 0.9, 3.25 + sin(a * 3.0) * 0.12, 0.3 + sin(a) * 1.3))
+	for i in 6: # roots arching out of the back
+		var x := -0.9 + i * 0.36
+		var seg := _pivot(body, Vector3(x, 3.1, -0.4 + i * 0.35))
+		seg.rotation_degrees = Vector3(-35 + i * 12, 0, x * 25)
+		_mesh(seg, _cyl(0.05, 0.16, 1.6, 7), bark_dark, Vector3(0, 0.8, 0))
+		_mesh(seg, _sph(0.12, 8), glow, Vector3(0, 1.6, 0))
+	for i in 5: # dangling root tendrils under the belly
+		_mesh(body, _cyl(0.04, 0.09, 1.0, 6), bark_dark, Vector3(-0.8 + i * 0.4, 0.9, 0.2 + (i % 2) * 0.8))
+	var head := _pivot(body, Vector3(0, 2.0, -2.4))
+	_mesh(head, _sph(0.9), bark, Vector3(0, 0, -0.2), Vector3(1.1, 0.9, 1.2))
+	_mesh(head, _cyl(0.4, 0.5, 0.7), bark_dark, Vector3(0, -0.25, -1.1), Vector3.ONE, Vector3(90, 0, 0))
+	for sx in [-1.0, 1.0]:
+		var tusk := _pivot(head, Vector3(sx * 0.45, -0.4, -1.2))
+		tusk.rotation_degrees = Vector3(-55, 0, sx * 25)
+		_mesh(tusk, _cyl(0.0, 0.14, 1.1, 8), bone, Vector3(0, 0.55, 0))
+		_mesh(head, _sph(0.25, 8), moss, Vector3(sx * 0.7, 0.6, 0.1), Vector3(1, 0.6, 1))
+	_eye_glow(head, Vector3(0, 0.25, -0.95), 0.42, 0.12, Color(0.5, 1.0, 0.35))
+	var legs := _legs(root, bark_dark, [Vector3(-1.2, 1.6, -1.4), Vector3(1.2, 1.6, -1.4), Vector3(-1.2, 1.6, 1.6), Vector3(1.2, 1.6, 1.6)], 0.42, 0.34, 1.6)
+	return {"root": root, "parts": {"body": body, "head": head, "legs": legs}, "tint": [bark, bark_dark, moss]}
+
+## 嵐角の大獣 — a pale, shaggy horned beast whose horns crackle with storm light.
+static func _storm_horn() -> Dictionary:
+	var root := Node3D.new()
+	var body := _pivot(root, Vector3.ZERO)
+	var fur := _mat(Color(0.7, 0.72, 0.76), 0.95)
+	var mane := _mat(Color(0.32, 0.34, 0.42), 0.95)
+	var hoof := _mat(Color(0.15, 0.14, 0.16), 0.6)
+	var horn := _mat(Color(0.82, 0.86, 0.95), 0.35, Color(0.4, 0.7, 1.0), 1.4)
+	_mesh(body, _sph(1.0), fur, Vector3(0, 2.5, 0.3), Vector3(1.6, 1.4, 2.6))
+	_mesh(body, _sph(1.0), mane, Vector3(0, 2.9, -1.2), Vector3(1.6, 1.5, 1.3))
+	for i in 7:
+		_mesh(body, _sph(0.4, 10), mane, Vector3(-0.9 + i * 0.3, 3.7 - absf(i - 3) * 0.08, -1.3), Vector3(0.8, 1.2, 0.8))
+	var tail := _pivot(body, Vector3(0, 2.7, 2.8))
+	tail.rotation_degrees.x = 40
+	_mesh(tail, _cyl(0.05, 0.14, 1.3, 6), mane, Vector3(0, -0.6, 0))
+	var head := _pivot(body, Vector3(0, 3.0, -2.3))
+	_mesh(head, _sph(0.7), fur, Vector3(0, 0, -0.3), Vector3(0.95, 0.9, 1.4))
+	_mesh(head, _cyl(0.3, 0.42, 0.6), mane, Vector3(0, -0.2, -1.1), Vector3.ONE, Vector3(90, 0, 0))
+	for sx in [-1.0, 1.0]: # sweeping horns in three bends
+		var h1 := _pivot(head, Vector3(sx * 0.45, 0.45, -0.1))
+		h1.rotation_degrees = Vector3(-20, 0, sx * -55)
+		_mesh(h1, _cyl(0.16, 0.22, 1.0, 8), horn, Vector3(0, 0.5, 0))
+		var h2 := _pivot(h1, Vector3(0, 1.0, 0))
+		h2.rotation_degrees = Vector3(-35, 0, sx * 45)
+		_mesh(h2, _cyl(0.1, 0.16, 1.0, 8), horn, Vector3(0, 0.5, 0))
+		var h3 := _pivot(h2, Vector3(0, 1.0, 0))
+		h3.rotation_degrees = Vector3(-30, 0, sx * 40)
+		_mesh(h3, _cyl(0.0, 0.1, 0.9, 8), horn, Vector3(0, 0.45, 0))
+	_eye_glow(head, Vector3(0, 0.2, -0.85), 0.36, 0.1, Color(0.5, 0.8, 1.0))
+	var legs := _legs(root, hoof, [Vector3(-0.8, 2.0, -1.3), Vector3(0.8, 2.0, -1.3), Vector3(-0.8, 2.0, 1.7), Vector3(0.8, 2.0, 1.7)], 0.26, 0.2, 2.0)
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.5, 0.75, 1.0)
+	light.light_energy = 1.2
+	light.omni_range = 7.0
+	light.position = Vector3(0, 1.5, 0)
+	head.add_child(light)
+	return {"root": root, "parts": {"body": body, "head": head, "legs": legs, "tail": tail, "light": light}, "tint": [fur, mane]}
+
+## 沼の大顎 — a squat swamp giant that is mostly mouth.
+static func _bog_maw() -> Dictionary:
+	var root := Node3D.new()
+	var body := _pivot(root, Vector3.ZERO)
+	var skin := _mat(Color(0.24, 0.36, 0.3), 0.7)
+	var belly := _mat(Color(0.55, 0.58, 0.42), 0.8)
+	var wart := _mat(Color(0.34, 0.46, 0.26), 0.9)
+	var tooth := _mat(Color(0.92, 0.9, 0.8), 0.4)
+	var mouth := _mat(Color(0.45, 0.1, 0.12), 0.6, Color(0.3, 0.02, 0.05), 0.6)
+	_mesh(body, _sph(1.0), skin, Vector3(0, 1.3, 0.6), Vector3(2.1, 1.1, 2.4))
+	_mesh(body, _sph(1.0), belly, Vector3(0, 0.95, 0.5), Vector3(1.9, 0.7, 2.2))
+	for i in 14:
+		var a := TAU * i / 14.0
+		_mesh(body, _sph(0.2 + 0.08 * (i % 3), 8), wart, Vector3(cos(a) * 1.3, 2.15 + sin(a * 2.0) * 0.1, 0.8 + sin(a) * 1.6))
+	var head := _pivot(body, Vector3(0, 1.4, -1.4))
+	_mesh(head, _sph(1.0), skin, Vector3(0, 0.25, -0.7), Vector3(1.8, 0.6, 1.5))
+	for sx in [-1.0, 1.0]:
+		_mesh(head, _sph(0.38, 12), skin, Vector3(sx * 0.95, 0.75, -0.3))
+	_eye_glow(head, Vector3(0, 0.95, -0.5), 0.95, 0.2, Color(1.0, 0.85, 0.2))
+	_mesh(head, _sph(1.0), mouth, Vector3(0, -0.05, -0.8), Vector3(1.6, 0.25, 1.3))
+	for i in 9:
+		var x := -1.2 + i * 0.3
+		_mesh(head, _cyl(0.0, 0.09, 0.32, 6), tooth, Vector3(x, -0.12, -1.75 + absf(x) * 0.35), Vector3.ONE, Vector3(180, 0, 0))
+	var jaw := _pivot(body, Vector3(0, 1.05, -1.4))
+	_mesh(jaw, _sph(1.0), belly, Vector3(0, -0.2, -0.75), Vector3(1.7, 0.4, 1.45))
+	for i in 8:
+		var x := -1.05 + i * 0.3
+		_mesh(jaw, _cyl(0.0, 0.09, 0.3, 6), tooth, Vector3(x, 0.12, -1.7 + absf(x) * 0.35))
+	var legs := _legs(root, skin, [Vector3(-1.6, 1.0, -0.6), Vector3(1.6, 1.0, -0.6), Vector3(-1.6, 1.0, 1.9), Vector3(1.6, 1.0, 1.9)], 0.38, 0.3, 1.0)
+	for l in legs:
+		(l as Node3D).rotation_degrees.z = 25.0 * signf((l as Node3D).position.x)
+	return {"root": root, "parts": {"body": body, "head": head, "jaw": jaw, "legs": legs}, "tint": [skin, wart, belly]}
+
+## 晶翼の守り手 — a floating stone warden with wings of living crystal.
+static func _crystal_warden() -> Dictionary:
+	var root := Node3D.new()
+	var body := _pivot(root, Vector3(0, 1.4, 0))
+	var stone := _mat(Color(0.36, 0.34, 0.42), 0.8)
+	var trim := _mat(Color(0.75, 0.66, 0.45), 0.4)
+	var crystal := _mat(Color(0.8, 0.6, 1.0, 0.85), 0.1, Color(0.7, 0.4, 1.0), 2.2)
+	crystal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mesh(body, _cyl(0.9, 0.5, 1.8, 8), stone, Vector3(0, 1.2, 0))
+	_mesh(body, _cyl(1.0, 1.0, 0.2, 8), trim, Vector3(0, 2.1, 0))
+	_mesh(body, _cyl(0.0, 0.5, 1.0, 8), stone, Vector3(0, -0.2, 0), Vector3.ONE, Vector3(180, 0, 0))
+	var core := _mesh(body, _sph(0.38, 14), crystal, Vector3(0, 1.3, -0.75))
+	var head := _pivot(body, Vector3(0, 2.75, 0))
+	_mesh(head, _sph(0.55, 14), stone, Vector3.ZERO, Vector3(1, 1.15, 1))
+	_mesh(head, _cyl(0.62, 0.62, 0.12, 10), trim, Vector3(0, 0.25, 0))
+	for i in 5: # crown of crystal
+		var a := -0.6 + i * 0.3
+		_mesh(head, _cyl(0.0, 0.1, 0.7 - absf(i - 2) * 0.12, 6), crystal, Vector3(sin(a) * 0.45, 0.65, -cos(a) * 0.3), Vector3.ONE, Vector3(-10, 0, -a * 30))
+	_eye_glow(head, Vector3(0, 0.05, -0.5), 0.2, 0.08, Color(0.9, 0.6, 1.0))
+	var wings := []
+	for sx in [-1.0, 1.0]:
+		var w := _pivot(body, Vector3(sx * 0.8, 2.0, 0.3))
+		for k in 4:
+			var shard := MeshInstance3D.new()
+			var b := BoxMesh.new()
+			b.size = Vector3(0.22, 2.6 - k * 0.4, 0.06)
+			shard.mesh = b
+			shard.material_override = crystal
+			shard.position = Vector3(sx * (0.9 + k * 0.45), 0.4 - k * 0.25, 0.2 * k)
+			shard.rotation_degrees.z = sx * (-60 + k * 22)
+			w.add_child(shard)
+		wings.append(w)
+	var orbit := _pivot(root, Vector3(0, 2.6, 0))
+	for i in 6:
+		var a := TAU * i / 6.0
+		_mesh(orbit, _cyl(0.0, 0.16, 0.6, 6), crystal, Vector3(cos(a) * 2.6, sin(a * 2.0) * 0.4, sin(a) * 2.6))
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.8, 0.55, 1.0)
+	light.light_energy = 2.0
+	light.omni_range = 9.0
+	light.position = Vector3(0, 1.3, -1.0)
+	body.add_child(light)
+	return {"root": root, "parts": {"body": body, "head": head, "wings": wings, "orbit": orbit, "core": core, "light": light}, "tint": [stone, trim]}

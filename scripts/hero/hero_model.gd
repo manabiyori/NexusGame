@@ -25,7 +25,7 @@ const REGIONS := {
 	&"feet": ["Foot", "Toes"],
 }
 
-const LOOPED := ["Idle", "Idle_Talking", "Jog_Fwd", "Sprint", "Jump", "Walk", "Swim_Fwd", "Swim_Idle"]
+const LOOPED := ["Idle", "Idle_Talking", "Jog_Fwd", "Sprint", "Jump", "Walk", "Swim_Fwd", "Swim_Idle", "Push"]
 
 static var _library: AnimationLibrary
 static var _masked := {} ## "sex|regions" -> ArrayMesh

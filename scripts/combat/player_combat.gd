@@ -84,7 +84,60 @@ func rolling() -> bool:
 	return _roll_t >= 0.0
 
 func invulnerable() -> bool:
-	return rolling() and _roll_t < IFRAMES + skills.bonus(&"roll_iframe")
+	return shielded() or (rolling() and _roll_t < IFRAMES + skills.bonus(&"roll_iframe"))
+
+# --- 晶護 (crystal_guard): a short shield on F -----------------------------------
+const SHIELD_TIME := 3.0
+const SHIELD_COOLDOWN := 15.0
+var _shield_t := 0.0
+var shield_cd := 0.0
+var _shield_node: MeshInstance3D
+
+func shielded() -> bool:
+	return _shield_t > 0.0
+
+func _try_shield() -> void:
+	if not powers.has(&"crystal_guard"):
+		return
+	if shield_cd > 0.0:
+		reward.emit("晶護はまだ使えない（あと%d秒）" % ceili(shield_cd))
+		return
+	_shield_t = SHIELD_TIME
+	shield_cd = SHIELD_COOLDOWN
+	if _shield_node == null:
+		_shield_node = MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 1.25
+		sm.height = 2.6
+		sm.radial_segments = 8
+		sm.rings = 4
+		_shield_node.mesh = sm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.8, 0.6, 1.0, 0.22)
+		m.emission_enabled = true
+		m.emission = Color(0.7, 0.45, 1.0)
+		m.emission_energy_multiplier = 1.2
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.rim_enabled = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_shield_node.material_override = m
+		_shield_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_shield_node.position.y = 1.0
+		player.add_child(_shield_node)
+	_shield_node.visible = true
+	Burst.spawn(player.get_parent(), player.global_position + Vector3.UP, Color(0.8, 0.6, 1.0), 30)
+	player.play_oneshot("Spell_Simple_Shoot", 0.5)
+
+func _tick_shield(delta: float) -> void:
+	shield_cd = maxf(shield_cd - delta, 0.0)
+	if _shield_t > 0.0:
+		_shield_t -= delta
+		if _shield_node:
+			_shield_node.rotation.y += delta * 1.5
+			var k := 1.0 + 0.04 * sin(Time.get_ticks_msec() * 0.02)
+			_shield_node.scale = Vector3.ONE * k
+			if _shield_t <= 0.0:
+				_shield_node.visible = false
 
 func using_technique() -> bool:
 	return _tech != &""
@@ -96,6 +149,9 @@ func _physics_process(delta: float) -> void:
 	if player == null or stats.is_dead():
 		return
 	_since_hurt += delta
+	_tick_shield(delta)
+	if Input.is_action_just_pressed("guard") and player.input_enabled and not UiState.any_open():
+		_try_shield()
 	if _since_hurt > REGEN_DELAY and stats.hp < stats.max_hp():
 		_regen_acc += REGEN_PER_SEC * (1.0 + skills.bonus(&"regen_pct")) * delta
 		if _regen_acc >= 1.0:
@@ -191,14 +247,24 @@ func _tick_technique(delta: float) -> void:
 		_tech = &""
 		tech_velocity = Vector3.ZERO
 
+## Flat vector from the player to where `m` can be hit (a boss's nearest surface point).
+func _to_target(m: Node) -> Vector3:
+	var at: Vector3 = m.closest_point(player.global_position) if m.has_method("closest_point") else m.global_position
+	var d := at - player.global_position
+	d.y = 0.0
+	return d
+
+## How far `m`'s body is beyond the player's reach origin.
+func _gap(m: Node, d: Vector3) -> float:
+	return d.length() - (0.0 if m.has_method("closest_point") else m.radius())
+
 func _area_strike(reach: float, mult: float, arc: float) -> void:
 	var fwd := player.facing()
 	for m in get_tree().get_nodes_in_group("monster"):
 		if not m.alive():
 			continue
-		var d: Vector3 = m.global_position - player.global_position
-		d.y = 0.0
-		if d.length() > reach + m.radius():
+		var d := _to_target(m)
+		if _gap(m, d) > reach:
 			continue
 		if arc > -1.0 and d.length() > 0.6 and fwd.dot(d.normalized()) < arc:
 			continue
@@ -256,9 +322,8 @@ func _strike() -> void:
 	for m in get_tree().get_nodes_in_group("monster"):
 		if not m.alive():
 			continue
-		var d: Vector3 = m.global_position - player.global_position
-		d.y = 0.0
-		if d.length() > REACH + m.radius():
+		var d := _to_target(m)
+		if _gap(m, d) > REACH:
 			continue
 		if d.length() > 0.6 and fwd.dot(d.normalized()) < ARC_DOT:
 			continue
@@ -272,7 +337,7 @@ func _nearest_monster(max_d: float) -> Node3D:
 	for m in get_tree().get_nodes_in_group("monster"):
 		if not m.alive():
 			continue
-		var d: float = (m.global_position - player.global_position).length()
+		var d: float = maxf(_gap(m, _to_target(m)), 0.0) if m.has_method("closest_point") else (m.global_position - player.global_position).length()
 		if d < best_d:
 			best = m
 			best_d = d
