@@ -6,6 +6,8 @@ signal died
 signal hurt(amount: int)
 signal hit_landed(target: Node3D, amount: int)
 signal reward(text: String)
+signal technique_used(id: StringName)
+signal area_struck(at: Vector3, reach: float)
 
 const ATTACK_TIME := 0.6
 const HIT_AT := 0.22
@@ -22,6 +24,7 @@ const REGEN_PER_SEC := 1.5
 var player: Player
 var stats := PlayerStats.new()
 var inv := Inventory.new()
+var skills := SkillTree.new()
 var _attack_t := -1.0
 var _hit_done := false
 var _roll_t := -1.0
@@ -34,6 +37,7 @@ var swing_hook: Callable
 
 func setup(p: Player) -> void:
 	player = p
+	skills.changed.connect(_on_skills_changed)
 	attach_sword()
 	inv.changed.connect(_refresh_sword)
 
@@ -58,10 +62,19 @@ func _refresh_sword() -> void:
 	_sword_slot.add_child(s)
 
 func attack_power() -> int:
-	return stats.base_attack() + inv.attack_bonus()
+	return roundi((stats.base_attack() + inv.attack_bonus()) * (1.0 + skills.bonus(&"attack_pct")))
 
 func defense() -> int:
-	return stats.base_defense() + inv.defense_bonus()
+	return roundi((stats.base_defense() + inv.defense_bonus()) * (1.0 + skills.bonus(&"def_pct")))
+
+func _on_skills_changed() -> void:
+	var full := stats.hp >= stats.max_hp()
+	stats.hp_mult = 1.0 + skills.bonus(&"hp_pct")
+	if full:
+		stats.hp = stats.max_hp()
+	stats.hp = mini(stats.hp, stats.max_hp())
+	player.stamina.max = 100.0 * (1.0 + skills.bonus(&"stamina_pct"))
+	stats.changed.emit()
 
 func attacking() -> bool:
 	return _attack_t >= 0.0
@@ -70,7 +83,10 @@ func rolling() -> bool:
 	return _roll_t >= 0.0
 
 func invulnerable() -> bool:
-	return rolling() and _roll_t < IFRAMES
+	return rolling() and _roll_t < IFRAMES + skills.bonus(&"roll_iframe")
+
+func using_technique() -> bool:
+	return _tech != &""
 
 func _can_act() -> bool:
 	return player.input_enabled and not player.building and not player.swimming and player.is_on_floor() and not stats.is_dead() and not UiState.any_open()
@@ -80,12 +96,17 @@ func _physics_process(delta: float) -> void:
 		return
 	_since_hurt += delta
 	if _since_hurt > REGEN_DELAY and stats.hp < stats.max_hp():
-		_regen_acc += REGEN_PER_SEC * delta
+		_regen_acc += REGEN_PER_SEC * (1.0 + skills.bonus(&"regen_pct")) * delta
 		if _regen_acc >= 1.0:
 			stats.heal(int(_regen_acc))
 			_regen_acc -= int(_regen_acc)
-	if not attacking() and not rolling() and _can_act():
-		if Input.is_action_just_pressed("attack"):
+	if not attacking() and not rolling() and not using_technique() and _can_act():
+		for slot in [1, 2, 3]:
+			if Input.is_action_just_pressed("skill_%d" % slot):
+				_try_technique(slot)
+		if using_technique():
+			pass
+		elif Input.is_action_just_pressed("attack"):
 			_start_attack()
 		elif Input.is_action_just_pressed("dodge") and player.stamina.value >= ROLL_COST:
 			_start_roll()
@@ -102,6 +123,112 @@ func _physics_process(delta: float) -> void:
 		_roll_t += delta
 		if _roll_t >= ROLL_TIME:
 			_roll_t = -1.0
+	if using_technique():
+		_tick_technique(delta)
+
+# --- techniques (skill tree actives, keys 1/2/3) -------------------------------
+
+## [stamina, duration, hit moment, reach, damage multiplier, arc (cos half-angle; -1 = all round)]
+const TECH := {
+	&"sw_spin": [25.0, 0.7, 0.35, 3.4, 1.3, -1.0],
+	&"sw_lunge": [30.0, 0.6, 0.3, 3.0, 1.6, 0.2],
+	&"sw_charge": [35.0, 1.3, 0.95, 3.4, 2.8, 0.0],
+}
+const LUNGE_SPEED := 15.0
+const NAMES := {&"sw_spin": "回転斬り", &"sw_lunge": "踏み込み斬り", &"sw_charge": "溜め斬り"}
+
+var _tech: StringName = &""
+var _tech_t := 0.0
+var _tech_hit := false
+var tech_velocity := Vector3.ZERO ## player movement while a technique runs
+
+func _try_technique(slot: int) -> void:
+	var id := skills.active_in_slot(slot)
+	if id == &"":
+		reward.emit("技［%d］はまだ覚えていない（Kでスキル）" % slot)
+		return
+	var cost: float = TECH[id][0]
+	if player.stamina.value < cost:
+		reward.emit("スタミナが足りない")
+		return
+	player.stamina.value -= cost
+	_tech = id
+	_tech_t = 0.0
+	_tech_hit = false
+	var near := _nearest_monster(AUTO_AIM + (4.0 if id == &"sw_lunge" else 0.0))
+	if near:
+		var d := near.global_position - player.global_position
+		player.face(atan2(-d.x, -d.z))
+	tech_velocity = Vector3.ZERO
+	match id:
+		&"sw_spin":
+			player.play_oneshot("Sword_Attack", TECH[id][1])
+		&"sw_lunge":
+			player.play_oneshot("Sword_Attack", TECH[id][1])
+		&"sw_charge":
+			player.play_oneshot("Sword_Idle", 0.9)
+			_charge_glow(true)
+	technique_used.emit(id)
+
+func _tick_technique(delta: float) -> void:
+	var spec: Array = TECH[_tech]
+	_tech_t += delta
+	match _tech:
+		&"sw_spin":
+			player.model.rotation.y += delta * TAU / 0.45 if _tech_t < 0.45 else 0.0
+		&"sw_lunge":
+			tech_velocity = player.facing() * LUNGE_SPEED if _tech_t < 0.28 else Vector3.ZERO
+		&"sw_charge":
+			if _tech_t >= 0.85 and _tech_t - delta < 0.85:
+				player.play_oneshot("Sword_Attack", 0.5)
+	if not _tech_hit and _tech_t >= spec[2]:
+		_tech_hit = true
+		if _tech == &"sw_charge":
+			_charge_glow(false)
+		_area_strike(spec[3], spec[4], spec[5])
+	if _tech_t >= spec[1]:
+		_tech = &""
+		tech_velocity = Vector3.ZERO
+
+func _area_strike(reach: float, mult: float, arc: float) -> void:
+	var fwd := player.facing()
+	for m in get_tree().get_nodes_in_group("monster"):
+		if not m.alive():
+			continue
+		var d: Vector3 = m.global_position - player.global_position
+		d.y = 0.0
+		if d.length() > reach + m.radius():
+			continue
+		if arc > -1.0 and d.length() > 0.6 and fwd.dot(d.normalized()) < arc:
+			continue
+		_hit_monster(m, mult)
+	if swing_hook.is_valid():
+		swing_hook.call()
+	area_struck.emit(player.global_position, reach)
+
+func _charge_glow(on: bool) -> void:
+	if _sword_slot == null:
+		return
+	for mi in _sword_slot.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if on:
+			var g := StandardMaterial3D.new()
+			g.albedo_color = Color(1.0, 0.85, 0.45)
+			g.emission_enabled = true
+			g.emission = Color(1.0, 0.7, 0.3)
+			g.emission_energy_multiplier = 3.0
+			m.material_overlay = g
+		else:
+			m.material_overlay = null
+
+## Damage with crits from 会心の一撃.
+func _hit_monster(m: Node, mult: float) -> void:
+	var atk := roundi(attack_power() * mult)
+	var dmg := CombatMath.damage(atk, m.spec.defense, CombatMath.roll())
+	if randf() < skills.bonus(&"crit"):
+		dmg *= 2
+	m.take_hit(dmg, player.global_position)
+	hit_landed.emit(m, dmg)
 
 func _start_attack() -> void:
 	_attack_t = 0.0
@@ -134,9 +261,7 @@ func _strike() -> void:
 			continue
 		if d.length() > 0.6 and fwd.dot(d.normalized()) < ARC_DOT:
 			continue
-		var dmg := CombatMath.damage(attack_power(), m.spec.defense, CombatMath.roll())
-		m.take_hit(dmg, player.global_position)
-		hit_landed.emit(m, dmg)
+		_hit_monster(m, 1.0)
 	if swing_hook.is_valid():
 		swing_hook.call()
 
@@ -208,6 +333,8 @@ func use_item(id: StringName) -> bool:
 	return false
 
 func grant(xp: int, coins: int, drop: StringName) -> void:
+	coins = roundi(coins * (1.0 + skills.bonus(&"coin_pct")))
+	xp = roundi(xp * (1.0 + skills.bonus(&"xp_pct")))
 	inv.coins += coins
 	var text := "+%d 晶貨　+%d 経験" % [coins, xp]
 	if drop != &"":
@@ -216,7 +343,7 @@ func grant(xp: int, coins: int, drop: StringName) -> void:
 	reward.emit(text)
 	var lv := stats.gain_exp(xp)
 	if lv > 0:
-		reward.emit("レベルが上がった！　Lv %d" % stats.level)
+		reward.emit("レベルが上がった！　Lv %d　スキルポイント +%d（Kで使う）" % [stats.level, lv])
 	inv.changed.emit()
 
 func revive() -> void:

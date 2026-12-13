@@ -90,7 +90,7 @@ func _physics_process(delta: float) -> void:
 	if swimming:
 		var fast := wants_sprint and not stamina.exhausted()
 		stamina.tick_swim(delta, fast)
-		speed = SWIM_FAST_SPEED if fast else SWIM_SPEED
+		speed = (SWIM_FAST_SPEED if fast else SWIM_SPEED) * (1.0 + (combat.skills.bonus(&"swim_pct") if combat else 0.0))
 	else:
 		stamina.tick(delta, wants_sprint)
 		sprinting = wants_sprint and stamina.can_sprint()
@@ -101,6 +101,8 @@ func _physics_process(delta: float) -> void:
 	var target := dir * speed
 	if combat and combat.rolling():
 		target = combat.roll_dir * PlayerCombat.ROLL_SPEED
+	elif combat and combat.using_technique():
+		target = combat.tech_velocity
 	elif combat and combat.attacking():
 		target *= 0.2
 	velocity.x = lerpf(velocity.x, target.x, clampf(ACCEL * delta, 0, 1))
@@ -130,7 +132,7 @@ func _physics_process(delta: float) -> void:
 
 	var flat := Vector2(velocity.x, velocity.z)
 	_oneshot_left -= delta
-	if flat.length() > 0.3 and not (combat and (combat.attacking() or combat.rolling())) and not dead:
+	if flat.length() > 0.3 and not (combat and (combat.attacking() or combat.rolling() or combat.using_technique())) and not dead:
 		var yaw := atan2(-velocity.x, -velocity.z)
 		model.rotation.y = lerp_angle(model.rotation.y, yaw, clampf(TURN_SPEED * delta, 0, 1))
 	var lift := SWIM_STROKE_LIFT if swimming and flat.length() > 0.5 else 0.0

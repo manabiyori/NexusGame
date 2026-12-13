@@ -7,7 +7,8 @@ const HP_PER_LEVEL := 12
 const BASE_ATTACK := 4
 const ATTACK_PER_LEVEL := 2
 const DEFENSE_PER_LEVEL := 1
-const MAX_LEVEL := 50
+const MAX_LEVEL := 999
+const CURVE_KNEE := 60 ## past this level each level costs a fixed amount more
 
 signal changed
 signal leveled_up(level: int)
@@ -15,12 +16,15 @@ signal leveled_up(level: int)
 var level := 1
 var xp := 0
 var hp := BASE_HP
+var hp_mult := 1.0 ## from skills (頑丈な体, 守りの極み)
 
 static func exp_to_next(lv: int) -> int:
-	return roundi(20.0 * pow(lv, 1.5))
+	if lv <= CURVE_KNEE:
+		return roundi(20.0 * pow(lv, 1.5))
+	return roundi(20.0 * pow(CURVE_KNEE, 1.5)) + 60 * (lv - CURVE_KNEE)
 
 func max_hp() -> int:
-	return BASE_HP + HP_PER_LEVEL * (level - 1)
+	return roundi((BASE_HP + HP_PER_LEVEL * (level - 1)) * hp_mult)
 
 func base_attack() -> int:
 	return BASE_ATTACK + ATTACK_PER_LEVEL * (level - 1)
@@ -47,6 +51,8 @@ func gain_exp(amount: int) -> int:
 		xp -= exp_to_next(level)
 		level += 1
 		gained += 1
+	if level >= MAX_LEVEL:
+		xp = 0
 	if gained > 0:
 		hp = max_hp()
 		leveled_up.emit(level)

@@ -13,6 +13,7 @@ var combat_hud: CombatHud
 var village: Village
 var interact_hub: InteractHub
 var inventory_menu: InventoryMenu
+var skill_menu: SkillMenu
 var shop_menu: ShopMenu
 var gathering := Gathering.new()
 var build: BuildSystem
@@ -102,6 +103,11 @@ func _build_adventure() -> void:
 	inventory_menu.name = "InventoryMenu"
 	inventory_menu.combat = player.combat
 	add_child(inventory_menu)
+	skill_menu = SkillMenu.new()
+	skill_menu.name = "SkillMenu"
+	skill_menu.combat = player.combat
+	add_child(skill_menu)
+	skill_menu.closed.connect(save_game)
 	shop_menu = ShopMenu.new()
 	shop_menu.name = "ShopMenu"
 	shop_menu.combat = player.combat
@@ -111,6 +117,11 @@ func _build_adventure() -> void:
 	shop_menu.closed.connect(save_game)
 	gathering.setup($Vegetation.points[&"tree"], $Vegetation.points[&"rock"])
 	player.combat.swing_hook = _on_swing
+	player.combat.area_struck.connect(func(at: Vector3, reach: float):
+		for i in 10:
+			var a := TAU * i / 10.0
+			Burst.spawn(self, at + Vector3(cos(a) * reach * 0.8, 0.9, sin(a) * reach * 0.8), Color(1.0, 0.88, 0.55), 6))
+	player.combat.technique_used.connect(func(id: StringName): combat_hud.toast(PlayerCombat.NAMES[id]))
 	build = BuildSystem.new()
 	build.name = "Building"
 	add_child(build)
@@ -164,6 +175,8 @@ func _on_swing() -> void:
 		DamageNumber.spawn(self, top, "もう取れない", Color(0.75, 0.75, 0.75))
 		return
 	var it := ItemDB.get_item(r["item"])
+	if randf() < player.combat.skills.bonus(&"gather_bonus"):
+		r["count"] += 1
 	player.combat.inv.add(r["item"], r["count"])
 	DamageNumber.spawn(self, top, "+%d %s" % [r["count"], it.name], Color(0.85, 1.0, 0.75))
 	Burst.spawn(self, top - Vector3.UP * 0.6, Color(0.75, 0.6, 0.4) if r["item"] == &"wood" else Color(0.8, 0.8, 0.78), 16)
@@ -179,7 +192,7 @@ func respawn_point() -> Vector3:
 
 func _on_player_died() -> void:
 	var c := player.combat
-	var lost := c.inv.coins / 10
+	var lost := roundi(c.inv.coins * maxf(0.0, 0.1 - c.skills.bonus(&"death_loss_cut")))
 	combat_hud.show_fade("力尽きた…", ("晶貨を %d 落とした。　" % lost if lost > 0 else "") + ("拠点で" if build.base_pos() != Vector3.INF else "里で") + "目を覚ます…", func():
 		c.inv.coins -= lost
 		c.revive()
@@ -205,6 +218,8 @@ func _restore(args: PackedStringArray) -> void:
 	player.place_at(pos)
 	var hero = Discovery.extra.get("hero", {})
 	if hero is Dictionary:
+		if hero.get("skills") is Dictionary: # before stats: skills set the max HP the saved HP is checked against
+			player.combat.skills.from_dict(hero["skills"])
 		if hero.get("stats") is Dictionary:
 			player.combat.stats.from_dict(hero["stats"])
 		if hero.get("inv") is Dictionary:
@@ -228,7 +243,7 @@ func save_game() -> void:
 	if in_title:
 		return
 	Discovery.extra["state"] = SaveBridge.capture(player.global_position, $Exploration.grid, env.day)
-	Discovery.extra["hero"] = {"stats": player.combat.stats.to_dict(), "inv": player.combat.inv.to_dict()}
+	Discovery.extra["hero"] = {"stats": player.combat.stats.to_dict(), "inv": player.combat.inv.to_dict(), "skills": player.combat.skills.to_dict()}
 	Discovery.extra["build"] = build.to_data()
 	if has_look():
 		Discovery.extra["look"] = player.hero.look.to_dict()
@@ -268,6 +283,16 @@ func _dev_args(args: PackedStringArray) -> void:
 			player.place_at(Vector3(v[0], gen.height_at(v[0], v[1]) + 0.3, v[1]))
 			$CameraRig.global_position = player.global_position
 			$CameraRig.yaw = atan2(-(v[2] - v[0]), -(v[3] - v[1]))
+		elif a.begins_with("--level="): # dev: start at this level
+			player.combat.stats.level = clampi(a.substr(8).to_int(), 1, PlayerStats.MAX_LEVEL)
+			player.combat.stats.hp = player.combat.stats.max_hp()
+			player.combat.stats.changed.emit()
+		elif a.begins_with("--learn="): # dev: --learn=sw_edge,sw_spin
+			for id in a.substr(8).split(","):
+				player.combat.skills.learn(StringName(id), player.combat.stats.level)
+		elif a.begins_with("--open="): # dev: open a menu after a few seconds (skills)
+			var which := a.substr(7)
+			get_tree().create_timer(6.0).timeout.connect(func(): if which == "skills": skill_menu.open())
 		elif a.begins_with("--give="): # dev: --give=wood:40,stone:20
 			for part in a.substr(7).split(","):
 				var kv := part.split(":")
