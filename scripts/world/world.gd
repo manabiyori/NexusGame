@@ -14,6 +14,7 @@ var village: Village
 var interact_hub: InteractHub
 var inventory_menu: InventoryMenu
 var skill_menu: SkillMenu
+var dungeons: DungeonRun
 var shop_menu: ShopMenu
 var gathering := Gathering.new()
 var build: BuildSystem
@@ -35,8 +36,17 @@ func _ready() -> void:
 	var t1 := Time.get_ticks_msec()
 	var walk := Walkability.new(gen)
 	$Landmarks.build(gen, walk)
+	dungeons = DungeonRun.new()
+	dungeons.name = "Dungeons"
+	add_child(dungeons)
+	dungeons.setup(self, gen, player, walk, $Landmarks.positions.values())
+	dungeons.entered.connect(func(_s): $Minimap.visible = false)
+	dungeons.left.connect(func(_s): $Minimap.visible = true)
 	var t2 := Time.get_ticks_msec()
-	$Vegetation.build(gen, $Landmarks.positions.values() + [Village.CENTER])
+	var clear_spots: Array = $Landmarks.positions.values() + [Village.CENTER]
+	for s in dungeons.sites:
+		clear_spots.append(s["pos"])
+	$Vegetation.build(gen, clear_spots)
 	print("[world] terrain %d ms, landmarks %d ms, vegetation %d ms" % [t1 - t0, t2 - t1, Time.get_ticks_msec() - t2])
 	player.gen = gen
 	$Discoveries.build(gen, $Landmarks.positions, $Vegetation.points, player, walk)
@@ -141,7 +151,7 @@ func _build_adventure() -> void:
 	build.campfire_used.connect(_on_campfire)
 	build.base_changed.connect(_on_base_changed)
 	$WorldMap.places = func():
-		var out := [[Village.CENTER, "風見の里", Color(1.0, 0.85, 0.5)]]
+		var out := [[Village.CENTER, "風見の里", Color(1.0, 0.85, 0.5)]] + dungeons.map_places()
 		if build.base_pos() != Vector3.INF:
 			out.append([build.base_pos(), "拠点", Color(1.0, 0.55, 0.3)])
 		return out
@@ -196,6 +206,7 @@ func _on_player_died() -> void:
 	combat_hud.show_fade("力尽きた…", ("晶貨を %d 落とした。　" % lost if lost > 0 else "") + ("拠点で" if build.base_pos() != Vector3.INF else "里で") + "目を覚ます…", func():
 		c.inv.coins -= lost
 		c.revive()
+		dungeons.leave(true)
 		player.clear_oneshot()
 		player.place_at(respawn_point())
 		$CameraRig.global_position = player.global_position
@@ -208,6 +219,7 @@ func _on_rested() -> void:
 
 func return_home() -> void:
 	combat_hud.show_fade("", "", func():
+		dungeons.leave(true)
 		player.place_at(respawn_point())
 		$CameraRig.global_position = player.global_position, 0.2)
 
@@ -220,11 +232,16 @@ func _restore(args: PackedStringArray) -> void:
 	if hero is Dictionary:
 		if hero.get("skills") is Dictionary: # before stats: skills set the max HP the saved HP is checked against
 			player.combat.skills.from_dict(hero["skills"])
+		if hero.get("powers") is Dictionary:
+			player.combat.powers.from_dict(hero["powers"])
 		if hero.get("stats") is Dictionary:
 			player.combat.stats.from_dict(hero["stats"])
 		if hero.get("inv") is Dictionary:
 			player.combat.inv.from_dict(hero["inv"])
 	build.from_data(Discovery.extra.get("build", {}))
+	var dd = Discovery.extra.get("dungeons", {})
+	if dd is Dictionary:
+		dungeons.from_data(dd)
 	var look_d = Discovery.extra.get("look")
 	for a in args:
 		if a.begins_with("--look="): # dev: --look=female:hair:color
@@ -242,7 +259,9 @@ func _restore(args: PackedStringArray) -> void:
 func save_game() -> void:
 	if in_title:
 		return
-	Discovery.extra["state"] = SaveBridge.capture(player.global_position, $Exploration.grid, env.day)
+	var at := dungeons.outside_pos() if dungeons.in_dungeon() else player.global_position
+	Discovery.extra["state"] = SaveBridge.capture(at, $Exploration.grid, env.day)
+	Discovery.extra["dungeons"] = dungeons.to_data()
 	Discovery.extra["hero"] = {"stats": player.combat.stats.to_dict(), "inv": player.combat.inv.to_dict(), "skills": player.combat.skills.to_dict()}
 	Discovery.extra["build"] = build.to_data()
 	if has_look():
@@ -283,6 +302,17 @@ func _dev_args(args: PackedStringArray) -> void:
 			player.place_at(Vector3(v[0], gen.height_at(v[0], v[1]) + 0.3, v[1]))
 			$CameraRig.global_position = player.global_position
 			$CameraRig.yaw = atan2(-(v[2] - v[0]), -(v[3] - v[1]))
+		elif a.begins_with("--enter="): # dev: walk into a dungeon (site id) after a few seconds
+			var sid := StringName(a.substr(8))
+			get_tree().create_timer(4.0).timeout.connect(func(): dungeons.enter(dungeons.site(sid)))
+		elif a.begins_with("--warp="): # dev: --warp=goal after --enter
+			var kind := StringName(a.substr(7))
+			get_tree().create_timer(9.0).timeout.connect(func(): dungeons.warp(kind))
+		elif a == "--flow": # dev: after --enter, clear a floor, descend and leave (prints [flow])
+			get_tree().create_timer(9.0).timeout.connect(func(): dungeons.dev_flow())
+		elif a.begins_with("--power="): # dev: --power=wind_ride,root_climb
+			for id in a.substr(8).split(","):
+				player.combat.powers.grant(StringName(id))
 		elif a.begins_with("--level="): # dev: start at this level
 			player.combat.stats.level = clampi(a.substr(8).to_int(), 1, PlayerStats.MAX_LEVEL)
 			player.combat.stats.hp = player.combat.stats.max_hp()

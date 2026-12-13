@@ -29,6 +29,7 @@ var camera_yaw := 0.0 ## set by FollowCamera
 var input_enabled := true
 var swimming := false
 var combat: PlayerCombat
+var in_dungeon := false ## inside a dungeon (far outside the map): no map bounds, no water
 var building := false ## build mode: the attack button places pieces instead of swinging
 
 @onready var model: Node3D = $Model
@@ -84,7 +85,7 @@ func _physics_process(delta: float) -> void:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var dir := Vector3(input.x, 0, input.y).rotated(Vector3.UP, camera_yaw)
 	var wants_sprint := input_enabled and Input.is_action_pressed("sprint") and input.length() > 0.1
-	swimming = gen != null and swim_state(gen.height_at(global_position.x, global_position.z), global_position.y)
+	swimming = gen != null and not in_dungeon and swim_state(gen.height_at(global_position.x, global_position.z), global_position.y)
 	var sprinting := false
 	var speed := WALK_SPEED
 	if swimming:
@@ -118,7 +119,8 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	global_position = safety.clamp_to_bounds(global_position, TerrainGen.HALF_SIZE)
+	if not in_dungeon:
+		global_position = safety.clamp_to_bounds(global_position, TerrainGen.HALF_SIZE)
 	if safety.should_respawn(global_position):
 		place_at(safety.last_safe + Vector3.UP * 1.0)
 	elif swimming and stamina.exhausted():
@@ -162,7 +164,7 @@ static func swim_velocity_y(feet_y: float) -> float:
 	return clampf((SWIM_FEET_Y - feet_y) * SWIM_FLOAT_K, -4.0, 3.0)
 
 func _in_shallow_water() -> bool:
-	return global_position.y < TerrainGen.WATER_LEVEL - 0.2
+	return not in_dungeon and global_position.y < TerrainGen.WATER_LEVEL - 0.2
 
 func is_sprinting() -> bool:
 	return Input.is_action_pressed("sprint") and stamina.can_sprint() and Vector2(velocity.x, velocity.z).length() > 5.0

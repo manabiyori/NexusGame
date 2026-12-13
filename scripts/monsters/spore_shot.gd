@@ -40,5 +40,5 @@ func _physics_process(delta: float) -> void:
 	if global_position.distance_to(chest) < HIT_RADIUS:
 		player.combat.take_hit(attack, global_position - dir)
 		queue_free()
-	elif _life <= 0.0 or (player.gen and global_position.y < player.gen.height_at(global_position.x, global_position.z)):
+	elif _life <= 0.0 or (player.gen and not player.in_dungeon and global_position.y < player.gen.height_at(global_position.x, global_position.z)):
 		queue_free()

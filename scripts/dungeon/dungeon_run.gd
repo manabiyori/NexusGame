@@ -1,0 +1,319 @@
+class_name DungeonRun
+extends Node3D
+## Dungeons in the world: the entrances on the map, going in and out, and what is inside
+## (monsters per room, chests, stairs). Interiors are built one floor at a time far east of the
+## map, so the overworld never has to be unloaded. Progress lives in Discovery.extra["dungeons"]:
+## {site_id: {"found": bool, "chests": ["floor:room", ...], "cleared": bool, "boss_kills": int}}.
+
+signal entered(site: Dictionary)
+signal left(site: Dictionary)
+signal goal_reached(site: Dictionary)
+
+const ORIGIN := Vector3(3000.0, 0.0, 0.0)
+const SITE_GAP := 400.0
+const FOUND_RADIUS := 35.0
+## Species that roam each area's dungeons (new dungeon dwellers join in stage 4).
+const SPECIES := {
+	&"forest": [&"mossling", &"thornback", &"sporelamp"],
+	&"meadow": [&"thornback", &"mossling"],
+	&"riverbank": [&"sporelamp", &"mossling"],
+	&"highland": [&"sporelamp", &"thornback"],
+}
+
+var world: Node3D
+var gen: TerrainGen
+var player: Player
+var sites: Array = []
+var progress := {}
+var current: Dictionary = {}
+var floor_node: DungeonFloor
+var floor_index := 0
+var layout: DungeonLayout
+var _return_pos := Vector3.ZERO
+var _entrances := {} ## id -> DungeonEntrance
+var _content: Node3D
+var _check_t := 0.0
+
+func setup(p_world: Node3D, p_gen: TerrainGen, p_player: Player, walk: Walkability, avoid: Array) -> void:
+	world = p_world
+	gen = p_gen
+	player = p_player
+	sites = DungeonSites.plan(gen, walk, avoid)
+	if OS.is_debug_build():
+		print("[dungeons] ", ", ".join(sites.map(func(s): return "%s(%d,%d)" % [s["id"], s["pos"].x, s["pos"].z])))
+	for s in sites:
+		var e := DungeonEntrance.new()
+		e.name = "Entrance_" + String(s["id"])
+		add_child(e)
+		e.build(s, gen, _try_enter.bind(s))
+		_entrances[s["id"]] = e
+
+func in_dungeon() -> bool:
+	return not current.is_empty()
+
+func state(id: StringName) -> Dictionary:
+	if not progress.has(id):
+		progress[id] = {"found": false, "chests": [], "cleared": false, "boss_kills": 0}
+	return progress[id]
+
+func to_data() -> Dictionary:
+	var d := {}
+	for id in progress:
+		d[String(id)] = progress[id]
+	return d
+
+func from_data(d: Dictionary) -> void:
+	progress.clear()
+	for k in d:
+		var v = d[k]
+		if v is Dictionary:
+			var st := state(StringName(k))
+			st["found"] = v.get("found", false) == true
+			st["cleared"] = v.get("cleared", false) == true
+			st["boss_kills"] = int(v.get("boss_kills", 0)) if v.get("boss_kills", 0) is float or v.get("boss_kills", 0) is int else 0
+			var ch = v.get("chests", [])
+			st["chests"] = ch.filter(func(x): return x is String) if ch is Array else []
+
+## Overworld position to put the player back at when leaving (or saving inside).
+func outside_pos() -> Vector3:
+	return _return_pos
+
+func site(id: StringName) -> Dictionary:
+	for s in sites:
+		if s["id"] == id:
+			return s
+	return {}
+
+## Map markers for entrances the player has found: [pos, name, color].
+func map_places() -> Array:
+	var out := []
+	for s in sites:
+		if state(s["id"])["found"]:
+			var col := Color(0.95, 0.45, 0.35) if s["big"] else Color(0.8, 0.7, 0.95)
+			if state(s["id"])["cleared"]:
+				col = Color(0.6, 0.6, 0.6)
+			out.append([s["pos"], s["name"], col])
+	return out
+
+func _process(delta: float) -> void:
+	_check_t += delta
+	if _check_t < 0.5 or in_dungeon():
+		return
+	_check_t = 0.0
+	for s in sites:
+		var st := state(s["id"])
+		if not st["found"] and Vector2(player.global_position.x - s["pos"].x, player.global_position.z - s["pos"].z).length() < FOUND_RADIUS:
+			st["found"] = true
+			_toast("%s を見つけた（地図に記した）" % s["name"])
+
+func _try_enter(s: Dictionary) -> void:
+	var need: StringName = s["needs"]
+	if need != &"" and not Powers.has_power(player, need):
+		_toast("%sの力が無ければ入れない" % Powers.NAMES.get(need, "特別な"))
+		return
+	enter(s)
+
+func enter(s: Dictionary, f := 0) -> void:
+	var e: DungeonEntrance = _entrances[s["id"]]
+	_return_pos = e.return_point()
+	_fade(s["name"], "（%d階）" % (f + 1) if s["big"] else "", func(): _go_in(s, f))
+
+func _go_in(s: Dictionary, f: int) -> void:
+	current = s
+	state(s["id"])["found"] = true
+	layout = DungeonLayout.generate(s["seed"], 9 if s["big"] else 6, 3 if s["big"] else 1)
+	player.in_dungeon = true
+	world.env.set_underground(true, DungeonFloor.THEMES.get(_theme(), DungeonFloor.THEMES[&"stone"])[3].lerp(Color(0.55, 0.6, 0.7), 0.5) * 0.6)
+	world.monsters.process_mode = Node.PROCESS_MODE_DISABLED
+	world.monsters.visible = false
+	_build_floor(f)
+	entered.emit(s)
+
+func _theme() -> StringName:
+	return current["biome"] if current.get("big", false) else &"stone"
+
+func _site_origin() -> Vector3:
+	return ORIGIN + Vector3(SITE_GAP * sites.find(current), 0, 0)
+
+func _build_floor(f: int) -> void:
+	if floor_node:
+		floor_node.queue_free()
+	if _content:
+		_content.queue_free()
+	floor_index = f
+	floor_node = DungeonFloor.new()
+	floor_node.name = "DungeonFloor"
+	add_child(floor_node)
+	floor_node.global_position = _site_origin()
+	floor_node.build(layout, f, _theme(), current["seed"])
+	_content = Node3D.new()
+	_content.name = "DungeonContent"
+	add_child(_content)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = current["seed"] * 31 + f
+	for i in floor_node.room_count():
+		var c := floor_node.room_center(i) + floor_node.global_position
+		match floor_node.kind(i):
+			&"start", &"entry":
+				player.place_at(c + Vector3(0, 0.3, 3.0))
+				player.face(PI)
+				_portal(c + Vector3(0, 0, -2.0), "外へ出る", leave, Color(0.6, 0.85, 1.0))
+			&"stairs":
+				_stairs(c, i, rng)
+			&"treasure":
+				_chest(c, i, false)
+				_monsters(c, rng, 1)
+			&"goal":
+				_goal(c, i, rng)
+			_:
+				_monsters(c, rng, rng.randi_range(1, 3))
+	world.get_node("CameraRig").global_position = player.global_position
+
+func _monsters(c: Vector3, rng: RandomNumberGenerator, n: int, boost := 0) -> Array:
+	var out := []
+	var pool: Array = SPECIES.get(current["biome"], SPECIES[&"forest"])
+	for k in n:
+		var id: StringName = pool[rng.randi_range(0, pool.size() - 1)]
+		var spec := MonsterDB.spec(id, current["tier"] + boost)
+		if boost > 0:
+			spec.name = "主の" + spec.name
+			spec.hp = roundi(spec.hp * 2.5)
+			spec.xp = roundi(spec.xp * 3.0)
+		var at := c + Vector3(rng.randf_range(-4.5, 4.5), 0.3, rng.randf_range(-4.5, 4.5))
+		var m := Monster.create(spec, null, at, player)
+		_content.add_child(m)
+		if boost > 0:
+			m.scale = Vector3.ONE * 1.6
+		out.append(m)
+	return out
+
+## Stairs down, sealed until the room's guardians fall.
+func _stairs(c: Vector3, i: int, rng: RandomNumberGenerator) -> void:
+	var guards := _monsters(c, rng, 2)
+	var seal := _portal(c, "下の階へ", func(): _fade(current["name"], "（%d階）" % (floor_index + 2), func(): _build_floor(floor_index + 1)), Color(1.0, 0.75, 0.4))
+	seal.visible = false
+	var check := func():
+		if guards.all(func(m): return not is_instance_valid(m) or not m.alive()):
+			if not seal.visible:
+				seal.visible = true
+				_toast("封印が解けた。下へ続く階段が現れた")
+	for m in guards:
+		m.killed.connect(func(_m): check.call())
+	if guards.is_empty():
+		seal.visible = true
+
+func _goal(c: Vector3, i: int, rng: RandomNumberGenerator) -> void:
+	if current["big"]:
+		goal_reached.emit(current) # stage 4: the boss arena takes over here
+		_chest(c + Vector3(0, 0, -3.0), i, true)
+		return
+	var guards := _monsters(c, rng, 1, 1)
+	var chest := _chest(c + Vector3(0, 0, -3.0), i, true)
+	if not guards.is_empty() and chest:
+		chest.visible = false
+		guards[0].killed.connect(func(_m):
+			chest.visible = true
+			_toast("主を倒した！ 宝箱が現れた"))
+
+func _chest(at: Vector3, room: int, big: bool) -> Node3D:
+	var key := "%d:%d" % [floor_index, room]
+	var opened: bool = key in state(current["id"])["chests"]
+	var chest := DungeonProps.chest(big, opened)
+	chest.position = at
+	_content.add_child(chest)
+	if not opened:
+		var inter := Interactable.make("宝箱を開ける", 2.4, func(): _open_chest(chest, key, big))
+		chest.add_child(inter)
+	return chest
+
+func _open_chest(chest: Node3D, key: String, big: bool) -> void:
+	if not chest.visible:
+		return
+	var st := state(current["id"])
+	if key in st["chests"]:
+		return
+	st["chests"].append(key)
+	DungeonProps.open_chest(chest)
+	for c in chest.get_children():
+		if c is Interactable:
+			c.queue_free()
+	var loot := DungeonLoot.roll(current, big, hash(key) + current["seed"])
+	var c2: PlayerCombat = player.combat
+	c2.inv.coins += loot["coins"]
+	for id in loot["items"]:
+		c2.inv.add(id)
+	c2.inv.changed.emit()
+	var names: Array[String] = []
+	for id in loot["items"]:
+		names.append(ItemDB.get_item(id).name)
+	_toast("宝箱：%d 晶貨%s" % [loot["coins"], ("　" + "、".join(names)) if not names.is_empty() else ""])
+	if big and not current["big"]:
+		st["cleared"] = true
+	Burst.spawn(world, chest.global_position + Vector3.UP, Color(1.0, 0.85, 0.4), 30)
+	world.save_game()
+
+func _portal(at: Vector3, label: String, cb: Callable, col: Color) -> Node3D:
+	var p := DungeonProps.portal(col)
+	p.position = at
+	_content.add_child(p)
+	p.add_child(Interactable.make(label, 2.4, func(): if p.visible: cb.call()))
+	return p
+
+## Dev: stand in the first room of `kind` on this floor (goal, stairs, treasure).
+func warp(kind: StringName) -> void:
+	if floor_node == null:
+		return
+	for i in floor_node.room_count():
+		if floor_node.kind(i) == kind:
+			player.place_at(floor_node.room_center(i) + floor_node.global_position + Vector3(0, 0.3, 5.5))
+			world.get_node("CameraRig").global_position = player.global_position
+			return
+
+## Dev: kill this floor's monsters, take the stairs, then walk out — printing each step.
+func dev_flow() -> void:
+	for m in _content.get_children():
+		if m is Monster and m.alive():
+			m.take_hit(99999, m.global_position + Vector3.FORWARD)
+	await get_tree().create_timer(1.0).timeout
+	var open := _content.get_children().filter(func(n): return n is Node3D and n.visible and n.get_child_count() > 0 and n.get_children().any(func(k): return k is Interactable and k.action == "下の階へ"))
+	print("[flow] floor=%d stairs_open=%d" % [floor_index, open.size()])
+	_build_floor(floor_index + 1)
+	await get_tree().create_timer(1.0).timeout
+	print("[flow] floor=%d rooms=%d player=%s" % [floor_index, floor_node.room_count(), player.global_position])
+	leave(true)
+	await get_tree().create_timer(0.5).timeout
+	print("[flow] in_dungeon=%s player=%s" % [player.in_dungeon, player.global_position])
+
+## Back to the entrance (walking out, a return feather, or falling in battle).
+func leave(instant := false) -> void:
+	if not in_dungeon():
+		return
+	var s := current
+	var out := func():
+		_teardown()
+		player.place_at(_return_pos)
+		world.get_node("CameraRig").global_position = player.global_position
+		left.emit(s)
+	if instant:
+		out.call()
+	else:
+		_fade("外へ", "", out)
+
+func _teardown() -> void:
+	current = {}
+	if floor_node:
+		floor_node.queue_free()
+		floor_node = null
+	if _content:
+		_content.queue_free()
+		_content = null
+	player.in_dungeon = false
+	world.env.set_underground(false)
+	world.monsters.process_mode = Node.PROCESS_MODE_INHERIT
+	world.monsters.visible = true
+
+func _fade(title: String, sub: String, mid: Callable) -> void:
+	world.combat_hud.show_fade(title, sub, mid, 0.6)
+
+func _toast(t: String) -> void:
+	world.combat_hud.toast(t)

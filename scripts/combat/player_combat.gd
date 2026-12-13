@@ -25,6 +25,7 @@ var player: Player
 var stats := PlayerStats.new()
 var inv := Inventory.new()
 var skills := SkillTree.new()
+var powers := Powers.new()
 var _attack_t := -1.0
 var _hit_done := false
 var _roll_t := -1.0
