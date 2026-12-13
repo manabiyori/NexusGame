@@ -24,7 +24,7 @@ const BOSSES := {
 		],
 	},
 	&"big_meadow": {
-		"id": &"storm_horn", "name": "嵐角の大獣", "hp": 1500, "attack": 42, "defense": 10,
+		"id": &"storm_horn", "name": "嵐角の大獣", "hp": 1500, "attack": 38, "defense": 10,
 		"xp": 1800, "coins": Vector2i(320, 400), "speed": 4.2, "radius": 1.6, "height": 3.8, "box": Vector3(2.8, 4.0, 6.0), "box_z": -0.6,
 		"power": &"wind_ride", "gear": &"stormhide_mail", "color": Color(0.55, 0.8, 1.0),
 		"p1": [
@@ -37,7 +37,7 @@ const BOSSES := {
 		],
 	},
 	&"big_river": {
-		"id": &"bog_maw", "name": "沼の大顎", "hp": 2300, "attack": 55, "defense": 14,
+		"id": &"bog_maw", "name": "沼の大顎", "hp": 2300, "attack": 50, "defense": 14,
 		"xp": 3000, "coins": Vector2i(460, 560), "speed": 3.0, "radius": 2.1, "height": 2.8, "box": Vector3(4.2, 2.6, 6.4), "box_z": -0.2,
 		"power": &"water_breath", "gear": &"marshscale_mail", "color": Color(0.4, 0.95, 0.8),
 		"p1": [
@@ -50,7 +50,7 @@ const BOSSES := {
 		],
 	},
 	&"big_highland": {
-		"id": &"crystal_warden", "name": "晶翼の守り手", "hp": 3200, "attack": 68, "defense": 18,
+		"id": &"crystal_warden", "name": "晶翼の守り手", "hp": 3200, "attack": 62, "defense": 18,
 		"xp": 4500, "coins": Vector2i(640, 760), "speed": 3.6, "radius": 1.1, "height": 4.2, "box": Vector3(2.2, 4.4, 2.2), "box_z": 0.0,
 		"power": &"crystal_guard", "gear": &"crystalwing_blade", "color": Color(0.85, 0.6, 1.0),
 		"p1": [
