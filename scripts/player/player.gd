@@ -32,6 +32,7 @@ var combat: PlayerCombat
 var building := false ## build mode: the attack button places pieces instead of swinging
 
 @onready var model: Node3D = $Model
+var hero: HeroModel
 var _anim: AnimationPlayer
 var _anim_name := ""
 var _oneshot_left := 0.0 ## seconds a one-shot animation still owns the model
@@ -42,16 +43,34 @@ func _ready() -> void:
 	collision_mask = 1 | 2 # terrain/props and monsters
 	floor_max_angle = deg_to_rad(MAX_CLIMB_DEG)
 	floor_snap_length = 0.6
-	_anim = model.find_child("AnimationPlayer", true, false)
-	_apply_explorer_look()
-	if _anim:
-		for n in ["Idle", "Jog_Fwd", "Sprint", "Jump", "Walk", "Swim_Fwd", "Swim_Idle"]:
-			if _anim.has_animation(n):
-				_anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+	hero = HeroModel.new()
+	hero.name = "Hero"
+	hero.rotation_degrees.y = 180.0 # the base character faces +Z; the player faces -Z
+	model.add_child(hero)
+	hero.build(HeroLook.new())
+	_bind_anim()
 	combat = PlayerCombat.new()
 	combat.name = "Combat"
 	add_child(combat)
 	combat.setup(self)
+	combat.inv.changed.connect(refresh_outfit)
+	refresh_outfit()
+
+## Rebuilds the body for a new look (character creation / loading a save).
+func apply_look(l: HeroLook) -> void:
+	hero.build(l)
+	_bind_anim()
+	combat.attach_sword()
+	refresh_outfit()
+
+func refresh_outfit() -> void:
+	var a: StringName = combat.inv.armor
+	var sx: StringName = hero.look.sex
+	hero.set_outfit(OutfitDb.parts(sx, a), OutfitDb.tint(a), OutfitDb.skin(sx, a))
+
+func _bind_anim() -> void:
+	_anim = hero.anim
+	_anim_name = ""
 
 func place_at(pos: Vector3) -> void:
 	global_position = pos
@@ -184,12 +203,3 @@ func face(yaw: float) -> void:
 func facing() -> Vector3:
 	return Vector3(-sin(model.rotation.y), 0, -cos(model.rotation.y))
 
-## Placeholder look until an original character model exists: dark explorer suit.
-func _apply_explorer_look() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.22, 0.27, 0.30)
-	mat.roughness = 0.55
-	mat.rim_enabled = true
-	mat.rim = 0.25
-	for mi in model.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).material_override = mat

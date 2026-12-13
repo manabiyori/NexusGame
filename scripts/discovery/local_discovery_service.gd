@@ -11,6 +11,9 @@ var extra := {}
 func _init(p_save_path := "user://save.json") -> void:
 	super()
 	save_path = p_save_path
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--save="): # dev runs keep the player's real save untouched
+			save_path = "user://%s.json" % a.substr(7).validate_filename()
 
 func has_save() -> bool:
 	return FileAccess.file_exists(save_path)

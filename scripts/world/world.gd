@@ -1,6 +1,6 @@
 extends Node3D
 ## World root: builds the Primeval Forest from the fixed seed, restores the save, autosaves.
-## Dev args: --skip-title, --no-monsters, --give=id:n,..., --place=x,z,tx,tz, --trace=<path>, --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
+## Dev args: --look=female:hair:color, --skip-title, --no-monsters, --give=id:n,..., --place=x,z,tx,tz, --trace=<path>, --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
 
 const AUTOSAVE_SEC := 60.0
 
@@ -53,9 +53,28 @@ func _ready() -> void:
 	$PauseMenu.title_requested.connect(func(): $Title.open(self))
 	_dev_args(args)
 	$CameraRig.global_position = player.global_position
+	creator = CharacterCreate.new()
+	creator.name = "CharacterCreate"
+	add_child(creator)
+	creator.chosen.connect(_on_look_chosen)
+	$Title.play_started.connect(_maybe_create_character)
 	if TitleScreen.should_show(args) and not TitleScreen.skip_next:
 		$Title.open(self, true)
+	else:
+		_maybe_create_character.call_deferred()
 	TitleScreen.skip_next = false
+
+var creator: CharacterCreate
+
+## First start (or a save from before phase 3): choose how the hero looks.
+func _maybe_create_character() -> void:
+	if not has_look():
+		creator.open()
+
+func _on_look_chosen(l: HeroLook) -> void:
+	_look_chosen = true
+	player.apply_look(l)
+	save_game()
 
 ## Combat layer: monsters, combat HUD, death and respawn.
 func _build_adventure() -> void:
@@ -191,6 +210,16 @@ func _restore(args: PackedStringArray) -> void:
 		if hero.get("inv") is Dictionary:
 			player.combat.inv.from_dict(hero["inv"])
 	build.from_data(Discovery.extra.get("build", {}))
+	var look_d = Discovery.extra.get("look")
+	for a in args:
+		if a.begins_with("--look="): # dev: --look=female:hair:color
+			var p := a.substr(7).split(":")
+			look_d = {"sex": p[0], "hair": int(p[1]) if p.size() > 1 else 0, "hair_color": int(p[2]) if p.size() > 2 else 0}
+			_look_chosen = true
+	if look_d is Dictionary:
+		var l := HeroLook.new()
+		l.from_dict(look_d)
+		player.apply_look(l)
 	for a in args:
 		if a.begins_with("--time="):
 			env.day.time_of_day = a.substr(7).to_float()
@@ -201,7 +230,15 @@ func save_game() -> void:
 	Discovery.extra["state"] = SaveBridge.capture(player.global_position, $Exploration.grid, env.day)
 	Discovery.extra["hero"] = {"stats": player.combat.stats.to_dict(), "inv": player.combat.inv.to_dict()}
 	Discovery.extra["build"] = build.to_data()
+	if has_look():
+		Discovery.extra["look"] = player.hero.look.to_dict()
 	Discovery.save_state()
+
+## False until the player has chosen a look (new game, or a save from before phase 3).
+func has_look() -> bool:
+	return Discovery.extra.has("look") or _look_chosen
+
+var _look_chosen := false
 
 func _process(delta: float) -> void:
 	_clock += delta

@@ -34,12 +34,17 @@ var swing_hook: Callable
 
 func setup(p: Player) -> void:
 	player = p
-	var skel: Skeleton3D = p.model.find_child("Skeleton3D", true, false)
-	if skel:
-		_sword_slot = BoneAttachment3D.new()
-		_sword_slot.bone_name = "DEF-hand.R"
-		skel.add_child(_sword_slot)
+	attach_sword()
 	inv.changed.connect(_refresh_sword)
+
+## (Re)creates the sword slot on the hero's right hand; call after the body is rebuilt.
+func attach_sword() -> void:
+	var skel: Skeleton3D = player.hero.skeleton if player.hero else null
+	if skel == null:
+		return
+	_sword_slot = BoneAttachment3D.new()
+	_sword_slot.bone_name = "RightHand"
+	skel.add_child(_sword_slot)
 	_refresh_sword()
 
 func _refresh_sword() -> void:

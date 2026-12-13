@@ -282,22 +282,26 @@ func _wares(root: Node3D, shop: StringName) -> void:
 			for i in 3:
 				_cyl(root, 0.05, 0.12, cup, Vector3(0.2 + i * 0.3, 1.08, -0.8))
 
-func _keeper(root: Node3D, color: Color) -> void:
-	var npc: Node3D = load("res://assets/characters/ual/AnimationLibrary_Godot_Standard.gltf").instantiate()
+## Shopkeepers are dressed heroes: [sex, hair, hair colour, armour look].
+const KEEPER_LOOKS := [[&"male", 1, 1, &"scale_mail"], [&"female", 1, 2, &"leather_vest"],
+	[&"male", 0, 3, &"traveler_coat"], [&"female", 0, 4, &"traveler_coat"]]
+
+func _keeper(root: Node3D, _color: Color) -> void:
+	var spec: Array = KEEPER_LOOKS[_keepers.size() % KEEPER_LOOKS.size()]
+	var l := HeroLook.new()
+	l.sex = spec[0]
+	l.hair = spec[1]
+	l.hair_color = spec[2]
+	var npc := HeroModel.new()
 	npc.position = Vector3(0, 0.12, 0.35)
-	root.add_child(npc) # the mannequin faces +Z; the stall's front is -Z
+	root.add_child(npc) # the base character faces +Z; the stall's front is -Z
 	npc.rotation_degrees = Vector3(0, 180, 0)
-	var cloth := _mat(color, 0.7)
-	for mi in npc.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).material_override = cloth
-	var ap: AnimationPlayer = npc.find_child("AnimationPlayer", true, false)
-	if ap:
-		for n in ["Idle", "Idle_Talking"]:
-			if ap.has_animation(n):
-				ap.get_animation(n).loop_mode = Animation.LOOP_LINEAR
-		ap.play("Idle")
-		ap.seek(randf() * 2.0)
-		_keepers.append(ap)
+	npc.build(l)
+	npc.set_outfit(OutfitDb.parts(l.sex, spec[3]), OutfitDb.tint(spec[3]), OutfitDb.skin(l.sex, spec[3]))
+	var ap := npc.anim
+	ap.play("Idle")
+	ap.seek(randf() * 2.0)
+	_keepers.append(ap)
 
 func _talk(s: Array) -> void:
 	var idx := STALLS.find(s)
