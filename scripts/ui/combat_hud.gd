@@ -17,6 +17,9 @@ var _down: ColorRect
 var _down_title: Label
 var _down_sub: Label
 var _shield_lbl: Label
+var _objective: Label
+var _hint: PanelContainer
+var _hint_text: Label
 var _boss: Node ## the Boss shown in the top bar, if any
 var _boss_root: Control
 var _boss_name: Label
@@ -125,6 +128,46 @@ func _ready() -> void:
 
 	_build_boss_bar()
 	_build_banner()
+	_objective = _label(17, Color(1.0, 0.92, 0.72))
+	_objective.position = Vector2(28, 22)
+	_objective.size = Vector2(560, 26)
+	add_child(_objective)
+	_hint = PanelContainer.new()
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_hint.offset_left = -330
+	_hint.offset_right = 330
+	_hint.offset_top = 118
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var hs := StyleBoxFlat.new()
+	hs.bg_color = Color(0.02, 0.04, 0.05, 0.72)
+	hs.border_color = Color(0.93, 0.82, 0.52, 0.5)
+	hs.set_border_width_all(1)
+	hs.set_corner_radius_all(5)
+	hs.content_margin_left = 18
+	hs.content_margin_right = 18
+	hs.content_margin_top = 8
+	hs.content_margin_bottom = 8
+	_hint.add_theme_stylebox_override("panel", hs)
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.visible = false
+	add_child(_hint)
+	_hint_text = _label(18, Color(1, 1, 1))
+	_hint_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.add_child(_hint_text)
+
+## The current goal, always shown at the top left ("" hides it).
+func set_objective(text: String) -> void:
+	_objective.text = ("目的：" + text) if text != "" else ""
+
+## A beginner hint under the compass ("" hides it). A new hint pops in.
+func set_hint(text: String) -> void:
+	if text == _hint_text.text and _hint.visible == (text != ""):
+		return
+	_hint_text.text = text
+	_hint.visible = text != ""
+	if _hint.visible:
+		_hint.modulate.a = 0.0
+		_hint.create_tween().tween_property(_hint, "modulate:a", 1.0, 0.4)
 
 func _build_boss_bar() -> void:
 	_boss_root = Control.new()

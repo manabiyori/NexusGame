@@ -4,6 +4,10 @@ extends Node3D
 ## four stalls around it (smithy, armorer, general store, inn), each with a shopkeeper.
 
 signal shop_requested(shop: StringName, title: String, greeting: String)
+signal elder_talked
+
+const ELDER_NAME := "長老オルド"
+const ELDER_AT := Vector3(3.2, 0, 3.4) ## offset from CENTER, beside the wind pillar
 
 const CENTER := Vector3(0, 0, -8)
 const CLEAR_RADIUS := 26.0
@@ -30,6 +34,8 @@ const HOUSES := [
 
 var gen: TerrainGen
 var _vane: Node3D
+var _vane_speed := 0.9
+var elder: HeroModel
 var _keepers: Array[AnimationPlayer] = []
 var _wood: StandardMaterial3D
 var _dark_wood: StandardMaterial3D
@@ -46,6 +52,7 @@ func build(p_gen: TerrainGen) -> void:
 		_house(CENTER + h[0], h[1])
 	for s in STALLS:
 		_stall(s)
+	_elder()
 	for a in 6:
 		var p := CENTER + Vector3(cos(a * TAU / 6.0 + 0.3), 0, sin(a * TAU / 6.0 + 0.3)) * 16.0
 		_lamp_post(p)
@@ -310,6 +317,43 @@ func _talk(s: Array) -> void:
 		get_tree().create_timer(3.0).timeout.connect(func(): _keepers[idx].play("Idle", 0.4))
 	shop_requested.emit(s[0], s[3], s[6])
 
+## The elder of the village, who sets the hero on the path of the four powers.
+func _elder() -> void:
+	var root := Node3D.new()
+	add_child(root)
+	root.position = _ground(CENTER + ELDER_AT)
+	root.rotation.y = 0.35
+	var l := HeroLook.new()
+	l.sex = &"male"
+	l.hair = 2
+	l.hair_color = 3
+	elder = HeroModel.new()
+	root.add_child(elder)
+	elder.build(l)
+	elder.set_outfit(OutfitDb.parts(l.sex, &"elder_robe"), OutfitDb.tint(&"elder_robe"), OutfitDb.skin(l.sex, &"elder_robe"))
+	elder.scale = Vector3.ONE * 0.97
+	elder.anim.play("Idle")
+	_cyl(root, 0.035, 1.9, _dark_wood, Vector3(-0.45, 0.95, 0.15), Vector3(0, 0, 6), 0.03) # walking staff
+	var knot := _mat(Color(0.75, 0.9, 1.0), 0.3, Color(0.5, 0.8, 1.0), 1.5)
+	var orb := SphereMesh.new()
+	orb.radius = 0.07
+	orb.height = 0.14
+	_mi(root, orb, knot, Vector3(-0.55, 1.92, 0.15))
+	var talk := Interactable.make("話す：" + ELDER_NAME, 2.6, func():
+		if elder.anim.has_animation("Idle_Talking"):
+			elder.anim.play("Idle_Talking", 0.3)
+			get_tree().create_timer(4.0).timeout.connect(func(): elder.anim.play("Idle", 0.4))
+		elder_talked.emit())
+	talk.position = Vector3(0, 1.0, 0)
+	root.add_child(talk)
+
+## The vane turns faster as the wind returns (0 = weak, 1 = fully restored).
+func set_wind(k: float) -> void:
+	_vane_speed = lerpf(0.25, 1.8, clampf(k, 0.0, 1.0))
+
+func elder_position() -> Vector3:
+	return _ground(CENTER + ELDER_AT)
+
 func _process(delta: float) -> void:
 	if _vane:
-		_vane.rotation.z += delta * 0.9
+		_vane.rotation.z += delta * _vane_speed

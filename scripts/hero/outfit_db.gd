@@ -15,6 +15,7 @@ const OUTFITS := {
 	&"barkplate": [_FULL + ["Ranger_Head_Hood"], Color(0.80, 0.62, 0.42)],
 	&"stormhide_mail": [_FULL, Color(0.95, 0.9, 0.74)],
 	&"marshscale_mail": [_FULL + ["Ranger_Head_Hood"], Color(0.46, 0.72, 0.64)],
+	&"elder_robe": [_P + ["Ranger_Head_Hood"], Color(0.6, 0.56, 0.74)],
 	&"windward_garb": [_FULL + ["Ranger_Head_Hood"], Color(1.0, 0.86, 0.56)],
 }
 ## The female files spell two parts differently.

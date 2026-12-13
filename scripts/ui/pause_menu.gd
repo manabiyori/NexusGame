@@ -35,6 +35,11 @@ func _ready() -> void:
 	_box.add_child(_quality_btn)
 	_box.add_child(MenuStyle.button("保存してタイトルへ", _to_title))
 
+## Adds a button to the menu at `index` (0 = title).
+func add_button(b: Button, index: int) -> void:
+	_box.add_child(b)
+	_box.move_child(b, index)
+
 func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("pause"):
 		if visible:

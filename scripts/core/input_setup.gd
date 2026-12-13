@@ -24,6 +24,7 @@ const ACTIONS := {
 	"skill_3": [KEY_3, [JOY_AXIS_TRIGGER_RIGHT, 1.0]],
 	"skills": [KEY_K],
 	"guard": [KEY_F],
+	"journey": [KEY_J],
 }
 
 func _enter_tree() -> void:

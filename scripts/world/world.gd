@@ -20,6 +20,7 @@ var gathering := Gathering.new()
 var build: BuildSystem
 var build_bar: BuildBar
 var storage_menu: StorageMenu
+var story: StoryDirector
 var _clock := 0.0
 
 @onready var player: Player = $Player
@@ -57,6 +58,10 @@ func _ready() -> void:
 	$Journal.player = player
 	add_to_group("world")
 	_build_adventure()
+	story = StoryDirector.new()
+	story.name = "Story"
+	add_child(story)
+	story.setup(self)
 	_restore(args)
 	$Discoveries.found.connect(func(_d, _at): save_game())
 	$PauseMenu.save_requested.connect(save_game)
@@ -81,11 +86,14 @@ var creator: CharacterCreate
 func _maybe_create_character() -> void:
 	if not has_look():
 		creator.open()
+	else:
+		story.begin()
 
 func _on_look_chosen(l: HeroLook) -> void:
 	_look_chosen = true
 	player.apply_look(l)
 	save_game()
+	story.begin()
 
 ## Combat layer: monsters, combat HUD, death and respawn.
 func _build_adventure() -> void:
@@ -239,6 +247,8 @@ func _restore(args: PackedStringArray) -> void:
 		if hero.get("inv") is Dictionary:
 			player.combat.inv.from_dict(hero["inv"])
 	build.from_data(Discovery.extra.get("build", {}))
+	var sd = Discovery.extra.get("story")
+	story.restore(sd if sd is Dictionary else {}, not (sd is Dictionary) and Discovery.extra.has("state"))
 	var dd = Discovery.extra.get("dungeons", {})
 	if dd is Dictionary:
 		dungeons.from_data(dd)
@@ -262,8 +272,9 @@ func save_game() -> void:
 	var at := dungeons.outside_pos() if dungeons.in_dungeon() else player.global_position
 	Discovery.extra["state"] = SaveBridge.capture(at, $Exploration.grid, env.day)
 	Discovery.extra["dungeons"] = dungeons.to_data()
-	Discovery.extra["hero"] = {"stats": player.combat.stats.to_dict(), "inv": player.combat.inv.to_dict(), "skills": player.combat.skills.to_dict()}
+	Discovery.extra["hero"] = {"stats": player.combat.stats.to_dict(), "inv": player.combat.inv.to_dict(), "skills": player.combat.skills.to_dict(), "powers": player.combat.powers.to_dict()}
 	Discovery.extra["build"] = build.to_data()
+	Discovery.extra["story"] = story.to_dict()
 	if has_look():
 		Discovery.extra["look"] = player.hero.look.to_dict()
 	Discovery.save_state()
