@@ -28,6 +28,7 @@ func test_hints_can_be_turned_off() -> void:
 func test_objective_follows_powers_and_finale() -> void:
 	var s := Story.new()
 	s.talked_elder = true
+	s.horse_given = true # the horse errand has its own test (test_horse.gd)
 	assert_true(s.objective(0).find("0/4") >= 0, s.objective(0))
 	assert_true(s.objective(3).find("3/4") >= 0)
 	assert_true(s.objective(4).find("長老") >= 0, "all four: back to the elder")

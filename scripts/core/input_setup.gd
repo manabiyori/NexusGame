@@ -25,6 +25,7 @@ const ACTIONS := {
 	"skills": [KEY_K],
 	"guard": [KEY_F],
 	"journey": [KEY_J],
+	"call_horse": [KEY_H],
 }
 
 func _enter_tree() -> void:
