@@ -189,7 +189,7 @@ func test_unlock_table_shape() -> void:
 
 func test_cells_and_rings() -> void:
 	var s := _s()
-	s.on_cells(40)
+	s.on_cells(25)
 	assert_near(s.xp[&"explore"], 1.0)
 	s.on_cells(0)
 	s.on_cells(-5)
@@ -506,7 +506,7 @@ func test_migrate_from_old_save() -> void:
 	var t := _s()
 	t.migrate({"cells": 400, "landmarks": 2, "others": 5, "plants": 3, "ruins": 2, "dungeons_found": 3,
 		"bosses": [&"big_forest"], "pieces": 20, "types": [&"floor", &"wall", &"campfire"], "campfire": true})
-	assert_near(t.xp[&"explore"], 400 * 0.025 + 2 * 20 + 5 * 10 + 3 * 10)
+	assert_near(t.xp[&"explore"], 400 * Studies.CELL_XP + 2 * 20 + 5 * 10 + 3 * 10)
 	assert_near(t.xp[&"biology"], 3 * 6 + 40)
 	assert_near(t.xp[&"build"], 20 * 2 + 3 * 8 + 20)
 	assert_near(t.xp[&"archaeo"], 2 * 20 + 40)

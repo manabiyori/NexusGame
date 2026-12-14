@@ -447,7 +447,7 @@ func _migrate_studies() -> void:
 		any = any or lv > 1
 		parts.append("%s Lv%d" % [row[1], lv])
 	if any:
-		study_notifier.push("これまでの旅が学問になった", "　".join(parts) + "\n［L］学問帳で確かめる", Color(1.0, 0.9, 0.6))
+		study_notifier.push("これまでの旅が学問になった", "　".join(parts) + "\n［L］学問帳で確かめる", Color(1.0, 0.9, 0.6), 7.0)
 
 ## False until the player has chosen a look (new game, or a save from before phase 3).
 func has_look() -> bool:

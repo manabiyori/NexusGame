@@ -10,7 +10,7 @@ signal changed
 ## One knob for every experience gain (tuned after play-testing).
 static var XP_SCALE := 1.0
 const SAVE_VERSION := 1
-const CELL_XP := 0.025 ## per newly revealed map cell (40 cells = 1)
+const CELL_XP := 0.04 ## per newly revealed map cell (25 cells = 1; QA: walking alone was too slow)
 const RING_XP := {2: 20.0, 3: 30.0, 4: 40.0}
 const GATHER_BUILD_XP := 0.6 ## per tree / rock hit (raised from 0.3: non-builders reach about Lv5)
 const BUILD_CAP := 200
