@@ -195,6 +195,7 @@ func _build_studies() -> void:
 	tools.studies = st
 	tools.player = player
 	tools.camera = $CameraRig.cam
+	tools.rig = $CameraRig
 	tools.compass = $HUD.compass()
 	tools.world_map = $WorldMap
 	tools.view_pos = func(): return player.global_position
@@ -264,10 +265,19 @@ func found_fragment(id: StringName) -> void:
 	var f := StudyData.fragment(id)
 	if st.readable(id):
 		combat_hud.toast("碑文の断片を見つけた（第%d片）" % f["no"])
-		if not story.dialogue.is_open():
-			story.dialogue.say("碑文　第%d片「%s」" % [f["no"], f["title"]], [f["text"]])
+		_say_fragment(f)
 	else:
 		combat_hud.toast("読めない古い文字を見つけた…（考古学 Lv%d で読める）" % f["need_lv"])
+
+## Shows the text once the "新発見！" card is gone (they share the bottom of the screen).
+## If another conversation is open, it is not shown (it stays in the study book).
+func _say_fragment(f: Dictionary) -> void:
+	var popup: CanvasLayer = $Discoveries.popup
+	while is_inside_tree() and popup.visible:
+		await get_tree().create_timer(0.25).timeout
+	if not is_inside_tree() or story.dialogue.is_open():
+		return
+	story.dialogue.say("碑文　第%d片「%s」" % [f["no"], f["title"]], [f["text"]])
 
 func _refresh_safe_zones() -> void:
 	monsters.safe_zones = MonsterSpawner.zones_with_base(build.base_pos(), player.combat.studies.base_safe_radius())

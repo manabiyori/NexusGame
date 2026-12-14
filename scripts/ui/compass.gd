@@ -48,9 +48,10 @@ func _draw() -> void:
 		var x := _x_for(off)
 		var major := i % 6 == 0
 		draw_line(Vector2(x, h - (12 if major else 6)), Vector2(x, h), Color(1, 1, 1, 0.6), 1.0)
+	var beacon_off := bearing_offset(yaw, player.global_position, beacon) if beacon != Vector3.INF else INF
 	for c in CARDINALS:
 		var off := wrapf(rad_to_deg(yaw) + c[0], -180.0, 180.0)
-		if absf(off) <= FOV * 0.5:
+		if absf(off) <= FOV * 0.5 and absf(off - beacon_off) > 7.0: # the bearing mark takes the place
 			var x := _x_for(off)
 			draw_string(font, Vector2(x - 9, h - 14), c[1], HORIZONTAL_ALIGNMENT_CENTER, -1, 18, Color(1, 0.95, 0.8) if c[1] == "北" else Color(1, 1, 1, 0.85))
 	var pos := player.global_position

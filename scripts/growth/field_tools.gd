@@ -26,6 +26,7 @@ const BEARING_FOUND_CD := 10.0
 var studies: Studies
 var player: Player ## null in tests
 var camera: Camera3D
+var rig: FollowCamera ## pulled in to the eyes while looking (null in tests)
 var compass: Compass
 var world_map: Node ## shows the bearing ring (has a `beacon` property)
 ## Hooks set by the world (tests set them directly).
@@ -59,7 +60,7 @@ var _seen := {} ## id -> seconds marked without a break
 var _locked := {} ## entrances found through the tube
 var _t := 0.0
 var _layer: CanvasLayer
-var _vignette: TextureRect
+var _vignette: ColorRect
 var _marks_view: Control
 var _hud: Label
 
@@ -67,23 +68,18 @@ func _ready() -> void:
 	_layer = CanvasLayer.new()
 	_layer.layer = 3
 	add_child(_layer)
-	_vignette = TextureRect.new()
-	var g := Gradient.new()
-	g.set_color(0, Color(0, 0, 0, 0))
-	g.add_point(0.62, Color(0, 0, 0, 0))
-	g.add_point(0.72, Color(0, 0, 0, 0.88))
-	g.set_color(g.get_point_count() - 1, Color(0, 0, 0, 0.96))
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.5)
-	gt.fill_to = Vector2(1.0, 0.5)
-	gt.width = 256
-	gt.height = 256
-	_vignette.texture = gt
+	_vignette = ColorRect.new() # a round eyepiece: dark outside a circle
+	var sh := Shader.new()
+	sh.code = """shader_type canvas_item;
+void fragment() {
+	vec2 d = (SCREEN_UV - 0.5) * vec2(SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x, 1.0);
+	float r = length(d);
+	COLOR = vec4(0.0, 0.0, 0.0, mix(0.0, 0.96, smoothstep(0.40, 0.47, r)) + 0.1 * smoothstep(0.30, 0.42, r));
+}"""
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	_vignette.material = mat
 	_vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_vignette.stretch_mode = TextureRect.STRETCH_SCALE
 	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_vignette.modulate.a = 0.0
 	_layer.add_child(_vignette)
@@ -94,10 +90,10 @@ func _ready() -> void:
 	_layer.add_child(_marks_view)
 	_hud = Label.new()
 	_hud.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	_hud.offset_left = -520
-	_hud.offset_right = -28
-	_hud.offset_top = -92
-	_hud.offset_bottom = -62
+	_hud.offset_left = -720
+	_hud.offset_right = -220 # left of the minimap
+	_hud.offset_top = -62
+	_hud.offset_bottom = -34
 	_hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hud.add_theme_font_size_override("font_size", 18)
 	_hud.add_theme_color_override("font_color", Color(1.0, 0.92, 0.75))
@@ -117,6 +113,9 @@ func _process(delta: float) -> void:
 	handle_input(Input.is_action_just_pressed("tool_use"), held, Input.is_action_just_pressed("tool_next"))
 	tick(delta, held and not blocked)
 	player.speed_mult = SCOPE_WALK if scoping else 1.0
+	if rig:
+		rig.close_up = scope_k
+	player.model.visible = scope_k < 0.5 # the camera is in the hero's head
 	if compass:
 		compass.beacon = bearing_target.get("pos", Vector3.INF)
 	if world_map:
@@ -152,7 +151,7 @@ func set_lamp(on: bool) -> void:
 		light.light_color = LAMP_COLOR
 		light.light_energy = LAMP_ENERGY
 		light.shadow_enabled = false
-		light.omni_attenuation = 1.2
+		light.omni_attenuation = 0.9
 		if player:
 			player.add_child(light)
 			light.position = Vector3(0, LAMP_HEIGHT, 0)
