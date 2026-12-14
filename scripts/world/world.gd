@@ -1,6 +1,6 @@
 extends Node3D
 ## World root: builds the Primeval Forest from the fixed seed, restores the save, autosaves.
-## Dev args: --look=female:hair:color, --skip-title, --no-monsters, --give=id:n,..., --place=x,z,tx,tz, --trace=<path>, --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
+## Dev args: --study=explore:5,tech:3, --tools=lamp,scope,bearing, --frags=frag_01,..., --open=studies[:tech], --look=female:hair:color, --skip-title, --no-monsters, --give=id:n,..., --place=x,z,tx,tz, --trace=<path>, --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
 
 const AUTOSAVE_SEC := 60.0
 
@@ -22,6 +22,9 @@ var build_bar: BuildBar
 var storage_menu: StorageMenu
 var story: StoryDirector
 var horse: Horse ## the elder's horse, once given
+var study_menu: StudyMenu
+var study_notifier: StudyNotifier
+var tools: FieldTools
 var _clock := 0.0
 
 @onready var player: Player = $Player
@@ -64,7 +67,7 @@ func _ready() -> void:
 	add_child(story)
 	story.setup(self)
 	_restore(args)
-	$Discoveries.found.connect(func(_d, _at): save_game())
+	$Discoveries.found.connect(_on_discovered)
 	$PauseMenu.save_requested.connect(save_game)
 	$PauseMenu.quality_changed.connect(_on_quality_changed)
 	$PauseMenu.title_requested.connect(func(): $Title.open(self))
@@ -159,16 +162,119 @@ func _build_adventure() -> void:
 	build.bed_used.connect(_on_bed)
 	build.campfire_used.connect(_on_campfire)
 	build.base_changed.connect(_on_base_changed)
+	_build_studies()
 	$WorldMap.places = func():
 		var out := [[Village.CENTER, "風見の里", Color(1.0, 0.85, 0.5)]] + dungeons.map_places()
 		if build.base_pos() != Vector3.INF:
 			out.append([build.base_pos(), "拠点", Color(1.0, 0.55, 0.3)])
 		return out
 
+## The five studies (L), their level-up banners and the tools made with 技術.
+func _build_studies() -> void:
+	var st := player.combat.studies
+	study_menu = StudyMenu.new()
+	study_menu.name = "StudyMenu"
+	study_menu.combat = player.combat
+	study_menu.studies = st
+	study_menu.craft_context = _craft_context
+	study_menu.stats = _study_stats
+	add_child(study_menu)
+	study_menu.closed.connect(save_game)
+	study_menu.crafted.connect(_on_crafted)
+	study_notifier = StudyNotifier.new()
+	study_notifier.name = "StudyNotifier"
+	add_child(study_notifier)
+	study_notifier.setup(combat_hud, st)
+	study_notifier.busy_extra = func(): return in_title or (story != null and story.dialogue.is_open())
+	study_notifier.save = save_game
+	st.leveled_up.connect(_on_study_level)
+	$Exploration.ring_entered.connect(func(t: int): combat_hud.toast("遠くの地へ来た：第%d圏" % t))
+	dungeons.fragment_found.connect(found_fragment)
+	tools = FieldTools.new()
+	tools.name = "FieldTools"
+	tools.studies = st
+	tools.player = player
+	tools.camera = $CameraRig.cam
+	tools.compass = $HUD.compass()
+	tools.world_map = $WorldMap
+	tools.view_pos = func(): return player.global_position
+	tools.view_dir = func(): return -$CameraRig.cam.global_transform.basis.z
+	tools.reveal = func(p: Vector3, r: float): $Exploration.reveal_at(p, r)
+	tools.spot_targets = _spot_targets
+	tools.bearing_targets = _bearing_targets
+	tools.dungeon_found = func(id: StringName): dungeons.mark_found(id, true)
+	tools.toast.connect(combat_hud.toast)
+	add_child(tools)
+
+func _craft_context() -> Dictionary:
+	return {"at_safe": MonsterSpawner.in_safe_zone(player.global_position, monsters.safe_zones), "in_dungeon": dungeons.in_dungeon()}
+
+func _study_stats() -> Dictionary:
+	var found := 0
+	for s in dungeons.sites:
+		if dungeons.state(s["id"])["found"]:
+			found += 1
+	return {"explore_pct": roundi($Exploration.grid.revealed_ratio() * 100.0), "found": Discovery.count(), "total": Discovery.total(),
+		"dungeons_found": found, "dungeons_total": dungeons.sites.size(), "has_base": build.base_pos() != Vector3.INF}
+
+func _on_crafted(t: StringName) -> void:
+	combat_hud.toast("%sを作った" % StudyData.TOOLS[t]["name"])
+	save_game()
+
+func _on_study_level(id: StringName, _from: int, _to: int) -> void:
+	if id == &"build":
+		_refresh_safe_zones() # 拠点の守り: the ward grows at once
+
+## Undiscovered things and unfound entrances, for the far-seeing tube.
+func _spot_targets() -> Array:
+	var out := []
+	for d in $Discoveries.discoverables():
+		if not Discovery.is_discovered(d.def.id):
+			out.append({"id": d.def.id, "pos": d.world_pos, "kind": &"discovery", "name": d.def.display_name})
+	for s in dungeons.sites:
+		if not dungeons.state(s["id"])["found"]:
+			out.append({"id": s["id"], "pos": s["pos"], "kind": &"dungeon", "name": s["name"]})
+	return out
+
+func _bearing_targets() -> Array:
+	var out := []
+	for d in $Discoveries.discoverables():
+		if not Discovery.is_discovered(d.def.id):
+			out.append({"id": d.def.id, "pos": d.world_pos})
+	return out
+
+func _on_discovered(def: DiscoveryDef, _at: Vector3) -> void:
+	var c := player.combat
+	var r := c.studies.on_discovery(def.id, def.category, def.placement in Discoverable.LANDMARKS)
+	if r["coins"] > 0: # 遺物の目利き
+		c.inv.coins += r["coins"]
+		c.inv.changed.emit()
+		combat_hud.toast("遺物の目利き：古い晶貨を %d 見つけた" % r["coins"])
+	var frag := Studies.fragment_for_discovery(def.id)
+	if frag != &"":
+		found_fragment(frag)
+	tools.on_registered(def.id)
+	save_game()
+
+## An inscription fragment turned up (a ruin, a deepest chest): archaeology +40 the first time.
+func found_fragment(id: StringName) -> void:
+	var st := player.combat.studies
+	if not st.find_fragment(id):
+		return
+	var f := StudyData.fragment(id)
+	if st.readable(id):
+		combat_hud.toast("碑文の断片を見つけた（第%d片）" % f["no"])
+		if not story.dialogue.is_open():
+			story.dialogue.say("碑文　第%d片「%s」" % [f["no"], f["title"]], [f["text"]])
+	else:
+		combat_hud.toast("読めない古い文字を見つけた…（考古学 Lv%d で読める）" % f["need_lv"])
+
+func _refresh_safe_zones() -> void:
+	monsters.safe_zones = MonsterSpawner.zones_with_base(build.base_pos(), player.combat.studies.base_safe_radius())
+
 func _on_base_changed(pos: Vector3) -> void:
-	monsters.safe_zones = [[TerrainGen.SPAWN_POS, MonsterSpawner.VILLAGE_SAFE]]
+	_refresh_safe_zones()
 	if pos != Vector3.INF:
-		monsters.safe_zones.append([pos, 32.0])
 		if build.active: # placed just now (not loaded from the save)
 			combat_hud.toast("拠点ができた。倒れてもここで目覚める")
 
@@ -196,6 +302,8 @@ func _on_swing() -> void:
 	var it := ItemDB.get_item(r["item"])
 	if randf() < player.combat.skills.bonus(&"gather_bonus"):
 		r["count"] += 1
+	r["count"] += player.combat.studies.gather_bonus(r["item"]) # 木こりの腕・石切りの腕
+	player.combat.studies.on_gather()
 	player.combat.inv.add(r["item"], r["count"])
 	DamageNumber.spawn(self, top, "+%d %s" % [r["count"], it.name], Color(0.85, 1.0, 0.75))
 	Burst.spawn(self, top - Vector3.UP * 0.6, Color(0.75, 0.6, 0.4) if r["item"] == &"wood" else Color(0.8, 0.8, 0.78), 16)
@@ -213,7 +321,7 @@ func _on_player_died() -> void:
 	if horse and player.riding():
 		horse.dismount()
 	var c := player.combat
-	var lost := roundi(c.inv.coins * maxf(0.0, 0.1 - c.skills.bonus(&"death_loss_cut")))
+	var lost := c.studies.death_loss(c.inv.coins, build.base_pos() != Vector3.INF, c.skills.bonus(&"death_loss_cut"))
 	combat_hud.show_fade("力尽きた…", ("晶貨を %d 落とした。　" % lost if lost > 0 else "") + ("拠点で" if build.base_pos() != Vector3.INF else "里で") + "目を覚ます…", func():
 		c.inv.coins -= lost
 		c.revive()
@@ -260,6 +368,14 @@ func _restore(args: PackedStringArray) -> void:
 	var dd = Discovery.extra.get("dungeons", {})
 	if dd is Dictionary:
 		dungeons.from_data(dd)
+	var stud = Discovery.extra.get("studies")
+	if stud is Dictionary:
+		player.combat.studies.from_dict(stud)
+	else:
+		player.combat.studies.from_dict({})
+		if Discovery.extra.has("state"): # a save from before the studies
+			_migrate_studies()
+	_refresh_safe_zones()
 	var look_d = Discovery.extra.get("look")
 	for a in args:
 		if a.begins_with("--look="): # dev: --look=female:hair:color
@@ -282,12 +398,46 @@ func save_game() -> void:
 	Discovery.extra["dungeons"] = dungeons.to_data()
 	Discovery.extra["hero"] = {"stats": player.combat.stats.to_dict(), "inv": player.combat.inv.to_dict(), "skills": player.combat.skills.to_dict(), "powers": player.combat.powers.to_dict()}
 	Discovery.extra["build"] = build.to_data()
+	Discovery.extra["studies"] = player.combat.studies.to_dict()
 	Discovery.extra["story"] = story.to_dict()
 	if horse:
 		Discovery.extra["horse"] = horse.to_dict()
 	if has_look():
 		Discovery.extra["look"] = player.hero.look.to_dict()
 	Discovery.save_state()
+
+## Once, for a save from before the studies: experience from what the records already show.
+func _migrate_studies() -> void:
+	var info := {"cells": $Exploration.grid.revealed_count(), "landmarks": 0, "others": 0, "plants": 0, "ruins": 0,
+		"dungeons_found": 0, "bosses": [], "pieces": build.pieces.size(), "types": [], "campfire": build.base_pos() != Vector3.INF}
+	for id in Discovery.discovered_ids():
+		var def := Discovery.get_def(id)
+		if def == null:
+			continue
+		info["landmarks" if def.placement in Discoverable.LANDMARKS else "others"] += 1
+		if def.category == &"plant":
+			info["plants"] += 1
+		elif def.category == &"ruin":
+			info["ruins"] += 1
+	for s in dungeons.sites:
+		var st := dungeons.state(s["id"])
+		if st["found"]:
+			info["dungeons_found"] += 1
+		if s["big"] and int(st.get("boss_kills", 0)) > 0:
+			info["bosses"].append(s["id"])
+	for pc in build.pieces:
+		if not pc["type"] in info["types"]:
+			info["types"].append(pc["type"])
+	var studies := player.combat.studies
+	studies.migrate(info)
+	var parts: Array[String] = []
+	var any := false
+	for row in StudyData.STUDIES:
+		var lv := studies.level(row[0])
+		any = any or lv > 1
+		parts.append("%s Lv%d" % [row[1], lv])
+	if any:
+		study_notifier.push("これまでの旅が学問になった", "　".join(parts) + "\n［L］学問帳で確かめる", Color(1.0, 0.9, 0.6))
 
 ## False until the player has chosen a look (new game, or a save from before phase 3).
 func has_look() -> bool:
@@ -371,7 +521,27 @@ func _dev_args(args: PackedStringArray) -> void:
 				player.combat.skills.learn(StringName(id), player.combat.stats.level)
 		elif a.begins_with("--open="): # dev: open a menu after a few seconds (skills)
 			var which := a.substr(7)
-			get_tree().create_timer(6.0).timeout.connect(func(): if which == "skills": skill_menu.open())
+			get_tree().create_timer(6.0).timeout.connect(func():
+				if which == "skills":
+					skill_menu.open()
+				elif which.begins_with("studies"): # --open=studies:tech
+					study_menu.open_on(StringName(which.get_slice(":", 1)) if which.contains(":") else &"explore"))
+		elif a.begins_with("--study="): # dev: --study=explore:5,tech:3 (silently, at the start of that level)
+			for part in a.substr(8).split(","):
+				var kv := part.split(":")
+				player.combat.studies.set_level(StringName(kv[0]), kv[1].to_int() if kv.size() > 1 else 1)
+			_refresh_safe_zones()
+		elif a.begins_with("--tools="): # dev: --tools=scope,lamp (the first one is chosen)
+			var st := player.combat.studies
+			var list := a.substr(8).split(",")
+			for id in list:
+				if StudyData.TOOLS.has(StringName(id)) and not st.has_tool(StringName(id)):
+					st.tools.append(StringName(id))
+			st.tool_sel = StringName(list[0]) if st.has_tool(StringName(list[0])) else st.tool_sel
+		elif a.begins_with("--frags="): # dev: --frags=frag_01,frag_03 (found, silently)
+			for id in a.substr(8).split(","):
+				if not StudyData.fragment(StringName(id)).is_empty() and not StringName(id) in player.combat.studies.frags:
+					player.combat.studies.frags.append(StringName(id))
 		elif a.begins_with("--give="): # dev: --give=wood:40,stone:20
 			for part in a.substr(7).split(","):
 				var kv := part.split(":")

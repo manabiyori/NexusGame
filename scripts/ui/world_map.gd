@@ -9,6 +9,8 @@ var player: Player
 var discoveries: DiscoveryWorld
 ## Returns [[world pos, name, colour], ...] for the village and the base. Set by the world.
 var places: Callable
+## 方位石: where the stone points (Vector3.INF when idle). Set by FieldTools.
+var beacon := Vector3.INF
 var _map: ColorRect
 var _marks: Control
 var _arrow: Polygon2D
@@ -73,8 +75,18 @@ func _refresh() -> void:
 	mat.set_shader_parameter("fog_tex", exploration.fog_tex)
 	for c in _marks.get_children():
 		c.queue_free()
+	var unknown_marks: bool = player != null and player.combat != null and player.combat.studies.show_unknown_marks()
 	for d in discoveries.discoverables():
 		if not Discovery.is_discovered(d.def.id):
+			if unknown_marks and exploration.grid.is_revealed(d.world_pos): # 地図の「？」 (探索 Lv7)
+				var q := Label.new()
+				q.text = "？"
+				q.add_theme_font_size_override("font_size", 14)
+				q.add_theme_color_override("font_color", Color(1.0, 0.9, 0.55))
+				q.add_theme_color_override("font_outline_color", Color.BLACK)
+				q.add_theme_constant_override("outline_size", 4)
+				q.position = Exploration.to_uv(d.world_pos) * MAP_PX - Vector2(7, 10)
+				_marks.add_child(q)
 			continue
 		var at := Exploration.to_uv(d.world_pos) * MAP_PX
 		var landmark: bool = d.radius > Discoverable.RADIUS
@@ -110,6 +122,15 @@ func _refresh() -> void:
 			l2.add_theme_constant_override("outline_size", 4)
 			l2.position = at2 + Vector2(11, -11)
 			_marks.add_child(l2)
+	if beacon != Vector3.INF:
+		var ring := Line2D.new()
+		ring.width = 3.0
+		ring.default_color = Color(1.0, 0.8, 0.25, 0.9)
+		for i in 33:
+			var a := TAU * i / 32.0
+			ring.add_point(Vector2(cos(a), sin(a)) * 14.0)
+		ring.position = Exploration.to_uv(beacon) * MAP_PX
+		_marks.add_child(ring)
 	_ratio.text = "探索率 %d%%　図鑑 %d / %d" % [roundi(exploration.grid.revealed_ratio() * 100.0), Discovery.count(), Discovery.total()]
 
 func _process(_delta: float) -> void:

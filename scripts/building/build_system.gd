@@ -156,12 +156,13 @@ func _physics_process(delta: float) -> void:
 	_update_aim()
 	if Input.is_action_just_pressed("attack") and _aim.get("ok", false):
 		var pc := {"type": selected_type(), "pos": _aim["pos"], "rot": _aim["rot"]}
-		BuildCatalog.pay(player.combat.inv, pc["type"])
+		BuildCatalog.pay(player.combat.inv, pc["type"], player.combat.studies)
 		_add(pc)
+		player.combat.studies.on_piece_placed(pc["type"], pieces.size())
 		Burst.spawn(self, pc["pos"] + Vector3.UP * 0.5, Color(0.9, 0.8, 0.6), 18)
 	elif Input.is_action_just_pressed("remove_piece") and _aim.get("target") != null:
 		var tgt: Dictionary = _aim["target"]
-		BuildCatalog.refund(player.combat.inv, tgt["type"])
+		BuildCatalog.refund(player.combat.inv, tgt["type"], player.combat.studies)
 		remove_piece(tgt)
 
 func _update_aim() -> void:
@@ -187,9 +188,9 @@ func _update_aim() -> void:
 	var s := BuildGrid.snap(t, hit["position"], hit["normal"], pieces, gen.height_at, rot)
 	var pos: Vector3 = s["pos"]
 	var ok := true
-	if not BuildCatalog.can_afford(player.combat.inv, t):
+	if not BuildCatalog.can_afford(player.combat.inv, t, player.combat.studies):
 		ok = false
-		_aim["reason"] = "材料が足りない（%s）" % BuildCatalog.cost_text(t)
+		_aim["reason"] = "材料が足りない（%s）" % BuildCatalog.cost_text(t, player.combat.studies)
 	elif BuildGrid.occupied(t, pos, s["rot"], pieces):
 		ok = false
 		_aim["reason"] = "もう置いてある"

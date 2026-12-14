@@ -9,10 +9,11 @@ signal entered(site: Dictionary)
 signal left(site: Dictionary)
 signal power_gained(id: StringName)
 signal goal_reached(site: Dictionary)
+signal fragment_found(id: StringName) ## an inscription fragment in a deepest chest (first opening)
 
 const ORIGIN := Vector3(3000.0, 0.0, 0.0)
 const SITE_GAP := 400.0
-const FOUND_RADIUS := 35.0
+const FOUND_RADIUS := 35.0 ## before 探索 Lv4 (Studies.dungeon_found_radius)
 ## Species that roam each area's dungeons (new dungeon dwellers join in stage 4).
 const SPECIES := {
 	&"forest": [&"mossling", &"thornback", &"sporelamp", &"duskwing"],
@@ -102,11 +103,21 @@ func _process(delta: float) -> void:
 	if _check_t < 0.5 or in_dungeon():
 		return
 	_check_t = 0.0
+	var r := player.combat.studies.dungeon_found_radius()
 	for s in sites:
 		var st := state(s["id"])
-		if not st["found"] and Vector2(player.global_position.x - s["pos"].x, player.global_position.z - s["pos"].z).length() < FOUND_RADIUS:
-			st["found"] = true
-			_toast("%s を見つけた（地図に記した）" % s["name"])
+		if not st["found"] and Vector2(player.global_position.x - s["pos"].x, player.global_position.z - s["pos"].z).length() < r:
+			mark_found(s["id"])
+
+## The player found an entrance (walking near it, or through the far-seeing tube): on the map, 探索 +10.
+func mark_found(id: StringName, quiet := false) -> void:
+	var st := state(id)
+	if st["found"]:
+		return
+	st["found"] = true
+	player.combat.studies.on_dungeon_found()
+	if not quiet:
+		_toast("%s を見つけた（地図に記した）" % site(id).get("name", "?"))
 
 func _try_enter(s: Dictionary) -> void:
 	var need: StringName = s["needs"]
@@ -123,6 +134,7 @@ func enter(s: Dictionary, f := 0) -> void:
 func _go_in(s: Dictionary, f: int) -> void:
 	current = s
 	state(s["id"])["found"] = true
+	player.combat.studies.on_dungeon_entered(s["id"])
 	layout = DungeonLayout.generate(s["seed"], 9 if s["big"] else 6, 3 if s["big"] else 1)
 	player.in_dungeon = true
 	world.env.set_underground(true, DungeonFloor.THEMES.get(_theme(), DungeonFloor.THEMES[&"stone"])[3].lerp(Color(0.55, 0.6, 0.7), 0.5) * 0.6)
@@ -240,6 +252,7 @@ func _on_boss_killed(b: Boss, prize: Node3D) -> void:
 	var d := b.data
 	var pw: StringName = d["power"]
 	if not c2.powers.has(pw):
+		c2.studies.on_boss_first(current["id"])
 		c2.powers.grant(pw)
 		c2.inv.add(d["gear"])
 		var gear_name := ItemDB.get_item(d["gear"]).name
@@ -277,6 +290,8 @@ func _open_chest(chest: Node3D, key: String, big: bool) -> void:
 			c.queue_free()
 	var loot := DungeonLoot.roll(current, big, hash(key) + current["seed"])
 	var c2: PlayerCombat = player.combat
+	loot["coins"] = roundi(loot["coins"] * c2.studies.chest_coin_mult()) # 宝箱の鑑定 (考古学)
+	c2.studies.on_chest(big)
 	c2.inv.coins += loot["coins"]
 	for id in loot["items"]:
 		c2.inv.add(id)
@@ -288,6 +303,10 @@ func _open_chest(chest: Node3D, key: String, big: bool) -> void:
 	if big and not current["big"]:
 		st["cleared"] = true
 	Burst.spawn(world, chest.global_position + Vector3.UP, Color(1.0, 0.85, 0.4), 30)
+	if big: # only reached the first time this chest opens
+		var frag := Studies.fragment_for_chest(current)
+		if frag != &"":
+			fragment_found.emit(frag)
 	world.save_game()
 
 func _portal(at: Vector3, label: String, cb: Callable, col: Color) -> Node3D:

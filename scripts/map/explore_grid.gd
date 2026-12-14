@@ -52,6 +52,10 @@ func is_revealed(pos: Vector3) -> bool:
 	var i := _index(pos)
 	return i >= 0 and _cells[i] >= 128
 
+## How many cells are revealed (at least half visible).
+func revealed_count() -> int:
+	return _revealed
+
 func revealed_ratio() -> float:
 	return float(_revealed) / float(size * size)
 

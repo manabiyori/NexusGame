@@ -10,6 +10,8 @@ var state := State.IDLE
 var timer := 0.0
 ## Extra seconds added to each windup, so a group does not strike in perfect unison.
 var jitter := 0.0
+## How far it notices the hero, as a share of spec.notice (気配を消す: 0.9 / 0.8). Set by Monster.
+var notice_scale := 1.0
 
 func _init(p_spec: MonsterSpec, p_home: Vector3) -> void:
 	spec = p_spec
@@ -26,7 +28,7 @@ func update(delta: float, me: Vector3, player: Vector3, player_alive: bool) -> S
 	var from_home := _flat(me, home)
 	match state:
 		State.IDLE:
-			if player_alive and to_player < spec.notice:
+			if player_alive and to_player < spec.notice * notice_scale:
 				state = State.CHASE
 		State.CHASE:
 			if not player_alive or from_home > spec.leash:

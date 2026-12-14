@@ -26,6 +26,7 @@ var stats := PlayerStats.new()
 var inv := Inventory.new()
 var skills := SkillTree.new()
 var powers := Powers.new()
+var studies := Studies.new() ## the five studies (L)
 var _attack_t := -1.0
 var _hit_done := false
 var _roll_t := -1.0
@@ -306,6 +307,7 @@ func _charge_glow(on: bool) -> void:
 func _hit_monster(m: Node, mult: float) -> void:
 	var atk := roundi(attack_power() * mult)
 	var dmg := CombatMath.damage(atk, m.spec.defense, CombatMath.roll())
+	dmg = maxi(1, roundi(dmg * studies.damage_mult(m.spec.id, m is Boss))) # species stars, guardian lore
 	if randf() < skills.bonus(&"crit"):
 		dmg *= 2
 	m.take_hit(dmg, player.global_position)
@@ -386,7 +388,7 @@ func use_best_heal() -> bool:
 	for id in [&"heal_herb", &"forest_elixir"]:
 		if inv.count(id) > 0:
 			pick = id
-			if ItemDB.get_item(id).heal >= missing:
+			if studies.heal_amount(ItemDB.get_item(id).heal) >= missing:
 				break
 	if pick == &"":
 		reward.emit("回復できる道具がない")
@@ -401,9 +403,10 @@ func use_item(id: StringName) -> bool:
 		if stats.hp >= stats.max_hp():
 			return false
 		inv.remove(id)
-		stats.heal(it.heal)
+		var amount := studies.heal_amount(it.heal) # 薬草の知識 (生物学)
+		stats.heal(amount)
 		player.play_oneshot("Interact", 0.5)
-		reward.emit("%s を使った　HP +%d" % [it.name, it.heal])
+		reward.emit("%s を使った　HP +%d" % [it.name, amount])
 		return true
 	if it.effect == &"return":
 		inv.remove(id)

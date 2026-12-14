@@ -55,6 +55,13 @@ static func camps(g: TerrainGen) -> Array:
 		x += CELL
 	return out
 
+## The village's zone plus the base campfire's (if any) with `base_radius`.
+static func zones_with_base(base: Vector3, base_radius: float) -> Array:
+	var z: Array = [[TerrainGen.SPAWN_POS, VILLAGE_SAFE]]
+	if base != Vector3.INF:
+		z.append([base, base_radius])
+	return z
+
 static func in_safe_zone(p: Vector3, zones: Array) -> bool:
 	for z in zones:
 		var c: Vector3 = z[0]

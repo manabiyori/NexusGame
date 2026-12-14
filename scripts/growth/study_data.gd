@@ -115,7 +115,7 @@ const FRAGMENTS := [
 		"text": "これを読む者へ。柱を回し、風を返してほしい。そして、名を持たぬ都に、もう一度、名をつけてやってほしい。"},
 ]
 ## Where an unfound fragment hides, shown as a hint in the study book.
-const SOURCE_HINTS := {&"discovery": "遺跡の発見物", &"big": "大ダンジョンの最奥の宝箱", &"gated": "力がないと入れない小さなダンジョン"}
+const SOURCE_HINTS := {&"discovery": "遺跡の発見物", &"big": "大ダンジョンの最奥の宝箱", &"gated": "力が要る小ダンジョンの宝箱"}
 
 static func name_of(id: StringName) -> String:
 	for s in STUDIES:

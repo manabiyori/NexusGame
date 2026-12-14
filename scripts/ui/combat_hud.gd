@@ -238,6 +238,7 @@ func hide_boss() -> void:
 
 ## Big centred words that fade in and out (a power gained, a boss awakening).
 func banner(title: String, sub: String, c := Color(1.0, 0.9, 0.6), hold := 3.5) -> void:
+	_banner_until = _now() + 0.5 + hold + 0.9
 	_banner_title.text = title
 	_banner_title.add_theme_color_override("font_color", c)
 	_banner_sub.text = sub
@@ -245,6 +246,23 @@ func banner(title: String, sub: String, c := Color(1.0, 0.9, 0.6), hold := 3.5) 
 	tw.tween_property(_banner, "modulate:a", 1.0, 0.5)
 	tw.tween_interval(hold)
 	tw.tween_property(_banner, "modulate:a", 0.0, 0.9)
+
+var _banner_until := 0.0
+var _fade_until := 0.0
+
+static func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+## A banner is on screen (or fading).
+func banner_busy() -> bool:
+	return _now() < _banner_until
+
+func boss_shown() -> bool:
+	return _boss_root.visible
+
+## The screen is going to black / is black (death, dungeon doors, sleeping).
+func fading() -> bool:
+	return _now() < _fade_until or _down.modulate.a > 0.01
 
 func _label(size: int, c: Color) -> Label:
 	var l := Label.new()
@@ -275,6 +293,7 @@ func toast(text: String) -> void:
 func show_fade(title: String, sub: String, mid: Callable, wait := 1.2) -> void:
 	_down_title.text = title
 	_down_sub.text = sub
+	_fade_until = _now() + wait + 1.0 + 1.6 + 1.0
 	var tw := create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw.tween_interval(wait)

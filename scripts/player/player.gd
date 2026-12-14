@@ -44,6 +44,7 @@ var climbing := false
 var gliding := false
 var diving := false
 var _air_jumps := 0
+var speed_mult := 1.0 ## slowed while looking through the far-seeing tube
 var mount: Horse ## the horse being ridden, or null
 
 @onready var model: Node3D = $Model
@@ -143,7 +144,7 @@ func _physics_process(delta: float) -> void:
 		if _in_shallow_water():
 			speed *= SHALLOW_MULT
 
-	var target := dir * speed
+	var target := dir * speed * speed_mult
 	if combat and combat.rolling():
 		target = combat.roll_dir * PlayerCombat.ROLL_SPEED
 	elif combat and combat.using_technique():

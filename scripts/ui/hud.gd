@@ -47,6 +47,9 @@ func _ready() -> void:
 	_stamina.size = Vector2(220, 10)
 	_stamina_bg.add_child(_stamina)
 
+func compass() -> Compass:
+	return _compass
+
 func _update_count() -> void:
 	_count.text = "図鑑  %d / %d" % [Discovery.count(), Discovery.total()]
 

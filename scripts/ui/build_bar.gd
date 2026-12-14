@@ -87,7 +87,7 @@ func _process(_delta: float) -> void:
 		sb.content_margin_top = 2
 		sb.content_margin_bottom = 2
 		_cells[i].add_theme_stylebox_override("panel", sb)
-		_cells[i].modulate.a = 1.0 if BuildCatalog.can_afford(build.player.combat.inv, BuildCatalog.ORDER[i]) else 0.55
+		_cells[i].modulate.a = 1.0 if BuildCatalog.can_afford(build.player.combat.inv, BuildCatalog.ORDER[i], build.player.combat.studies) else 0.55
 	var t := build.selected_type()
 	var aim := build.aim_info()
 	var line := "%s：%s" % [BuildCatalog.name_of(t), BuildCatalog.desc_of(t)]

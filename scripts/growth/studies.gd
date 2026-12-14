@@ -154,6 +154,10 @@ func cost_cut(n: int) -> int:
 func death_loss_mult(has_base: bool) -> float:
 	return 0.5 if has_base and level(&"build") >= 6 else 1.0
 
+## 晶貨 lost on falling: 10% (half with a base at 建築 Lv6), then the skill's cut.
+func death_loss(coins: int, has_base: bool, skill_cut: float) -> int:
+	return roundi(coins * maxf(0.0, 0.1 * death_loss_mult(has_base) - skill_cut))
+
 func chest_coin_mult() -> float:
 	var lv := level(&"archaeo")
 	return 1.5 if lv >= 7 else (1.25 if lv >= 3 else 1.0)

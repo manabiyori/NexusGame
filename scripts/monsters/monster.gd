@@ -105,6 +105,8 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 		return
 	var p_alive: bool = player != null and not player.combat.stats.is_dead()
+	if player:
+		brain.notice_scale = player.combat.studies.notice_mult()
 	var event := brain.update(delta, global_position, player.global_position, p_alive)
 	if event == &"strike":
 		_strike()
@@ -177,8 +179,17 @@ func _die() -> void:
 	_bar_root.visible = false
 	collision_layer = 0
 	var coins := randi_range(spec.coins.x, spec.coins.y)
-	var drop: StringName = spec.drop if randf() < spec.drop_chance else &""
-	player.combat.grant(spec.xp, coins, drop)
+	var c := player.combat
+	var st := c.studies
+	var drop: StringName = spec.drop if randf() < spec.drop_chance + st.drop_bonus(spec.id) else &""
+	c.grant(spec.xp, coins, drop)
+	if drop != &"" and randf() < st.extra_drop_chance(): # 解体の心得
+		c.inv.add(drop)
+		c.inv.changed.emit()
+		c.reward.emit("解体の心得：もう1つ手に入れた")
+	var star := st.on_kill(spec.id, drop != &"")
+	if star > 0:
+		c.reward.emit("%sの観察が進んだ %s" % [MonsterDB.BASE[spec.id]["name"], "★".repeat(star)])
 	Burst.spawn(get_parent(), global_position + Vector3.UP * 0.6, Color(0.95, 0.85, 0.5))
 	killed.emit(self)
 

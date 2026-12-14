@@ -30,25 +30,37 @@ static func desc_of(t: StringName) -> String:
 static func kind_of(t: StringName) -> StringName:
 	return DATA[t]["kind"]
 
-static func cost(t: StringName) -> Dictionary:
-	return DATA[t]["cost"] if DATA.has(t) else {}
+## Materials for `t`; with `studies`, after 無駄のない手 (建築 Lv4). Removing a piece refunds
+## the cost at that moment, so placing and removing never makes materials.
+static func cost(t: StringName, studies: Studies = null) -> Dictionary:
+	var base: Dictionary = DATA[t]["cost"] if DATA.has(t) else {}
+	if studies == null:
+		return base
+	var out := {}
+	for id in base:
+		out[id] = studies.cost_cut(base[id])
+	return out
 
-static func cost_text(t: StringName) -> String:
+static func cost_text(t: StringName, studies: Studies = null) -> String:
 	var parts := []
-	for id in cost(t):
-		parts.append("%s %d" % [ItemDB.get_item(id).name, cost(t)[id]])
+	var c := cost(t, studies)
+	for id in c:
+		parts.append("%s %d" % [ItemDB.get_item(id).name, c[id]])
 	return "・".join(parts)
 
-static func can_afford(inv: Inventory, t: StringName) -> bool:
-	for id in cost(t):
-		if inv.count(id) < cost(t)[id]:
+static func can_afford(inv: Inventory, t: StringName, studies: Studies = null) -> bool:
+	var c := cost(t, studies)
+	for id in c:
+		if inv.count(id) < c[id]:
 			return false
 	return true
 
-static func pay(inv: Inventory, t: StringName) -> void:
-	for id in cost(t):
-		inv.remove(id, cost(t)[id])
+static func pay(inv: Inventory, t: StringName, studies: Studies = null) -> void:
+	var c := cost(t, studies)
+	for id in c:
+		inv.remove(id, c[id])
 
-static func refund(inv: Inventory, t: StringName) -> void:
-	for id in cost(t):
-		inv.add(id, cost(t)[id])
+static func refund(inv: Inventory, t: StringName, studies: Studies = null) -> void:
+	var c := cost(t, studies)
+	for id in c:
+		inv.add(id, c[id])

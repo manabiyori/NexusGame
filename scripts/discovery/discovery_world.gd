@@ -40,7 +40,8 @@ func position_of(id: StringName) -> Vector3:
 func _physics_process(_delta: float) -> void:
 	if player == null:
 		return
-	_target = InteractionPicker.pick(player.global_position, discoverables(), Discovery) as Discoverable
+	var reach := player.combat.studies.reach_radius() if player.combat else Discoverable.RADIUS
+	_target = InteractionPicker.pick(player.global_position, discoverables(), Discovery, reach) as Discoverable
 	if _target and player.input_enabled:
 		prompt.show_prompt(_target.radius > Discoverable.RADIUS)
 	else:

@@ -9,7 +9,7 @@ const TUTORIAL := [
 	{"id": &"jump", "text": "［Space］で跳ぶ"},
 	{"id": &"attack", "text": "［左クリック］で剣を振る　［右クリック］で前転してかわす"},
 	{"id": &"elder", "text": "広場の風見の柱のそばにいる長老に［E］で話しかけよう"},
-	{"id": &"menus", "text": "［M］地図　［Tab］手帳　［I］持ち物　［K］スキル　［J］旅の目的"},
+	{"id": &"menus", "text": "［M］地図　［Tab］手帳　［I］持ち物　［K］スキル　［J］旅の目的　［L］学問"},
 	{"id": &"dungeon", "text": "地図の印を目指して、ダンジョンの入口を探そう"},
 ]
 ## The big dungeons in the order the elder suggests, with the power each guardian holds.
