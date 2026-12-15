@@ -47,6 +47,7 @@ static func _ensure() -> void:
 	_row(&"dusk_feather", &"material", "影羽の羽", "影羽が落とす、光を吸う黒い羽。", 0, {"sell": 14})
 	_row(&"rock_shell", &"material", "岩殻のかけら", "岩殻蟹の甲羅のかけら。石より硬い。", 0, {"sell": 16})
 	_row(&"wisp_ember", &"material", "鬼火の残り火", "鬼火が消えたあとに残る、冷たい火。", 0, {"sell": 18})
+	_row(&"moth_dust", &"material", "蛾の鱗粉", "宵蛾の羽からこぼれる、淡く光る粉。", 0, {"sell": 6})
 	_row(&"wood", &"material", "木材", "木から切り出した材木。建築に使う。", 0, {"sell": 1})
 	_row(&"stone", &"material", "石", "岩から割り取った石。建築に使う。", 0, {"sell": 1})
 

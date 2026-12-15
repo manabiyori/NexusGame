@@ -32,11 +32,11 @@ const UNLOCKS := {
 		[2, &"herb_1", "薬草の知識 I", "癒し草・森の霊薬の回復量 +15%", false],
 		[3, &"stealth_1", "気配を消す I", "魔物が気づく距離が 9割になる", false],
 		[4, &"butcher_1", "解体の心得 I", "落とし物が 10% でもう1つ手に入る", false],
-		[5, &"pen_hut", "飼育の心得", "飼育小屋が作れる。弱った魔物をなだめられる", false],
+		[5, &"pen_hut", "飼育の心得", "飼育小屋が作れる。弱った魔物をなだめられる。生態の地図が見られる", false],
 		[6, &"herb_2", "薬草の知識 II", "回復量が +30% になる", false],
 		[7, &"stealth_2", "気配を消す II", "魔物が気づく距離が 8割になる", false],
 		[8, &"butcher_2", "解体の心得 II", "もう1つ手に入る確率が 20% になる", false],
-		[9, &"ecosystem", "生態の観察", "飼育画面で生態が見られる", false],
+		[9, &"ecosystem", "生態の観察", "飼育画面で生態が見られる。生態の地図に数と原因が出る", false],
 		[10, &"rare_eye", "見分ける目", "めずらしい個体が見分けられる", false],
 	],
 	&"tech": [
@@ -86,7 +86,7 @@ const TOOLS := {
 }
 
 ## Species (biology) in the order shown in the study book.
-const SPECIES := [&"mossling", &"thornback", &"sporelamp", &"duskwing", &"shellcrab", &"wisp"]
+const SPECIES := [&"mossling", &"thornback", &"sporelamp", &"evemoth", &"duskwing", &"shellcrab", &"wisp"]
 ## Kills for each star, and the experience each star gives (once per species).
 const STAR_KILLS := [1, 10, 30]
 const STAR_XP := [10.0, 15.0, 25.0]

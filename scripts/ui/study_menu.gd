@@ -9,6 +9,7 @@ const LEFT_W := 290.0
 const UNLOCK_W := 380.0
 
 var studies: Studies
+var forms_of: Callable ## 4-4: species -> forms seen (▼▲♥★ beside the stars)
 var combat: PlayerCombat
 ## -> {"at_safe": bool, "in_dungeon": bool}: where the hero stands (tools are made in safe places).
 var craft_context: Callable
@@ -220,6 +221,13 @@ func _biology_part() -> void:
 		var st := label("★".repeat(stars) + "☆".repeat(3 - stars), 17, GOLD)
 		st.custom_minimum_size = Vector2(70, 0)
 		h.add_child(st)
+		var fm := ""
+		if forms_of.is_valid() and n > 0:
+			for f in forms_of.call(sp):
+				fm += EcoData.FORM_MARKS.get(f, "") if f != &"base" else ""
+		var fl := label(fm, 15, GOLD)
+		fl.custom_minimum_size = Vector2(60, 0)
+		h.add_child(fl)
 		var info := "倒した数 %d" % n
 		if n > 0:
 			info = "体力 %d　" % MonsterDB.BASE[sp]["hp"] + info
@@ -228,7 +236,7 @@ func _biology_part() -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		h.add_child(l)
 		_section.add_child(h)
-	var note := label("★1 姿が載る　★2（10体）与ダメージ+10%\n★3（30体）落とし物+15%", 13, DIM_INK)
+	var note := label("★1 姿が載る　★2（10体）与ダメージ+10%\n★3（30体）落とし物+15%　▼小型 ▲大型 ♥人慣れ ★主＝見た姿", 13, DIM_INK)
 	_section.add_child(note)
 
 func _tech_part() -> void:

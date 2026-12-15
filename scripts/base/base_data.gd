@@ -9,6 +9,7 @@ const DAY := 1200.0 ## s of play: one in-game day (DayCycle.DAY_LENGTH)
 # --- keeping creatures --------------------------------------------------------------
 const PENS_MAX := 3
 const BOND_START := 10.0
+const BOND_TAME_START := 25.0 ## 4-4: one used to people
 const BOND_MEAL := 10.0
 const BOND_HUNGRY := -8.0
 const BOND_USED := 30.0 ## なれた
@@ -25,6 +26,7 @@ const HUNGER_GRACE := MEAL_RETRY ## s after taming before an empty box costs bon
 const MAKE_EVERY := 600.0
 const MAKE_RARE := 400.0
 const BEST_EXTRA := 0.30 ## なかよし: chance of one more, +0.10 per tier above 1
+const BEST_EXTRA_BIG := 0.45 ## 4-4: a big one (or a 主)
 const RARE_CHANCE := 0.06
 const FOOD := &"moss_tuft"
 
@@ -51,7 +53,7 @@ const CRAFT_XP := 1.0
 const CRAFTS_PER_DAY := 10 ## crafts that give experience each day
 const ANALYZE_RATE := 0.25 ## experience per item = sell price × this
 const ANALYZE_PER_DAY := 30.0
-const ANALYZE_ITEMS := [&"moss_tuft", &"thorn", &"glow_spore", &"dusk_feather", &"rock_shell", &"wisp_ember"]
+const ANALYZE_ITEMS := [&"moss_tuft", &"thorn", &"glow_spore", &"dusk_feather", &"rock_shell", &"wisp_ember", &"moth_dust"]
 
 # --- tower and transfer ---------------------------------------------------------------
 const TOWER_REVEAL := 100.0 ## m of map cleared the first time a tower is climbed
@@ -66,6 +68,7 @@ const NOTES := {
 	&"mossling": "湿った木陰を好み、日が高いと丸くなって眠る。",
 	&"thornback": "縄張りの見回りを欠かさない。背の棘は年ごとに生え変わる。",
 	&"sporelamp": "夜になると胞子の灯りを高く揚げ、仲間に居場所を知らせる。",
+	&"evemoth": "灯りに寄る夜の虫。胞子灯が多い土地に集まる。",
 	&"duskwing": "暗がりを好み、決まった風の道ばかりを飛ぶ。",
 	&"shellcrab": "岩の割れ目を行き来し、殻にその土地の色を写す。",
 	&"wisp": "冷たい火のかたまり。人の少ない所へふらりと寄ってくる。",
@@ -74,6 +77,18 @@ const STAGE_NAMES := ["警戒", "なれた", "なかよし"]
 
 static func species_name(sp: StringName) -> String:
 	return MonsterDB.BASE[sp]["name"] if MonsterDB.BASE.has(sp) else ""
+
+## A kept creature's name: its wild form's name when it had one (4-4: 「古苔玉」「苔の翁」).
+static func creature_name(c: Dictionary) -> String:
+	var t = c.get("traits", {})
+	var form := StringName(str(t.get("form", "base"))) if t is Dictionary else &"base"
+	var n := EcoData.form_name(c.get("sp", &""), form) if form != &"base" else ""
+	return n if n != "" else species_name(c.get("sp", &""))
+
+## A 主 is known at a glance (no need for 見分ける目).
+static func is_nushi(c: Dictionary) -> bool:
+	var t = c.get("traits", {})
+	return t is Dictionary and t.get("nushi", false) == true
 
 ## The favourite food (and what it gives back): the species' own drop.
 static func favorite(sp: StringName) -> StringName:

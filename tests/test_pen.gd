@@ -325,3 +325,31 @@ func test_broken_values_fixed_or_dropped() -> void:
 	assert_eq(t.next_id, 8)
 	t.from_dict("nonsense")
 	assert_eq(t.pens.size(), 0)
+
+# --- 4-4: wild looks and habits come along ----------------------------------------------------
+
+func test_traits_come_into_the_pen() -> void:
+	var s := _state()
+	var t := {"v": 0.8, "m": 0.6, "reg": 12, "form": "big", "nushi": false, "scale": 1.2}
+	var c := s.add_creature(&"mossling", 2, false, t)
+	assert_eq(c["traits"]["reg"], 12)
+	assert_near(c["bond"], BaseData.BOND_TAME_START, 0.001, "used to people: starts at 25")
+	var c2 := s.add_creature(&"mossling", 2, false, {})
+	assert_near(c2["bond"], BaseData.BOND_START, 0.001, "old / plain: 10")
+	var c3 := s.add_creature(&"thornback", 3, false, {"v": 1.0, "m": 0.0, "reg": 3, "form": "nushi", "nushi": true})
+	assert_true(c3["rare"], "a 主 is always a rare one")
+
+func test_big_best_friend_gives_more() -> void:
+	var s := _state()
+	var c := s.add_creature(&"mossling", 1, false, {"v": 0.8, "m": 0.0, "reg": 12, "form": "big", "nushi": false})
+	assert_near(BaseState.extra_chance(c), 0.45, 0.001)
+	var c2 := s.add_creature(&"mossling", 1)
+	assert_near(BaseState.extra_chance(c2), 0.30, 0.001)
+
+func test_tame_bonus() -> void:
+	var s := _state()
+	_rolls = [0.55, 0.99]
+	var rec := s.try_tame(&"mossling", 1, 0, 0.4, _inv(4), {}, 0.1)
+	assert_true(not rec.is_empty(), "0.5 + 0.1 beats a roll of 0.55")
+	_rolls = [0.15, 0.99]
+	assert_true(not s.try_tame(&"mossling", 4, 0, 0.4, _inv(4), {}, -0.5).is_empty(), "never below 0.2")

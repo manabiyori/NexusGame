@@ -22,6 +22,8 @@ var _bar_show := 0.0
 var _dying := 0.0
 var _lunge := Vector3.ZERO
 var _appear := 0.0 ## grows in over the first moments
+var was_tamed := false ## left by tamed_away() (4-3), not killed
+var nushi_noticed := false ## 4-4: the "presence" notice was given
 
 static func create(p_spec: MonsterSpec, p_gen: TerrainGen, home: Vector3, p_player: Player) -> Monster:
 	var m := Monster.new()
@@ -38,7 +40,10 @@ func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1 | 2
 	floor_max_angle = deg_to_rad(55.0)
-	_vis = MonsterVisuals.build(spec.id, spec.tier)
+	var look := {} if spec.region < 0 else {"v": spec.vv, "m": spec.m, "nushi": spec.nushi}
+	_vis = MonsterVisuals.build(spec.id, spec.tier, look)
+	_vis["height"] *= spec.scale # 4-4: big / small bodies (hit size, bar and numbers follow)
+	_vis["radius"] *= spec.scale
 	add_child(_vis["root"])
 	var shape := CapsuleShape3D.new()
 	shape.radius = _vis["radius"]
@@ -60,7 +65,7 @@ func radius() -> float:
 
 func _build_bar() -> void:
 	_bar_root = Node3D.new()
-	_bar_root.position.y = _vis["height"] + 0.45
+	_bar_root.position.y = _vis["height"] + 0.45 + (0.55 if spec.nushi else 0.0) # above the 主's crown
 	add_child(_bar_root)
 	var bg := _bar_quad(Color(0, 0, 0, 0.6), Vector2(1.0, 0.11))
 	_bar_root.add_child(bg)
@@ -68,7 +73,9 @@ func _build_bar() -> void:
 	_bar_fill.position.z = 0.001
 	_bar_root.add_child(_bar_fill)
 	var name_label := Label3D.new()
-	name_label.text = "%s%s" % [spec.name, "" if spec.tier == 1 else "  ★%d" % spec.tier]
+	name_label.text = "%s%s" % [EcoRules.label(spec), "" if spec.tier == 1 else "  ★%d" % spec.tier]
+	if spec.nushi:
+		name_label.modulate = Color(1.0, 0.82, 0.3)
 	name_label.font_size = 56
 	name_label.font = UiFont.get_font()
 	name_label.pixel_size = 0.005
@@ -100,7 +107,7 @@ func _physics_process(delta: float) -> void:
 	if _dying > 0.0:
 		_dying -= delta
 		var k := clampf(_dying / 0.6, 0.0, 1.0)
-		_vis["root"].scale = Vector3.ONE * maxf(k, 0.01)
+		_vis["root"].scale = Vector3.ONE * maxf(k, 0.01) * spec.scale
 		if _dying <= 0.0:
 			queue_free()
 		return
@@ -135,7 +142,7 @@ func _physics_process(delta: float) -> void:
 	if gen and global_position.y < gen.height_at(global_position.x, global_position.z) - 2.0:
 		global_position.y = gen.height_at(global_position.x, global_position.z) + 0.5 # fell through: put back
 	_appear = minf(_appear + delta * 1.5, 1.0)
-	_vis["root"].scale = Vector3.ONE * ease(_appear, 0.4)
+	_vis["root"].scale = Vector3.ONE * ease(_appear, 0.4) * spec.scale
 	_animate(delta, Vector2(velocity.x, velocity.z).length())
 	_update_bar(delta)
 
@@ -187,6 +194,12 @@ func _die() -> void:
 		c.inv.add(drop)
 		c.inv.changed.emit()
 		c.reward.emit("解体の心得：もう1つ手に入れた")
+	if spec.nushi: # 4-4: a 主 always leaves several
+		var n := EcoData.NUSHI_REWARD - (1 if drop != &"" else 0)
+		c.inv.add(spec.drop, n)
+		c.inv.changed.emit()
+		c.reward.emit("%s ×%d を手に入れた" % [ItemDB.get_item(spec.drop).name, EcoData.NUSHI_REWARD])
+		drop = spec.drop
 	var star := st.on_kill(spec.id, drop != &"")
 	if star > 0:
 		c.reward.emit("%sの観察が進んだ %s" % [MonsterDB.BASE[spec.id]["name"], "★".repeat(star)])
@@ -208,6 +221,7 @@ func vanish() -> void:
 func tamed_away() -> void:
 	if not alive():
 		return
+	was_tamed = true
 	vanish()
 	killed.emit(self)
 
@@ -227,7 +241,17 @@ func _animate(delta: float, speed: float) -> void:
 	for m in _vis["tint"]:
 		(m as StandardMaterial3D).emission = glow
 		(m as StandardMaterial3D).emission_energy_multiplier = 1.0 if glow.get_luminance() > 0.01 else 0.0
+	var crown = _vis["parts"].get("crown")
+	if crown:
+		(crown as Node3D).rotation.y = _t * 0.8
+		(crown as Node3D).position.y = _vis["height"] / spec.scale + 0.35 + sin(_t * 1.5) * 0.05
 	match spec.id:
+		&"evemoth":
+			body.position.y = 1.5 + sin(_t * 1.7) * 0.3 - (0.4 if windup else 0.0)
+			body.rotation.z = sin(_t * 2.3) * 0.15
+			var beat := sin(_t * 30.0) * 0.9
+			(_vis["parts"]["wing_l"] as Node3D).rotation.z = beat
+			(_vis["parts"]["wing_r"] as Node3D).rotation.z = -beat
 		&"mossling":
 			var hop := absf(sin(_t * (9.0 if speed > 0.5 else 3.0)))
 			body.position.y = hop * (0.35 if speed > 0.5 else 0.06)
@@ -264,4 +288,4 @@ func _animate(delta: float, speed: float) -> void:
 			body.rotation.z = sin(_t * 1.3) * 0.08
 			body.rotation.x = sin(_t * 1.1) * 0.06
 			var light: OmniLight3D = _vis["parts"]["light"]
-			light.light_energy = 2.5 if windup else 0.8 + 0.2 * sin(_t * 2.0)
+			light.light_energy = (2.5 if windup else 0.8 + 0.2 * sin(_t * 2.0)) * float(_vis.get("light_mult", 1.0))

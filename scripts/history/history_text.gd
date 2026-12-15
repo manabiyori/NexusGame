@@ -8,7 +8,7 @@ static func line(rec: Dictionary) -> String:
 	var a := actor_name(rec)
 	var s := body(rec)
 	match StringName(str(rec.get("kind", ""))):
-		&"found", &"study_start", &"study_done", &"route_walked", &"rumor", &"milestone":
+		&"found", &"study_start", &"study_done", &"route_walked", &"rumor", &"milestone", &"ecology":
 			return "%sが%s" % [a, s]
 		&"study_yield":
 			return "%sは%s" % [a, s]
@@ -58,6 +58,31 @@ static func body(rec: Dictionary) -> String:
 			if str(data.get("what", "")) == "base":
 				return "拠点の焚き火をともした"
 			return "%sの主を倒した" % _site_name(str(data.get("id", "")))
+		&"ecology":
+			return _ecology(subject, data)
+	return "（読めない記録）"
+
+## 4-4 (Appendix B): 「北東の里から歩いてだいぶ遠くで、大きく育った苔玉（古苔玉）を見つけた」
+static func _ecology(sp: StringName, data: Dictionary) -> String:
+	if not MonsterDB.BASE.has(sp):
+		return "（読めない記録）"
+	var dir := StringName(str(data.get("dir", "n")))
+	var band := clampi(int(data.get("band", 0)), 0, HistoryData.BAND_NAMES.size() - 1)
+	var at := "%sの%sで、" % [HistoryData.DIR_NAMES.get(dir, "北"), HistoryData.BAND_NAMES[band]]
+	var n: String = MonsterDB.BASE[sp]["name"]
+	match str(data.get("what", "")):
+		"shrunk":
+			return "%s痩せた%s（%s）が増えているのに気づいた" % [at, n, EcoData.form_name(sp, &"small")]
+		"grew":
+			return "%s大きく育った%s（%s）を見つけた" % [at, n, EcoData.form_name(sp, &"big")]
+		"tame_wild":
+			return "%s人に慣れた%s（%s）を見つけた" % [at, n, EcoData.form_name(sp, &"tame")]
+		"nushi_seen":
+			return "%s%sの気配を感じた" % [at, EcoData.form_name(sp, &"nushi")]
+		"nushi_down":
+			return "%sを倒した" % EcoData.form_name(sp, &"nushi")
+		"new_species":
+			return "夜の森で%sを初めて見た" % n
 	return "（読めない記録）"
 
 static func actor_name(rec: Dictionary) -> String:

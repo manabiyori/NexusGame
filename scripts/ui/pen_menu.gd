@@ -71,7 +71,7 @@ func _refresh() -> void:
 		line.add_theme_constant_override("separation", 10)
 		var stage := BaseData.stage(c["bond"])
 		var filled := clampi(int(c["bond"] / 20.0), 0, 5)
-		var name_text := "%s　強さ%d%s" % [BaseData.species_name(c["sp"]), c["tier"], "　★めずらしい" if c["rare"] and st.unlocked(&"rare_eye") else ""]
+		var name_text := "%s　強さ%d%s" % [BaseData.creature_name(c), c["tier"], "　★めずらしい" if c["rare"] and (st.unlocked(&"rare_eye") or BaseData.is_nushi(c)) else ""]
 		var nl := label(name_text, 18, GOLD if c["rare"] and st.unlocked(&"rare_eye") else INK)
 		nl.custom_minimum_size = Vector2(230, 0)
 		line.add_child(nl)

@@ -74,7 +74,7 @@ func _tick(pen: Dictionary, c: Dictionary, s: float) -> void:
 	if clock >= c["make_t"]:
 		c["make_t"] += BaseData.MAKE_RARE if c["rare"] else BaseData.MAKE_EVERY
 		var n := 1
-		if BaseData.stage(c["bond"]) == 2 and rand.call() < BaseData.BEST_EXTRA + 0.1 * (c["tier"] - 1):
+		if BaseData.stage(c["bond"]) == 2 and rand.call() < extra_chance(c):
 			n = 2
 		n = mini(n, BaseData.STOCK_MAX - stock_total(pen))
 		var item := BaseData.favorite(c["sp"])
@@ -176,13 +176,16 @@ func remove_pen(at: Vector3, inv: Inventory) -> void:
 	changed.emit()
 
 ## A calmed monster joins the first pen with room. {} when there is none.
-func add_creature(sp: StringName, tier: int, rare := false) -> Dictionary:
+## `traits` (4-4): the wild one's build and habits ({"v", "m", "reg", "form", "nushi", "scale"}).
+func add_creature(sp: StringName, tier: int, rare := false, traits := {}) -> Dictionary:
 	var pen := _free_pen()
 	if pen.is_empty() or not MonsterDB.BASE.has(sp):
 		return {}
-	var rec := {"id": next_id, "sp": sp, "tier": clampi(tier, 1, MonsterDB.MAX_TIER), "bond": BaseData.BOND_START,
+	var used := float(traits.get("m", 0.0)) >= EcoData.FORM_AT
+	rare = rare or traits.get("nushi", false) == true
+	var rec := {"id": next_id, "sp": sp, "tier": clampi(tier, 1, MonsterDB.MAX_TIER), "bond": BaseData.BOND_TAME_START if used else BaseData.BOND_START,
 		"rare": rare, "meal_t": clock + BaseData.FIRST_MEAL, "make_t": clock + (BaseData.MAKE_RARE if rare else BaseData.MAKE_EVERY),
-		"pet_day": -1, "pet_gain": 0.0, "pet_t": -INF, "fed": true, "born_t": clock, "traits": {}, "obs_day": -1}
+		"pet_day": -1, "pet_gain": 0.0, "pet_t": -INF, "fed": true, "born_t": clock, "traits": traits.duplicate(true), "obs_day": -1}
 	next_id += 1
 	pen["creatures"].append(rec)
 	if not sp in firsts["tame"]:
@@ -194,11 +197,18 @@ func add_creature(sp: StringName, tier: int, rare := false) -> Dictionary:
 
 ## Tries to calm a monster with its favourite food (TAME_COST are used either way).
 ## Returns the new creature, or {} when it turned away.
-func try_tame(sp: StringName, tier: int, stars: int, hp_ratio: float, inv: Inventory) -> Dictionary:
+## `bonus` (4-4): +0.10 per m, −0.2 for a 主; the chance stays within 0.2..0.9.
+func try_tame(sp: StringName, tier: int, stars: int, hp_ratio: float, inv: Inventory, traits := {}, bonus := 0.0) -> Dictionary:
 	inv.remove(BaseData.favorite(sp), BaseData.TAME_COST)
-	if rand.call() >= BaseData.tame_chance(stars, tier, hp_ratio):
+	if rand.call() >= clampf(BaseData.tame_chance(stars, tier, hp_ratio) + bonus, BaseData.TAME_MIN, BaseData.TAME_MAX):
 		return {}
-	return add_creature(sp, tier, rand.call() < BaseData.RARE_CHANCE)
+	return add_creature(sp, tier, rand.call() < BaseData.RARE_CHANCE, traits)
+
+## なかよし: the chance of one more gift (big ones and 主 give more).
+static func extra_chance(c: Dictionary) -> float:
+	var t: Dictionary = c.get("traits", {})
+	var big: bool = float(t.get("v", 0.0)) >= EcoData.FORM_AT or t.get("nushi", false) == true
+	return (BaseData.BEST_EXTRA_BIG if big else BaseData.BEST_EXTRA) + 0.1 * (c["tier"] - 1)
 
 func find(id: int) -> Dictionary:
 	for c in all_creatures():

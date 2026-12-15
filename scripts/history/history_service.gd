@@ -247,6 +247,14 @@ func add_milestone(what: String, id: String) -> Dictionary:
 			return _res(false, "duplicate")
 	return _res(true, "", _append(&"milestone", &"", me(), {"what": what, "id": id}))
 
+## 4-4: a change in the living world the player noticed (first time per species and form; a
+## 主 each time it falls). dir/band: where, seen from the village.
+func add_ecology(what: String, sp: StringName, dir: StringName, band: int, actor := {}) -> Dictionary:
+	var a := _actor_or_me(actor)
+	if not what in HistoryData.ECO_WHATS or not MonsterDB.BASE.has(sp) or not dir in HistoryData.DIRS or band < 0 or band > 3 or not _valid_actor(a):
+		return _res(false, "invalid")
+	return _res(true, "", _append(&"ecology", sp, a, {"what": what, "dir": String(dir), "band": band}))
+
 ## Moves the history clock on and records what has come due. Online: the server does this.
 func advance(_delta: float) -> void:
 	pass

@@ -7,6 +7,7 @@ const DONE := Color(0.93, 0.82, 0.52)
 const NOT_YET := Color(0.45, 0.48, 0.48)
 
 var player: Player
+var eco: EcoService ## 4-4: the 生態の地図 and the forms seen (set by the world)
 var _tabs: TabContainer
 var _summary: Label
 var _filter := 0 ## 0 all / 1 the player / 2 the explorers
@@ -64,6 +65,12 @@ func toggle() -> void:
 	UiState.set_overlay(self, visible)
 	if visible:
 		_rebuild()
+
+## Opens straight on the creatures (and the 生態の地図).
+func open_creatures() -> void:
+	if not visible:
+		toggle()
+	_tabs.current_tab = TABS.map(func(t): return t[0]).find(&"creature")
 
 ## Opens straight on the chronicle (the lab's notice board, the record office).
 func open_chronicle() -> void:
@@ -191,6 +198,13 @@ func _creature_tab(title: String) -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 10)
 	scroll.add_child(list)
+	if eco and player:
+		var mp := _panel(true)
+		var map := EcoMap.new()
+		var w := get_tree().get_first_node_in_group("world")
+		map.setup(eco, player.combat.studies, player.global_position, w.build.base_pos() if w and w.get("build") else Vector3.INF)
+		mp[1].add_child(map)
+		list.add_child(mp[0])
 	var met := 0
 	for sp in StudyData.SPECIES:
 		var stars: int = player.combat.studies.species_stars(sp) if player else 0
@@ -212,9 +226,23 @@ func _creature_tab(title: String) -> void:
 			_history_lines(v, sp)
 		elif player:
 			v.add_child(_text("倒した数 %d" % int(player.combat.studies.kills.get(sp, 0)), 16, Color(0.85, 0.88, 0.86)))
+		if known and eco and sp in EcoData.SPECIES:
+			_forms_lines(v, sp)
 		list.add_child(pv[0])
 	_tabs.add_child(scroll)
 	_tabs.set_tab_title(_tabs.get_tab_count() - 1, "%s（%d/%d）" % [title, met, StudyData.SPECIES.size()])
+
+## 4-4: the forms of a species seen so far (● seen / ○ not yet), with why each one comes about.
+func _forms_lines(v: VBoxContainer, sp: StringName) -> void:
+	var seen: Array = eco.state.forms_of(sp)
+	var parts: Array[String] = []
+	for f in EcoData.FORMS:
+		var got: bool = f == &"base" or f in seen
+		parts.append("%s %s" % ["●" if got else "○", (EcoData.FORM_LABELS[f] + ("「%s」" % EcoData.form_name(sp, f) if f != &"base" else "")) if got else EcoData.FORM_LABELS[f]])
+	v.add_child(_text("見た姿　" + "　".join(parts), 15, DONE))
+	for f in seen:
+		if f != &"base":
+			v.add_child(_text("%s %s：%s" % [EcoData.FORM_MARKS[f], EcoData.form_name(sp, f), EcoData.FORM_REASONS[f]], 14, Color(0.78, 0.82, 0.8)))
 
 # --- 世界年代記 ---------------------------------------------------------------------------
 

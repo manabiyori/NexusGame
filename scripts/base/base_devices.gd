@@ -175,7 +175,7 @@ func _refresh_creatures() -> void:
 			var node := PenCreature.create(rec, want[id][1], gen, pet)
 			add_child(node)
 			_creatures[id] = node
-		var label := BaseData.species_name(rec["sp"]) + (" ★" if eye and rec["rare"] else "")
+		var label := BaseData.creature_name(rec) + (" ★" if (eye and rec["rare"]) or BaseData.is_nushi(rec) else "")
 		_creatures[id].set_label(label)
 
 ## なでる
@@ -252,8 +252,10 @@ func _on_tame() -> void:
 	var st := player.combat.studies
 	var hp_ratio: float = float(m.hp) / m.spec.hp
 	var first: bool = not m.spec.id in state.firsts["tame"]
-	var rec := state.try_tame(m.spec.id, m.spec.tier, st.species_stars(m.spec.id), hp_ratio, player.combat.inv)
-	var nm := BaseData.species_name(m.spec.id)
+	# 4-4: the wild one's looks come along; used to people is easier, a 主 harder
+	var bonus: float = EcoData.TAME_M * m.spec.m + (EcoData.NUSHI_TAME if m.spec.nushi else 0.0)
+	var rec := state.try_tame(m.spec.id, m.spec.tier, st.species_stars(m.spec.id), hp_ratio, player.combat.inv, EcoRules.traits(m.spec), bonus)
+	var nm := EcoData.form_name(m.spec.id, m.spec.form) if m.spec.region >= 0 else BaseData.species_name(m.spec.id)
 	if rec.is_empty():
 		toast.emit("そっぽを向かれた…")
 		save_requested.emit()

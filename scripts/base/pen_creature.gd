@@ -24,9 +24,12 @@ static func create(rec: Dictionary, center: Vector3, p_gen: TerrainGen, on_pet: 
 	c.species = rec["sp"]
 	c.pen_center = center
 	c.gen = p_gen
-	c._vis = MonsterVisuals.build(rec["sp"], rec["tier"])
+	var t: Dictionary = rec.get("traits", {}) if rec.get("traits") is Dictionary else {}
+	c._vis = MonsterVisuals.build(rec["sp"], rec["tier"], EcoRules.look(t)) # 4-4: as it looked in the wild
 	c.add_child(c._vis["root"])
-	c._vis["root"].scale = Vector3.ONE * 0.85
+	var k := 0.85 * clampf(float(t.get("scale", 1.0)), 0.7, 1.7)
+	c._vis["root"].scale = Vector3.ONE * k
+	c._vis["height"] *= k / 0.85
 	c.pat = Interactable.make("なでる", 1.8, on_pet.bind(rec["id"]))
 	c.add_child(c.pat)
 	c._name = Label3D.new()
@@ -91,6 +94,11 @@ func _physics_process(delta: float) -> void:
 			(_vis["parts"]["wing_r"] as Node3D).rotation.z = -flap
 		&"wisp":
 			body.position.y = 0.9 + sin(_t * 1.8) * 0.15
+		&"evemoth":
+			body.position.y = 1.2 + sin(_t * 1.7) * 0.2
+			var beat := sin(_t * 24.0) * 0.8
+			(_vis["parts"]["wing_l"] as Node3D).rotation.z = beat
+			(_vis["parts"]["wing_r"] as Node3D).rotation.z = -beat
 		&"sporelamp":
 			body.rotation.z = sin(_t * 1.3) * 0.08
 		_:

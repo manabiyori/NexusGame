@@ -35,9 +35,10 @@ func avg_bond(species: StringName) -> float:
 func capacity() -> int:
 	return state.capacity()
 
-## Adds a creature from a record ({"sp", "tier", "rare"}). False when no pen has room.
+## Adds a creature from a record ({"sp", "tier", "rare", "traits"}). False when no pen has room.
 func add_creature(rec: Dictionary) -> bool:
-	return not state.add_creature(StringName(rec.get("sp", "")), int(rec.get("tier", 1)), rec.get("rare", false) == true).is_empty()
+	var t = rec.get("traits", {})
+	return not state.add_creature(StringName(rec.get("sp", "")), int(rec.get("tier", 1)), rec.get("rare", false) == true, t if t is Dictionary else {}).is_empty()
 
 func release(id: int) -> bool:
 	return state.release(id)

@@ -99,9 +99,11 @@ const NOTES := {
 }
 
 const KINDS := [&"found", &"study_start", &"study_yield", &"study_done", &"listed", &"route_open", &"route_walked",
-	&"facility_built", &"rumor", &"note", &"milestone"]
+	&"facility_built", &"rumor", &"note", &"milestone", &"ecology"]
 ## Kinds that are never dropped when the log is trimmed.
-const KEEP_KINDS := [&"found", &"study_start", &"study_yield", &"study_done", &"listed", &"route_open", &"route_walked", &"facility_built", &"milestone"]
+const KEEP_KINDS := [&"found", &"study_start", &"study_yield", &"study_done", &"listed", &"route_open", &"route_walked", &"facility_built", &"milestone", &"ecology"]
+## 4-4: what the ecosystem records.
+const ECO_WHATS := ["shrunk", "grew", "tame_wild", "nushi_seen", "nushi_down", "new_species"]
 
 const DIRS := [&"n", &"ne", &"e", &"se", &"s", &"sw", &"w", &"nw"]
 const DIR_NAMES := {&"n": "北", &"ne": "北東", &"e": "東", &"se": "南東", &"s": "南", &"sw": "南西", &"w": "西", &"nw": "北西"}

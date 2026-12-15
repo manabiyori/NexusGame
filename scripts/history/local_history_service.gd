@@ -219,6 +219,9 @@ func _clean(r) -> Dictionary:
 				return {}
 		&"note", &"milestone":
 			subject = &""
+		&"ecology":
+			if not MonsterDB.BASE.has(subject) or not str(data.get("what", "")) in HistoryData.ECO_WHATS:
+				return {}
 	var at = r.get("at")
 	return {"v": HistoryData.RECORD_VERSION, "rid": r["rid"], "seq": 0, "world": world_seed(),
 		"actor": {"id": r["actor"]["id"], "name": r["actor"]["name"], "kind": akind},

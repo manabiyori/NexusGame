@@ -20,3 +20,11 @@ var windup := 0.6 ## s telegraph before the hit lands
 var recover := 0.9 ## s after a hit
 var ranged := false
 var charge := false ## lunges forward during the windup
+# --- the ecosystem (4-4; EcoRules.apply fills these; dungeon monsters keep the defaults) ---
+var scale := 1.0 ## body size (looks and hit size)
+var vv := 0.0 ## build after the ring cap: − small, + big
+var m := 0.0 ## used to people
+var region := -1 ## the camp's region (-1: not from the ecosystem)
+var nushi := false ## a region's 主
+var form: StringName = &"base" ## base / small / big / tame / nushi
+var prefix := "" ## 「大・なれ・」

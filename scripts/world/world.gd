@@ -1,7 +1,7 @@
 extends Node3D
 ## World root: builds the Primeval Forest from the fixed seed, restores the save, autosaves.
 ## Dev args: --history-skip=<sec>, --solve=<ids>, --found=<ids>, --history-walk=<routes|all>, --npc-off, --npc-fast, --open=chronicle|research|journey,
-## --study=explore:5,tech:3, --base-skip=<sec>, --pen=mossling,..., --tower-reveal, --base-demo=x,z, --open=pen|lab|transfer|storage, --tools=lamp,scope,bearing, --frags=frag_01,..., --open=studies[:tech], --look=female:hair:color, --skip-title, --no-monsters, --give=id:n,..., --place=x,z,tx,tz, --trace=<path>, --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
+## --study=explore:5,tech:3, --base-skip=<sec>, --pen=mossling,..., --tower-reveal, --base-demo=x,z, --open=pen|lab|transfer|storage, --tools=lamp,scope,bearing, --frags=frag_01,..., --open=studies[:tech], --look=female:hair:color, --skip-title, --no-monsters, --give=id:n,..., --place=x,z,tx,tz, --trace=<path>, --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>, --eco-skip=<days>, --eco-set=r:sp:p=,v=,m=,h=,q=, --season=0..3, --nushi=r:sp, --eco-off, --eco-lineup[=sp], --fell-near[=sec], --open=creatures
 
 const AUTOSAVE_SEC := 60.0
 
@@ -33,6 +33,7 @@ var devices: BaseDevices
 var pen_menu: PenMenu
 var lab_menu: LabMenu
 var transfer_menu: TransferMenu
+var eco: EcoService
 var _clock := 0.0
 ## World-history notices waiting for a quiet moment: [kind ("toast"/"banner"), text, sub]
 var _history_queue: Array = []
@@ -180,6 +181,7 @@ func _build_adventure() -> void:
 	_build_studies()
 	_build_history()
 	_build_base()
+	_build_eco()
 	$WorldMap.places = func():
 		var out := [[Village.CENTER, "風見の里", Color(1.0, 0.85, 0.5)]] + dungeons.map_places()
 		if build.base_pos() != Vector3.INF:
@@ -224,6 +226,21 @@ func _build_base() -> void:
 	devices.open_pen = func(i: int): if not UiState.any_open(): pen_menu.open_pen(i)
 	devices.open_lab = func(): if not UiState.any_open(): lab_menu.open()
 	devices.open_transfer = func(): if not UiState.any_open(): transfer_menu.open()
+
+## The living ecosystem (4-4): camps change with what the player does in each region.
+func _build_eco() -> void:
+	eco = EcoService.new()
+	eco.name = "Ecosystem"
+	add_child(eco)
+	eco.setup(player, combat_hud, study_notifier)
+	eco.busy = func(): return in_title or (story != null and story.dialogue.is_open())
+	eco.save = save_game
+	eco.base_info = func(): return [build.base_pos(), build.pieces.size()]
+	monsters.eco = eco
+	study_menu.forms_of = eco.state.forms_of
+	monsters.is_night = func(): return env.day.is_night()
+	devices.service.released.connect(eco.on_released)
+	$Journal.eco = eco
 
 ## The five studies (L), their level-up banners and the tools made with 技術.
 func _build_studies() -> void:
@@ -450,6 +467,7 @@ func _restore(args: PackedStringArray) -> void:
 		if Discovery.extra.has("state"): # a save from before the studies
 			_migrate_studies()
 	devices.load_state(Discovery.extra.get("base")) # none in a save from before 4-3: empty
+	eco.state.from_dict(Discovery.extra.get("eco")) # none in a save from before 4-4: all as usual
 	_rebuild_safe_zones()
 	var look_d = Discovery.extra.get("look")
 	for a in args:
@@ -476,6 +494,7 @@ func save_game() -> void:
 	Discovery.extra["studies"] = player.combat.studies.to_dict()
 	Discovery.extra["history"] = History.to_dict()
 	Discovery.extra["base"] = devices.state.to_dict()
+	Discovery.extra["eco"] = eco.state.to_dict()
 	Discovery.extra["story"] = story.to_dict()
 	if horse:
 		Discovery.extra["horse"] = horse.to_dict()
@@ -818,6 +837,8 @@ func _dev_args(args: PackedStringArray) -> void:
 					$Journal.open_chronicle()
 				elif which == "journal":
 					$Journal.toggle()
+				elif which == "creatures": # 4-4: the 生き物 tab with the 生態の地図
+					$Journal.open_creatures()
 				elif which == "research":
 					research_menu.open_at(&"office")
 				elif which == "journey":
@@ -882,6 +903,54 @@ func _dev_args(args: PackedStringArray) -> void:
 					player.place_at(Vector3(p.x, gen.height_at(p.x, p.z) + 0.3, p.z))
 					$CameraRig.global_position = player.global_position
 					print("[base] weakened %s at %s" % [best.spec.id, best.global_position]))
+		elif a == "--eco-off": # dev: monsters as before 4-4 (to compare)
+			eco.off = true
+		elif a.begins_with("--eco-skip="): # dev: run the eco clock on by <days>
+			eco.state.advance(a.substr(11).to_float() * EcoData.DAY / eco.state.time_scale)
+			print("[eco] clock %.0f s, season %d" % [eco.state.clock, eco.state.season()])
+		elif a.begins_with("--eco-set="): # dev: --eco-set=12:mossling:p=1.4,v=0.9,m=0.3 (region visited)
+			var parts := a.substr(10).split(":")
+			var r := parts[0].to_int()
+			var si := EcoData.sp_index(StringName(parts[1]))
+			if parts.size() > 2 and si >= 0:
+				eco.state.visit(r)
+				for kv in parts[2].split(","):
+					var x := kv.get_slice("=", 1).to_float()
+					match kv.get_slice("=", 0):
+						"p": eco.state.set_p(r, si, x)
+						"v": eco.state.set_v(r, si, x)
+						"m": eco.state.set_m(r, si, x)
+						"h": eco.state.set_h(r, si, x)
+						"q": eco.state.set_q(r, si, x)
+		elif a.begins_with("--season="): # dev: --season=0..3 (the eco clock moves to that season)
+			var span := EcoData.SEASON_DAYS * EcoData.DAY
+			var want := clampi(a.substr(9).to_int(), 0, 3)
+			eco.state.clock = (floorf(eco.state.clock / (span * 4.0)) * 4.0 + want) * span + 1.0
+			eco.state.season_seen = eco.state.season_count()
+		elif a.begins_with("--nushi="): # dev: --nushi=12:mossling (that region's 主 is ready to appear)
+			var r := a.substr(8).get_slice(":", 0).to_int()
+			var si := EcoData.sp_index(StringName(a.substr(8).get_slice(":", 1)))
+			if si >= 0:
+				eco.state.visit(r)
+				eco.state.set_v(r, si, 1.0)
+				eco.state.set_p(r, si, 1.2)
+				eco.state.set_q(r, si, 5.0)
+				eco.state.nushi["%d:%d" % [r, si]] = {"ready": EcoData.NUSHI_DAYS, "cool": 0.0}
+				var camp := monsters.nushi_camp(r, si)
+				print("[eco] 主 ready at region %d (%s), camp %s" % [r, EcoData.SPECIES[si], monsters._camps[camp]["pos"] if camp >= 0 else "none (first ring or no camp)"])
+		elif a.begins_with("--eco-lineup"): # dev: --eco-lineup[=species] every form in a row ahead (looks check)
+			var sp := StringName(a.get_slice("=", 1)) if a.contains("=") else &"mossling"
+			_eco_lineup.call_deferred(sp)
+		elif a.begins_with("--fell-near"): # dev: after <sec> (default 10), a 主 (else the nearest monster) falls to the player (rewards, eco)
+			var wait2 := a.get_slice("=", 1).to_float() if a.contains("=") else 10.0
+			get_tree().create_timer(wait2).timeout.connect(func():
+				var best: Monster = null
+				for m in get_tree().get_nodes_in_group("monster"): # a 主 first, else the nearest
+					if m is Monster and m.alive() and (best == null or (m.spec.nushi and not best.spec.nushi) or (m.spec.nushi == best.spec.nushi and m.global_position.distance_to(player.global_position) < best.global_position.distance_to(player.global_position))):
+						best = m
+				if best:
+					print("[eco] felled %s%s (region %d)" % [best.spec.prefix, best.spec.name, best.spec.region])
+					best.take_hit(best.hp + 999, player.global_position))
 		elif a == "--tower-reveal": # dev: climb the first tower after a moment
 			get_tree().create_timer(3.0).timeout.connect(func():
 				var tws := build.of_type(&"obs_tower")
@@ -903,6 +972,34 @@ func _dev_args(args: PackedStringArray) -> void:
 			cam.global_position = Vector3(v[0], v[1], v[2])
 			cam.look_at(Vector3(v[3], v[4], v[5]))
 			cam.make_current()
+
+## Dev (--eco-lineup): the usual, small, big, used-to-people and 主 forms of a species standing
+## in a row 9 m ahead of the player, calm (they do not notice the player), plus two 宵蛾.
+func _eco_lineup(sp: StringName) -> void:
+	await get_tree().create_timer(1.0).timeout
+	var fwd := -Vector3(sin($CameraRig.yaw), 0, cos($CameraRig.yaw))
+	var side := fwd.cross(Vector3.UP).normalized()
+	var looks := [[0.0, 0.0, false], [-1.0, 0.0, false], [1.0, 0.0, false], [0.0, 1.0, false], [1.0, 0.0, true]]
+	for i in looks.size() + 1:
+		var p: Vector3 = player.global_position + fwd * 9.0 + side * (i - 2.5) * 3.2
+		p.y = gen.height_at(p.x, p.z) + 0.2
+		var spec: MonsterSpec
+		if i < looks.size():
+			spec = EcoRules.apply(MonsterDB.spec(sp, 3), looks[i][0], looks[i][1], 1, looks[i][2])
+			spec.region = EcoData.region(p.x, p.z)
+		else:
+			spec = MonsterDB.spec(EcoData.MOTH, 3)
+		spec.notice = 0.0
+		var m := Monster.create(spec, gen, p, player)
+		add_child(m) # not under the spawner: still shown with --no-monsters
+		m.add_to_group("eco_lineup")
+		m.rotation.y = atan2(fwd.x, fwd.z)
+		m._bar_show = 9999.0
+	print("[eco] lineup of %s" % sp)
+	await get_tree().create_timer(2.0).timeout
+	for m in get_tree().get_nodes_in_group("eco_lineup"):
+		if m is Monster:
+			print("[eco]  %s%s scale %.2f at %s" % [m.spec.prefix, m.spec.name, m._vis["root"].scale.x, m.global_position.snappedf(0.1)])
 
 ## Dev: lays out a 2x2-cell house with every kind of piece, snapped like the player would.
 func _build_demo(at: Vector3) -> void:
