@@ -15,6 +15,10 @@ static func build(id: StringName) -> Dictionary:
 			return _cloud_crane()
 		&"canopy_wyrm":
 			return _canopy_wyrm()
+		&"nameless_warden":
+			return _nameless_warden()
+		&"thread_binder":
+			return _thread_binder()
 	return _root_beast()
 
 static func _mat(c: Color, rough := 0.85, emit := Color(0, 0, 0), e := 0.0) -> StandardMaterial3D:
@@ -317,3 +321,102 @@ static func _canopy_wyrm() -> Dictionary:
 	light.position = Vector3(0, 1.4, -2.2)
 	body.add_child(light)
 	return {"root": root, "parts": {"body": body, "head": head, "wings": wings, "tail": tail, "bed": bed, "light": light}, "tint": [stone, plate]}
+
+## 名なしの守衛 — a hollow giant like an empty suit of armour: two stone legs, a block of a chest
+## lined with thin glowing threads (the weave), no head but a white faceless mask floating over it
+## under a hood, long arms ending in gold rings, and four gold rings circling it.
+static func _nameless_warden() -> Dictionary:
+	var root := Node3D.new()
+	var body := _pivot(root, Vector3.ZERO)
+	var stone := _mat(Color(0.52, 0.52, 0.58), 0.85)
+	var stone_dark := _mat(Color(0.38, 0.4, 0.48), 0.9)
+	var gold := _mat(Color(0.85, 0.7, 0.4), 0.3)
+	gold.metallic = 0.7
+	var weave := _mat(Color(0.7, 0.85, 1.0), 0.4, Color(0.7, 0.85, 1.0), 1.6)
+	var mask := _mat(Color(0.96, 0.96, 1.0), 0.3, Color(0.8, 0.88, 1.0), 0.6)
+	var legs := _legs(root, stone_dark, [Vector3(-0.55, 2.0, 0), Vector3(0.55, 2.0, 0)], 0.32, 0.38, 2.0)
+	_mesh(body, BoxMesh.new(), stone, Vector3(0, 2.95, 0), Vector3(2.0, 1.9, 1.2))
+	_mesh(body, BoxMesh.new(), stone_dark, Vector3(0, 2.05, 0), Vector3(1.6, 0.4, 1.0)) # the waist
+	for sx in [-1.0, 1.0]: # shoulder plates
+		_mesh(body, BoxMesh.new(), stone_dark, Vector3(sx * 1.15, 3.75, 0), Vector3(0.8, 0.3, 1.2), Vector3(0, 0, sx * -12))
+	for i in 4: # the weave: glowing threads over the chest
+		_mesh(body, BoxMesh.new(), weave, Vector3(-0.6 + i * 0.4, 2.95, -0.61), Vector3(0.04, 1.6, 0.02), Vector3(0, 0, 18 if i % 2 == 0 else -18))
+	_mesh(body, BoxMesh.new(), weave, Vector3(0, 3.5, -0.61), Vector3(1.7, 0.04, 0.02))
+	_mesh(body, BoxMesh.new(), weave, Vector3(0, 2.4, -0.61), Vector3(1.7, 0.04, 0.02))
+	var head := _pivot(body, Vector3(0, 4.55, -0.1))
+	_mesh(head, _sph(0.42, 14), mask, Vector3.ZERO, Vector3(0.85, 1.1, 0.6))
+	var hood := PrismMesh.new()
+	hood.size = Vector3(1.2, 0.9, 1.0)
+	_mesh(head, hood, stone_dark, Vector3(0, 0.45, 0.15))
+	for sx in [-1.0, 1.0]: # no face: only two thin dark slits
+		_mesh(head, BoxMesh.new(), _mat(Color(0.05, 0.05, 0.1)), Vector3(sx * 0.14, 0.06, -0.25), Vector3(0.18, 0.025, 0.04))
+	var arms := []
+	for sx in [-1.0, 1.0]:
+		var arm := _pivot(body, Vector3(sx * 1.25, 3.6, 0))
+		_mesh(arm, _cyl(0.22, 0.26, 2.6, 10), stone, Vector3(0, -1.3, 0))
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.28
+		ring.outer_radius = 0.42
+		ring.rings = 16
+		ring.ring_segments = 8
+		_mesh(arm, ring, gold, Vector3(0, -2.55, 0))
+		arms.append(arm)
+	var orbit := _pivot(root, Vector3(0, 3.0, 0))
+	for i in 4:
+		var a := TAU * i / 4.0
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.35
+		tm.outer_radius = 0.48
+		tm.rings = 16
+		tm.ring_segments = 8
+		_mesh(orbit, tm, gold, Vector3(cos(a) * 2.6, 0.35 * sin(a * 2.0), sin(a) * 2.6), Vector3.ONE, Vector3(90, rad_to_deg(-a), 0))
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.75, 0.85, 1.0)
+	light.light_energy = 1.6
+	light.omni_range = 10.0
+	light.shadow_enabled = false
+	light.position = Vector3(0, 4.4, -0.6)
+	body.add_child(light)
+	return {"root": root, "parts": {"body": body, "head": head, "arms": arms, "orbit": orbit, "legs": legs, "light": light, "weave": weave},
+		"tint": [stone, stone_dark]}
+
+## 千糸の綴じ手 — the keeper of the weavers' undercroft: a round brass-bound body on six jointed
+## stone legs, a great spool turning on its back with threads of light running to the legs, and a
+## crown of needles over a face of three glowing eyes.
+static func _thread_binder() -> Dictionary:
+	var root := Node3D.new()
+	var body := _pivot(root, Vector3(0, 0.2, 0))
+	var stone := _mat(Color(0.46, 0.44, 0.52), 0.85)
+	var brass := _mat(Color(0.82, 0.64, 0.32), 0.3)
+	brass.metallic = 0.7
+	var thread := _mat(Color(1.0, 0.9, 0.6), 0.4, Color(1.0, 0.82, 0.45), 1.8)
+	_mesh(body, _sph(1.2, 16), stone, Vector3(0, 2.0, 0.2), Vector3(1.2, 0.85, 1.35))
+	_mesh(body, _cyl(1.5, 1.5, 0.18, 20), brass, Vector3(0, 1.95, 0.2)) # the brass band
+	var head := _pivot(body, Vector3(0, 2.05, -1.35))
+	_mesh(head, _sph(0.6, 14), stone, Vector3.ZERO, Vector3(1.0, 0.8, 0.9))
+	for i in 3:
+		_mesh(head, _sph(0.1, 8), _mat(Color(0.2, 0.1, 0.02), 0.3, Color(1.0, 0.75, 0.3), 3.0), Vector3((i - 1) * 0.22, 0.12 - absf(i - 1) * 0.06, -0.5))
+	for i in 5: # the crown of needles
+		_mesh(head, _cyl(0.0, 0.05, 0.9, 6), brass, Vector3((i - 2) * 0.18, 0.7, 0.1), Vector3.ONE, Vector3(-15, 0, (i - 2) * -12))
+	var spool := _pivot(body, Vector3(0, 3.1, 0.5))
+	_mesh(spool, _cyl(0.75, 0.75, 1.6, 14), thread, Vector3.ZERO, Vector3.ONE, Vector3(0, 0, 90))
+	for sx in [-1.0, 1.0]:
+		_mesh(spool, _cyl(1.0, 1.0, 0.12, 16), brass, Vector3(sx * 0.85, 0, 0), Vector3.ONE, Vector3(0, 0, 90))
+	var legs := []
+	for k in 6:
+		var side := -1.0 if k < 3 else 1.0
+		var z := -0.8 + (k % 3) * 0.9
+		var leg := _pivot(root, Vector3(side * 1.1, 2.0, z))
+		leg.rotation.z = side * -0.6
+		_mesh(leg, _cyl(0.12, 0.18, 1.7, 8), stone, Vector3(side * 0.6, -0.1, 0), Vector3.ONE, Vector3(0, 0, side * 70))
+		_mesh(leg, _cyl(0.05, 0.14, 2.0, 8), brass, Vector3(side * 1.35, -1.0, 0), Vector3.ONE, Vector3(0, 0, side * -25))
+		_mesh(leg, BoxMesh.new(), thread, Vector3(side * 0.7, 0.55, 0), Vector3(1.4, 0.03, 0.03), Vector3(0, 0, side * 30))
+		legs.append(leg)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.82, 0.5)
+	light.light_energy = 1.8
+	light.omni_range = 9.0
+	light.shadow_enabled = false
+	light.position = Vector3(0, 3.0, 0)
+	body.add_child(light)
+	return {"root": root, "parts": {"body": body, "head": head, "legs": legs, "spool": spool, "light": light}, "tint": [stone]}

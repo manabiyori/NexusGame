@@ -9,7 +9,8 @@ const START := {&"sky": &"a1", &"deep": &"dome_a", &"city": &"plaza"}
 const MARKS := [&"sky", &"deep", &"city"]
 const NAMES := [&"yunagi", &"kazemusubi", &"kaeribi"]
 const SEEN := [&"elder_sky", &"elder_deep", &"elder_city", &"elder_marks", &"enter_sky", &"enter_deep", &"enter_city",
-	&"wind_hint", &"fall_hint", &"marks_banner", &"land_first", &"cloud_hint"]
+	&"wind_hint", &"fall_hint", &"marks_banner", &"land_first", &"cloud_hint",
+	&"city_ghost", &"city_turret", &"city_water", &"city_door", &"city_dungeon"]
 
 var r := {} ## kind -> state
 var marks: Array = []
@@ -40,8 +41,23 @@ func state(kind: StringName) -> Dictionary:
 
 ## Fixed ids allowed in each list of a realm (unknown ones are dropped on load).
 static func allowed(kind: StringName, key: String) -> Array:
+	if kind == &"city":
+		match key:
+			"chests":
+				return CityLayout.chest_ids()
+			"finds":
+				return CityLayout.find_ids()
+			"steles":
+				return CityLayout.stele_ids()
+			"seals":
+				return CityLayout.SEALS
+			"levers":
+				return CityLayout.LEVERS
+			"devices":
+				return []
+		return []
 	if kind != &"sky":
-		return [] # 4-6 / 4-7 fill these; until then anything string-like is kept
+		return [] # 4-7 fills these; until then anything string-like is kept
 	match key:
 		"shrines":
 			return SkyLayout.shrines()
@@ -130,5 +146,5 @@ func _load_one(kind: StringName, v: Dictionary) -> void:
 			st[key] = Studies._ids(got, allowed(kind, key))
 		elif cur is StringName:
 			var sid := StringName(got) if got is String else &""
-			var ok := sid in SkyLayout.shrines() if kind == &"sky" else sid != &""
+			var ok: bool = sid in SkyLayout.shrines() if kind == &"sky" else (sid == START[kind] if kind == &"city" else sid != &"")
 			st[key] = sid if ok else START[kind]

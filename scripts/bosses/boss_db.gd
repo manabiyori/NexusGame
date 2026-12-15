@@ -93,6 +93,37 @@ const BOSSES := {
 			{"kind": &"summon", "range": 30.0, "windup": 0.8, "recover": 0.8, "count": 2, "minion": &"cloudpuff"},
 		],
 	},
+	# 4-6 忘却都市: the guardian of the hall of the pillar (RealmRun; two pieces of gear, no power)
+	&"realm_city": {
+		"id": &"nameless_warden", "name": "名なしの守衛", "hp": 6000, "attack": 84, "defense": 28,
+		"xp": 11000, "coins": Vector2i(1300, 1500), "speed": 3.8, "radius": 1.4, "height": 5.0, "box": Vector3(2.6, 5.0, 2.6), "box_z": 0.0,
+		"power": &"", "gear": &"namegiver_blade", "gear2": &"weaver_robe", "color": Color(0.85, 0.8, 1.0),
+		"p1": [
+			{"kind": &"slam", "range": 6.0, "windup": 1.0, "recover": 1.1, "radius": 6.5, "mult": 1.3},
+			{"kind": &"charge", "range": 16.0, "windup": 0.85, "act": 0.9, "recover": 1.1, "mult": 1.2},
+			{"kind": &"volley", "range": 18.0, "windup": 0.9, "recover": 1.0, "count": 6, "mult": 0.8},
+		],
+		"p2": [
+			{"kind": &"wave", "range": 8.0, "windup": 0.9, "recover": 0.9, "radius": 14.0, "mult": 1.1},
+			{"kind": &"spikes", "range": 18.0, "windup": 1.0, "recover": 0.9, "count": 6, "radius": 2.4, "mult": 1.1},
+			{"kind": &"summon", "range": 30.0, "windup": 0.8, "recover": 0.8, "count": 2, "minion": &"nameless"},
+		],
+	},
+	# 4-6 忘却都市: the guardian at the bottom of 忘れ路の地下, under the dry canal (gear, no power)
+	&"big_city": {
+		"id": &"thread_binder", "name": "千糸の綴じ手", "hp": 4600, "attack": 74, "defense": 24,
+		"xp": 7000, "coins": Vector2i(900, 1060), "speed": 3.6, "radius": 1.9, "height": 3.4, "box": Vector3(4.0, 3.2, 4.0), "box_z": 0.0,
+		"power": &"", "gear": &"threadbound_mail", "color": Color(0.95, 0.8, 0.5),
+		"p1": [
+			{"kind": &"volley", "range": 18.0, "windup": 0.9, "recover": 1.1, "count": 5, "mult": 0.8},
+			{"kind": &"slam", "range": 5.5, "windup": 1.0, "recover": 1.1, "radius": 6.0, "mult": 1.25},
+		],
+		"p2": [
+			{"kind": &"spikes", "range": 18.0, "windup": 1.0, "recover": 0.9, "count": 5, "radius": 2.4, "mult": 1.1},
+			{"kind": &"charge", "range": 16.0, "windup": 0.85, "act": 0.9, "recover": 1.1, "mult": 1.15},
+			{"kind": &"summon", "range": 30.0, "windup": 0.8, "recover": 0.8, "count": 2, "minion": &"gearwarden"},
+		],
+	},
 }
 
 static func get_boss(site_id: StringName) -> Dictionary:

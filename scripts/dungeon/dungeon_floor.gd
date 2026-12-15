@@ -19,6 +19,7 @@ const THEMES := {
 	&"highland": [Color(0.42, 0.4, 0.48), Color(0.3, 0.28, 0.36), Color(0.75, 0.55, 1.0), Color(0.8, 0.7, 1.0), &"crystal"],
 	&"stone": [Color(0.4, 0.39, 0.37), Color(0.27, 0.26, 0.25), Color(0.35, 0.85, 0.75), Color(1.0, 0.68, 0.38), &"moss"],
 	&"sky": [Color(0.9, 0.9, 0.92), Color(0.8, 0.82, 0.86), Color(0.6, 0.88, 1.0), Color(0.72, 0.9, 1.0), &"cloud"],
+	&"city": [Color(0.46, 0.44, 0.54), Color(0.32, 0.31, 0.4), Color(0.95, 0.78, 0.45), Color(0.78, 0.82, 1.0), &"loom"],
 }
 
 var layout: DungeonLayout
@@ -153,6 +154,14 @@ func _decorate(c: Vector3, i: int) -> void:
 				var hc := _rng.randf_range(0.7, 1.8)
 				_box(_walls, p + Vector3(0, 0.15, 0), Vector3(0.9, 0.3, 0.9), false, _rng.randf() * PI)
 				_spike(_accent, p + Vector3(0, 0.3, 0), 0.28 * hc, hc)
+			&"loom": # the weavers' undercroft: a thread post with spools, a shelf of stone, a glowing thread
+				var yaw := _rng.randf() * PI
+				_box(_walls, p + Vector3(0, 1.1, 0), Vector3(0.25, 2.2, 0.25), true, yaw)
+				for k2 in 3:
+					_box(_accent, p + Vector3(0, 0.5 + k2 * 0.6, 0), Vector3(0.5, 0.22, 0.5), false, yaw + k2 * 0.5)
+				if _rng.randf() < 0.5:
+					_box(_walls, p + Vector3(1.2, 0.9, 0), Vector3(0.5, 1.8, 2.2), true, yaw)
+				_box(_accent, p + Vector3(0.6, 2.25, 0), Vector3(1.4, 0.03, 0.03), false, yaw)
 			&"roots":
 				# a gnarled root: thick at the wall end, thinning and bending as it creeps out
 				var r := _rng.randf_range(0.22, 0.4)
@@ -281,7 +290,7 @@ func _accent_mat() -> StandardMaterial3D:
 	m.albedo_color = a
 	m.roughness = 0.6
 	match theme[4]:
-		&"crystal", &"moss", &"cloud":
+		&"crystal", &"moss", &"cloud", &"loom":
 			m.emission_enabled = true
 			m.emission = a
 			m.emission_energy_multiplier = 1.8 if theme[4] == &"moss" else 1.4

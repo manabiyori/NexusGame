@@ -8,7 +8,7 @@ const KINDS := [&"sky", &"deep", &"city"]
 ## raised (its floor stays above PlayerSafety.KILL_HEIGHT).
 const ORIGIN := {&"sky": Vector3(0, 0, 3000), &"deep": Vector3(0, 150, 4000), &"city": Vector3(0, 0, 5000)}
 ## Realms that have an entrance in this version (4-6 adds city, 4-7 deep).
-const ENABLED := [&"sky"]
+const ENABLED := [&"sky", &"city"]
 const SITE_IDS := {&"sky": &"realm_sky", &"deep": &"realm_deep", &"city": &"realm_city"}
 const NAMES := {&"sky": "浮遊大陸", &"deep": "深海領域", &"city": "忘却都市"}
 const GATE_NAMES := {&"sky": "風の環", &"deep": "水底の渦", &"city": "名のない門"}
@@ -17,6 +17,12 @@ const MARK_NAMES := {&"sky": "空の灯", &"deep": "水底の記憶", &"city": "
 const MAP_COLORS := {&"sky": Color(0.7, 0.9, 1.0), &"deep": Color(0.4, 0.9, 0.9), &"city": Color(0.8, 0.75, 0.95)}
 ## Strength of each part (QA tunes these in one place).
 const TIER_SKY := {&"A": 4, &"B": 5, &"C": 5, &"M": 5}
+## 忘却都市: the plaza and the four quarters, and the hall of the pillar under the plaza.
+const TIER_CITY := {&"quarter": 6, &"hall": 7}
+## 忘却都市: an arrow of light from a turret (6-3), blocked by 晶護 and a roll.
+const TRAP_ATTACK := 36
+## 忘却都市: below this (relative y) the hero has fallen into 忘却の淵.
+const CITY_FALL_Y := -25.0
 ## Falling off an island: below origin.y − FALL_DEPTH → back to the last ground, HP − FALL_HP.
 const FALL_DEPTH := 40.0
 const FALL_HP := 0.08

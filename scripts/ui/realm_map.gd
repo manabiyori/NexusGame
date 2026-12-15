@@ -31,11 +31,18 @@ func _build() -> void:
 
 func _refresh() -> void:
 	_title.text = "%s の略図" % RealmData.NAMES.get(run.kind, "")
+	if run.kind == &"city":
+		_legend.text = "□ 区　● 読んだ碑　金の縁 息の印を受け取った区　◎ 忘れ路の地下　◇ 篝火　▲ あなた　　［M］閉じる"
+		_canvas.queue_redraw()
+		return
 	var full: bool = run.player.combat.studies.unlocked(&"sky_map")
 	_legend.text = "● 行った島　◇ 祠　△ 上昇気流　◎ 風鳴りの空殿　▲ あなた" + ("" if full else "　　（探索「空の地図欄」で、まだ行っていない島も見える）") + "　　［M］閉じる"
 	_canvas.queue_redraw()
 
 func _draw_map() -> void:
+	if run != null and run.kind == &"city" and run.city != null:
+		_draw_city()
+		return
 	if run == null or run.kind != &"sky" or run.sky == null:
 		return
 	var full: bool = run.player.combat.studies.unlocked(&"sky_map")
@@ -106,5 +113,64 @@ func _draw_map() -> void:
 	var me: Vector2 = to.call(pp)
 	var f := run.player.facing()
 	var dir := Vector2(f.z, -f.x)
+	var side := Vector2(-dir.y, dir.x)
+	_canvas.draw_colored_polygon(PackedVector2Array([me + dir * 11.0, me - dir * 6.0 + side * 6.0, me - dir * 6.0 - side * 6.0]), Color(1.0, 0.5, 0.35))
+
+## 忘却都市: the plaza and the four quarters from above (north up), the streets remembered (solid)
+## or not (dotted), the steles read, the seals held (a gold rim), the hero. Below the plaza: the
+## hall of the pillar and the archive.
+func _draw_city() -> void:
+	var st := run.state(&"city")
+	var size := _canvas.size
+	var font := UiFont.get_font()
+	_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.1, 0.16, 0.7))
+	var lp := run.player.global_position - run.city.origin
+	var under := lp.y < -8.0
+	var k := (size.y - 40.0) / (80.0 if under else 270.0)
+	var mid := size * 0.5
+	var to := func(p: Vector3) -> Vector2: return mid + Vector2(p.x, p.z) * k
+	var ink := Color(0.85, 0.82, 1.0)
+	var gold := Color(1.0, 0.85, 0.5)
+	if under:
+		_canvas.draw_rect(Rect2(to.call(Vector3(-CityLayout.HALL_HALF, 0, -CityLayout.HALL_HALF)), Vector2.ONE * CityLayout.HALL_HALF * 2.0 * k), Color(0.4, 0.38, 0.55, 0.8))
+		_canvas.draw_circle(to.call(Vector3.ZERO), CityLayout.PILLAR_R * k, Color(0.8, 0.8, 0.95))
+		var ar := Rect2(to.call(CityLayout.ARCHIVE - Vector3(8, 0, 6)), Vector2(16, 12) * k)
+		if st["archive"]:
+			_canvas.draw_rect(ar, Color(0.45, 0.4, 0.6, 0.8))
+		_canvas.draw_rect(ar, ink, false, 1.5)
+		_canvas.draw_string(font, to.call(Vector3(-6, 0, 14)), CityLayout.area(&"hall")["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, gold)
+	else:
+		for g in CityLayout.ghosts():
+			if not String(g["id"]).begins_with("street"):
+				continue
+			var on := run.city.is_remembered(g["id"])
+			for part in g["parts"]:
+				if part.has("a"):
+					var a: Vector2 = to.call(part["a"])
+					var b: Vector2 = to.call(part["b"])
+					if on:
+						_canvas.draw_line(a, b, Color(0.7, 0.68, 0.85), maxf(part["w"] * k, 2.0))
+					else:
+						_canvas.draw_dashed_line(a, b, Color(0.8, 0.85, 1.0, 0.5), 1.5, 6.0)
+		for a in CityLayout.AREAS:
+			if a["id"] in [&"hall", &"archive"]:
+				continue
+			var c: Vector2 = to.call(a["at"])
+			var held: bool = a.has("seal") and a["seal"] in st["seals"]
+			if a["id"] == &"plaza":
+				_canvas.draw_circle(c, CityLayout.PLAZA_R * k, Color(0.42, 0.4, 0.55, 0.85))
+			else:
+				var h: Vector2 = a["half"] * k
+				_canvas.draw_rect(Rect2(c - h, h * 2.0), Color(0.36, 0.34, 0.5, 0.8))
+				_canvas.draw_rect(Rect2(c - h, h * 2.0), gold if held else ink, false, 3.0 if held else 1.0)
+			_canvas.draw_string(font, c + Vector2(-30, 6), a["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.95, 0.85))
+		_canvas.draw_string(font, to.call(CityLayout.DUNGEON_GATE) + Vector2(-6, 6), "◎", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9, 0.85, 1.0))
+		_canvas.draw_string(font, to.call(CityLayout.BONFIRE) + Vector2(-6, 6), "◇", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.8, 0.5))
+	for s in CityLayout.STELES:
+		if (s["at"].y < -8.0) == under and s["id"] in st["steles"]:
+			_canvas.draw_circle(to.call(s["at"]), 4.0, gold)
+	var me: Vector2 = to.call(lp)
+	var f := run.player.facing()
+	var dir := Vector2(f.x, f.z).normalized()
 	var side := Vector2(-dir.y, dir.x)
 	_canvas.draw_colored_polygon(PackedVector2Array([me + dir * 11.0, me - dir * 6.0 + side * 6.0, me - dir * 6.0 - side * 6.0]), Color(1.0, 0.5, 0.35))

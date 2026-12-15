@@ -124,7 +124,10 @@ func _realm_rows() -> void:
 			var why: String = RealmRules.can_enter(k, combat.powers, combat.studies)["reason"]
 			if why != "":
 				what = why
-		var t := label(("◆ " if done else "◇ ") + (RealmData.NAMES[k] if known else "？？？") + ("　" + what if what != "" else ""), 17,
+		var nm: String = RealmData.NAMES[k]
+		if k == &"city" and realms.progress.named != "":
+			nm += "（%s）" % NameMenu.city_name(realms.progress.named)
+		var t := label(("◆ " if done else "◇ ") + (nm if known else "？？？") + ("　" + what if what != "" else ""), 17,
 				GOLD if done else (INK if known else DIM_INK))
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

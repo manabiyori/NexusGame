@@ -793,6 +793,46 @@ func has_look() -> bool:
 
 var _look_chosen := false
 
+## Dev (--cliff-test): the hero on the top of the steepest cliff with a flat top, monsters at its
+## foot; after 15 s prints how far above the foot each kind got ([cliff] lines).
+func _dev_cliff_test() -> void:
+	var h := gen.heights()
+	var n := TerrainGen.RES
+	var best := -1
+	var best_d := 0.0
+	for iz in range(8, n - 8):
+		for ix in range(8, n - 8):
+			var a := h[iz * n + ix]
+			var d := h[iz * n + ix + 1] - a
+			if d > best_d and a > TerrainGen.WATER_LEVEL + 1.0 and absf(h[iz * n + ix + 3] - h[iz * n + ix + 1]) < 4.0 and absf(h[iz * n + ix - 2] - a) < 3.0 and absf(h[iz * n + ix - 4] - a) < 3.0:
+				best_d = d
+				best = iz * n + ix
+	var foot := Vector3((best % n) * TerrainGen.CELL - TerrainGen.HALF_SIZE, 0, (best / n) * TerrainGen.CELL - TerrainGen.HALF_SIZE)
+	var top := foot + Vector3(5.0, 0, 0)
+	top.y = gen.height_at(top.x, top.z) + 0.5
+	foot.y = gen.height_at(foot.x - 2.0, foot.z)
+	player.place_at(top)
+	$CameraRig.global_position = top
+	$CameraRig.yaw = PI * 0.5
+	var ms := []
+	for k in 8:
+		var sp: StringName = [&"mossling", &"thornback", &"shellcrab", &"mossling"][k % 4]
+		var p := foot + Vector3(-2.5 - (k % 2) * 1.5, 0, -6.0 + k * 1.7)
+		p.y = gen.height_at(p.x, p.z) + 0.2
+		var m := Monster.create(MonsterDB.spec(sp, 1), gen, p, player)
+		monsters.add_child(m)
+		ms.append([m, p.y, sp])
+	print("[cliff] face %.1f m over 2 m at %s, top %.1f, foot %.1f" % [best_d, foot, top.y, foot.y])
+	var worst := {}
+	var t := 0.0
+	while t < 15.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		for e in ms:
+			if is_instance_valid(e[0]):
+				worst[e[2]] = maxf(worst.get(e[2], -INF), (e[0] as Node3D).global_position.y - float(e[1]))
+	print("[cliff] highest rise above the start after 15 s: ", worst)
+
 ## Puts the elder's horse into the world (once), standing at `at`.
 func spawn_horse(at: Vector3) -> void:
 	if horse == null:
@@ -853,7 +893,26 @@ func _dev_args(args: PackedStringArray) -> void:
 			var rk := StringName(a.substr(8))
 			if RealmData.NEEDS.get(rk, &"") != &"":
 				player.combat.powers.grant(RealmData.NEEDS[rk])
+			if rk == &"city": # the four powers and archaeology Lv5 at least
+				for pw in [&"root_climb", &"wind_ride", &"water_breath", &"crystal_guard"]:
+					player.combat.powers.grant(pw)
+				if player.combat.studies.level(&"archaeo") < 5:
+					player.combat.studies.set_level(&"archaeo", 5)
 			get_tree().create_timer(4.0).timeout.connect(func(): realms.enter(realms.site(rk)))
+		elif a == "--city-seals": # dev: before --realm=city, the steles P1..K1 read and the four seals held
+			for sid in [&"P1", &"R1", &"W1", &"S1", &"K1"]:
+				realms.progress.add_to(&"city", "steles", sid)
+			for sl in CityLayout.SEALS:
+				realms.progress.add_to(&"city", "seals", sl)
+		elif a.begins_with("--city-read="): # dev: after --realm=city, read that stele (as with [E]) 1.5 s in
+			var sid := StringName(a.substr(12))
+			realms.entered.connect(func(_s): get_tree().create_timer(1.5).timeout.connect(func():
+				if realms.city:
+					realms.city.read_stele(sid)), CONNECT_ONE_SHOT)
+		elif a == "--city-dungeon": # dev: after --realm=city, walk into 忘れ路の地下 (from its gate by the dry canal)
+			realms.entered.connect(func(_s): get_tree().create_timer(1.0).timeout.connect(func():
+				realms.warp(&"gate")
+				dungeons.enter_city(player.global_position)), CONNECT_ONE_SHOT)
 		elif a.begins_with("--realm-warp="): # dev: --realm-warp=a5|b1|c1|boss after --realm
 			var isl := StringName(a.substr(13))
 			realms.entered.connect(func(_s): get_tree().create_timer(0.5).timeout.connect(func(): realms.warp(isl)), CONNECT_ONE_SHOT)
@@ -868,6 +927,8 @@ func _dev_args(args: PackedStringArray) -> void:
 		elif a.begins_with("--warp="): # dev: --warp=goal after --enter
 			var kind := StringName(a.substr(7))
 			get_tree().create_timer(9.0).timeout.connect(func(): dungeons.warp(kind))
+		elif a == "--cliff-test": # dev: on top of a steep cliff, monsters below; prints how high they got
+			get_tree().create_timer(3.0).timeout.connect(_dev_cliff_test)
 		elif a == "--horse": # dev: have the elder's horse, standing beside the player
 			story.story.horse_given = true
 			spawn_horse(player.global_position + Vector3(2.5, 0, 0))
@@ -897,7 +958,7 @@ func _dev_args(args: PackedStringArray) -> void:
 				elif which == "journal":
 					$Journal.toggle()
 				elif which == "realm-map": # 4-5: the sketch map inside a realm (once inside)
-					if realms.in_realm() and realms.sky:
+					if realms.in_realm():
 						realm_map.open()
 					else:
 						realms.entered.connect(func(_s): get_tree().create_timer(1.0).timeout.connect(realm_map.open), CONNECT_ONE_SHOT)

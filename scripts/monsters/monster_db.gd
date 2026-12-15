@@ -26,9 +26,14 @@ const BASE := {
 		"drop": &"gale_feather", "drop_chance": 0.4, "speed": 5.8, "notice": 18.0, "attack_range": 2.6, "windup": 0.6, "recover": 1.2, "charge": true},
 	&"isletortoise": {"name": "島亀", "hp": 120, "attack": 18, "defense": 12, "xp": 36, "coins": Vector2i(14, 22),
 		"drop": &"sky_crystal", "drop_chance": 0.4, "speed": 1.8, "notice": 15.0, "attack_range": 9.0, "windup": 1.1, "recover": 2.4, "ranged": true},
+	# 4-6 忘却都市 only
+	&"nameless": {"name": "名なしの影", "hp": 70, "attack": 20, "defense": 6, "xp": 34, "coins": Vector2i(14, 20),
+		"drop": &"lore_thread", "drop_chance": 0.45, "speed": 3.6, "notice": 15.0, "attack_range": 2.2, "windup": 0.7, "recover": 1.2},
+	&"gearwarden": {"name": "歯車番", "hp": 150, "attack": 26, "defense": 16, "xp": 52, "coins": Vector2i(20, 30),
+		"drop": &"old_gear", "drop_chance": 0.4, "speed": 2.0, "notice": 12.0, "attack_range": 2.6, "windup": 1.2, "recover": 1.8},
 }
 ## Species of the realms (4-5〜4-7): fixed numbers, no ecosystem, no taming.
-const REALM := [&"cloudpuff", &"galewing", &"isletortoise"]
+const REALM := [&"cloudpuff", &"galewing", &"isletortoise", &"nameless", &"gearwarden"]
 ## Species that live in the open world (the rest appear only in dungeons).
 const OVERWORLD := [&"mossling", &"thornback", &"sporelamp"]
 const TIER_STEP := 180.0 ## m from the village per strength tier

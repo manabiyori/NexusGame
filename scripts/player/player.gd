@@ -127,7 +127,10 @@ func _physics_process(delta: float) -> void:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var dir := Vector3(input.x, 0, input.y).rotated(Vector3.UP, camera_yaw)
 	var wants_sprint := input_enabled and Input.is_action_pressed("sprint") and input.length() > 0.1
-	swimming = gen != null and not in_dungeon and swim_state(gen.height_at(global_position.x, global_position.z), global_position.y)
+	if sea_surface != INF: # a realm's water (the basin of 忘却都市)
+		swimming = realm_swims(global_position.y, sea_surface)
+	else:
+		swimming = gen != null and not in_dungeon and swim_state(gen.height_at(global_position.x, global_position.z), global_position.y)
 	var sprinting := false
 	var speed := WALK_SPEED
 	var breath := _has(&"water_breath")
@@ -169,12 +172,13 @@ func _physics_process(delta: float) -> void:
 	diving = false
 	gliding = false
 	if swimming:
-		velocity.y = swim_velocity_y(global_position.y)
+		var surface := sea_surface if sea_surface != INF else TerrainGen.WATER_LEVEL
+		velocity.y = swim_velocity_y(global_position.y, surface)
 		if breath and can_input:
 			if Input.is_action_pressed("dodge"):
 				diving = true
 				velocity.y = -DIVE_SPEED
-			elif Input.is_action_pressed("jump") and global_position.y < SWIM_FEET_Y - 0.3:
+			elif Input.is_action_pressed("jump") and global_position.y < SWIM_FEET_Y + (surface - TerrainGen.WATER_LEVEL) - 0.3:
 				velocity.y = DIVE_SPEED
 	elif climbing:
 		velocity.y = CLIMB_SPEED
@@ -221,7 +225,7 @@ func _physics_process(delta: float) -> void:
 		global_position = safety.clamp_to_bounds(global_position, TerrainGen.HALF_SIZE)
 	if safety.should_respawn(global_position):
 		place_at(safety.last_safe + Vector3.UP * 1.0)
-	elif swimming and stamina.exhausted():
+	elif swimming and stamina.exhausted() and sea_surface == INF:
 		# Out of strength in deep water: back to the last dry ground the player stood on, or the
 		# nearest shore when there is none (e.g. a game saved mid-swim).
 		var back := safety.last_safe
@@ -263,6 +267,10 @@ func _climb_check(dir: Vector3, can_input: bool, swim: bool, delta: float) -> bo
 ## is already in the water (a jump or fall from a bank swims only once it reaches the water).
 static func swim_state(ground: float, feet_y: float) -> bool:
 	return ground < TerrainGen.WATER_LEVEL - MAX_WADE_DEPTH and feet_y < SWIM_FEET_Y + 0.6
+
+## In a realm's water whose surface is at `surface` (INF: none), feet at `feet_y`.
+static func realm_swims(feet_y: float, surface: float) -> bool:
+	return surface != INF and feet_y < surface - 0.3
 
 ## Closest walkable dry ground to `p` (searching outward in rings), standing on the surface.
 static func nearest_dry(g: TerrainGen, p: Vector3) -> Vector3:

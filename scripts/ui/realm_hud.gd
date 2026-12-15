@@ -53,6 +53,15 @@ func announce(place: String) -> void:
 func set_height(h: float) -> void:
 	_info.text = "雲の上 %d m" % maxi(0, roundi(h))
 
+## 忘却都市: the steles read (記憶 n/12) and the seals of breath held (four rings).
+func set_city(city: CityRealm) -> void:
+	var st := city.state()
+	var n: int = st["steles"].size()
+	var rings := ""
+	for i in 4:
+		rings += "●" if i < st["seals"].size() else "○"
+	_info.text = "記憶 %d/%d　息の印 %s" % [n, CityLayout.STELES.size(), rings]
+
 func _process(delta: float) -> void:
 	if _big_t > 0.0:
 		_big_t -= delta

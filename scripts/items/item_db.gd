@@ -30,6 +30,9 @@ static func _ensure() -> void:
 	# 4-5 浮遊大陸: the guardian's blade and the smithy's 素材で作る
 	_row(&"cloudcrane_blade", &"weapon", "雲羽の大剣", "雲居の大鶴の羽から作られた、軽く長い刃。風が刃に沿って流れる。", 0, {"attack": 50, "sell": 1100})
 	_row(&"galefeather_blade", &"weapon", "嵐羽の短剣", "嵐羽の羽を束ねた、鋭くよくしなる短剣。", 0, {"attack": 40, "sell": 520})
+	# 4-6 忘却都市: the guardian's blade, the smithy's blade
+	_row(&"namegiver_blade", &"weapon", "名づけの剣", "名なしの守衛が守っていた、編み目の刃。名を呼ぶ者の手に、いちばん軽い。", 0, {"attack": 62, "sell": 1800})
+	_row(&"weaver_needle", &"weapon", "編み針の剣", "古い歯車と編み糸で作った、細身の剣。", 0, {"attack": 55, "sell": 950})
 	_row(&"crystalwing_blade", &"weapon", "晶翼の剣", "晶翼の守り手の翼から生まれた、透きとおる刃。", 0, {"attack": 44, "sell": 900})
 	# Armor
 	_row(&"traveler_coat", &"armor", "旅人の外套", "風を通さない厚手の外套。", 0, {"defense": 2, "sell": 2})
@@ -41,6 +44,10 @@ static func _ensure() -> void:
 	_row(&"cloudcotton_cloak", &"armor", "雲綿の羽織", "雲綿を何層も重ねた羽織。軽くて、衝撃をやわらげる。", 0, {"defense": 28, "sell": 480})
 	_row(&"windward_garb", &"armor", "風守の装束", "四つの力を集めた者に贈られる、風見の里の守り人の装束。", 0, {"defense": 34, "sell": 1200})
 	_row(&"wyrmstone_mantle", &"armor", "石竜の鱗衣", "天蓋の石竜の、雲の色をした鱗を綴じた羽織。重さを感じないほど軽い。", 0, {"defense": 31, "sell": 900})
+	# 4-6 忘却都市: the guardian's robe, the smithy's mail, the reward of 忘れ路の地下
+	_row(&"weaver_robe", &"armor", "編み手の外衣", "編み手たちが着ていたと伝わる外衣。糸のほつれが、そのまま模様になっている。", 0, {"defense": 48, "sell": 1600})
+	_row(&"mended_mail", &"armor", "継ぎ糸の鎧", "ほつれた糸を継ぎ合わせて作った鎧。", 0, {"defense": 40, "sell": 800})
+	_row(&"threadbound_mail", &"armor", "綴じ糸の帷子", "千糸の綴じ手の糸を、真鍮の輪で綴じ合わせた帷子。動くたびに、かすかに糸が鳴る。", 0, {"defense": 44, "sell": 1000})
 	# Consumables
 	_row(&"heal_herb", &"consumable", "癒し草", "かじると傷が少し癒える。HPを35回復。", 8, {"heal": 35})
 	_row(&"forest_elixir", &"consumable", "森の霊薬", "森の恵みを煮詰めた薬。HPを100回復。", 40, {"heal": 100})
@@ -56,6 +63,8 @@ static func _ensure() -> void:
 	_row(&"cloud_cotton", &"material", "雲綿の房", "雲綿が落とす、空気をたっぷり含んだ綿。", 0, {"sell": 10})
 	_row(&"gale_feather", &"material", "嵐の羽", "嵐羽の翼から抜けた、風を切る羽。", 0, {"sell": 20})
 	_row(&"sky_crystal", &"material", "空晶のかけら", "島亀の甲羅に育つ、空色の結晶のかけら。", 0, {"sell": 26})
+	_row(&"lore_thread", &"material", "ほつれた編み糸", "名なしの影のローブからほどけた、古い編み糸。", 0, {"sell": 28})
+	_row(&"old_gear", &"material", "古い歯車", "歯車番の背中で回っていた、真鍮の歯車。", 0, {"sell": 40})
 	_row(&"wood", &"material", "木材", "木から切り出した材木。建築に使う。", 0, {"sell": 1})
 	_row(&"stone", &"material", "石", "岩から割り取った石。建築に使う。", 0, {"sell": 1})
 

@@ -281,6 +281,8 @@ func _realm_tab(title: String) -> void:
 			continue
 		if k == &"sky" and realms != null and known:
 			list.add_child(_text(_sky_dungeon_line(), 16, Color(0.8, 0.9, 1.0)))
+		if k == &"city" and realms != null and known:
+			list.add_child(_text(_city_line(), 16, RealmData.MAP_COLORS[&"city"]))
 		for f in finds:
 			total += 1
 			var got: bool = f["id"] in st.get("finds", [])
@@ -306,6 +308,14 @@ func _sky_dungeon_line() -> String:
 	var dg: Dictionary = realms.world.dungeons.progress.get(DungeonSites.SKY_ID, {}) if realms.world and realms.world.dungeons else {}
 	var dline := "大ダンジョン「%s」：%s" % [DungeonSites.SKY_NAME, "主を倒した" if int(dg.get("boss_kills", 0)) > 0 else "入った"] if dg.get("found", false) else "大ダンジョン：？？？"
 	return "%s　　%s" % [land, dline]
+
+## 4-6: the city's name (once chosen) and its dungeon, in one line under 忘却都市.
+func _city_line() -> String:
+	var nm := NameMenu.city_name(realms.progress.named)
+	var name_line := "都の名：%s" % (nm if nm != "" else ("まだ呼ばれていない" if realms.progress.has_mark(&"city") else "？？？"))
+	var dg: Dictionary = realms.world.dungeons.progress.get(DungeonSites.CITY_ID, {}) if realms.world and realms.world.dungeons else {}
+	var dline := "大ダンジョン「%s」：%s" % [DungeonSites.CITY_NAME, "主を倒した" if int(dg.get("boss_kills", 0)) > 0 else "入った"] if dg.get("found", false) else "大ダンジョン：？？？"
+	return "%s　　%s" % [name_line, dline]
 
 # --- 世界年代記 ---------------------------------------------------------------------------
 

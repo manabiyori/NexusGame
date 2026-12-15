@@ -34,6 +34,10 @@ static func _build_other(id: StringName, tier: int, traits: Dictionary) -> Dicti
 			return _galewing(tier)
 		&"isletortoise":
 			return _isletortoise(tier)
+		&"nameless":
+			return _nameless(tier)
+		&"gearwarden":
+			return _gearwarden(tier)
 	return _mossling(tier, traits)
 
 # --- 4-4 forms --------------------------------------------------------------------------------
@@ -390,3 +394,83 @@ static func _isletortoise(tier: int) -> Dictionary:
 			legs.append(l)
 	return {"root": root, "parts": {"body": body, "head": head, "legs": legs, "crystal": crystal, "crystal_mat": crystal_m},
 		"tint": [shell, skin], "height": 1.4, "radius": 0.8}
+
+# --- 4-6 忘却都市 --------------------------------------------------------------------------------
+
+## 名なしの影 — a dweller whose name was forgotten: a long narrowing robe, a white mask with no face
+## but two thin slits, strips of cloth that flutter; no feet, it floats a little over the stones.
+static func _nameless(tier: int) -> Dictionary:
+	var root := Node3D.new()
+	var body := Node3D.new()
+	body.position.y = 0.3
+	root.add_child(body)
+	var robe := _mat(_tier_tint(Color(0.3, 0.3, 0.4), tier), 0.95)
+	var robe_dark := _mat(Color(0.18, 0.18, 0.26), 0.95)
+	var mask := _mat(Color(0.95, 0.95, 0.98), 0.35, Color(0.75, 0.85, 1.0), 0.5)
+	var slit := _mat(Color(0.05, 0.05, 0.08), 0.5, Color(0.6, 0.8, 1.0), 1.2)
+	_mesh(body, _cyl(0.22, 0.5, 1.35, 12), robe, Vector3(0, 0.68, 0))
+	_mesh(body, _cyl(0.12, 0.24, 0.3, 10), robe_dark, Vector3(0, 1.48, 0)) # the collar
+	_mesh(body, _cyl(0.0, 0.36, 0.55, 10), robe, Vector3(0, 1.95, 0.04)) # the hood
+	var face := Node3D.new()
+	face.position = Vector3(0, 1.72, -0.12)
+	body.add_child(face)
+	_mesh(face, _sphere(0.2, 12), mask, Vector3.ZERO, Vector3(0.9, 1.1, 0.7))
+	for sx in [-1.0, 1.0]:
+		_mesh(face, BoxMesh.new(), slit, Vector3(sx * 0.07, 0.03, -0.13), Vector3(0.09, 0.015, 0.02))
+	var cloth := Node3D.new()
+	cloth.position = Vector3(0, 0.25, 0)
+	body.add_child(cloth)
+	var strips := []
+	for i in 6:
+		var a := TAU * i / 6.0 + 0.3
+		var s := Node3D.new()
+		s.position = Vector3(cos(a) * 0.42, 0.1, sin(a) * 0.42)
+		s.rotation.y = -a
+		cloth.add_child(s)
+		var m := _mesh(s, BoxMesh.new(), robe_dark, Vector3(0, -0.22, 0), Vector3(0.18, 0.5, 0.02))
+		m.position.x = 0.02
+		strips.append(s)
+	return {"root": root, "parts": {"body": body, "cloth": cloth, "strips": strips, "mask": mask}, "tint": [robe, mask],
+		"height": 2.0, "radius": 0.5}
+
+## 歯車番 — an old keeper of stone and brass: a block of a body edged in brass, round arms and legs,
+## a toothed wheel turning on its back and one reddish eye.
+static func _gearwarden(tier: int) -> Dictionary:
+	var root := Node3D.new()
+	var body := Node3D.new()
+	root.add_child(body)
+	var stone := _mat(_tier_tint(Color(0.45, 0.45, 0.5), tier), 0.9)
+	var brass := _mat(Color(0.75, 0.6, 0.3), 0.35)
+	brass.metallic = 0.6
+	var eye := _mat(Color(0.3, 0.05, 0.02), 0.3, Color(1.0, 0.35, 0.2), 2.2)
+	_mesh(body, BoxMesh.new(), stone, Vector3(0, 1.45, 0), Vector3(1.2, 1.1, 0.8))
+	for y in [0.92, 1.98]:
+		_mesh(body, BoxMesh.new(), brass, Vector3(0, y, 0), Vector3(1.26, 0.08, 0.86))
+	_mesh(body, BoxMesh.new(), stone, Vector3(0, 2.15, -0.05), Vector3(0.6, 0.38, 0.55)) # the head
+	_mesh(body, _sphere(0.09, 8), eye, Vector3(0, 2.17, -0.33))
+	var arms := []
+	for sx in [-1.0, 1.0]:
+		var a := Node3D.new()
+		a.position = Vector3(sx * 0.72, 1.85, 0)
+		body.add_child(a)
+		_mesh(a, _cyl(0.14, 0.16, 1.0, 8), stone, Vector3(0, -0.5, 0))
+		_mesh(a, _sphere(0.2, 8), brass, Vector3(0, -1.02, 0))
+		arms.append(a)
+	var legs := []
+	for sx in [-1.0, 1.0]:
+		var l := Node3D.new()
+		l.position = Vector3(sx * 0.35, 0.9, 0)
+		root.add_child(l)
+		_mesh(l, _cyl(0.17, 0.2, 0.85, 8), stone, Vector3(0, -0.45, 0))
+		_mesh(l, BoxMesh.new(), brass, Vector3(0, -0.86, -0.06), Vector3(0.36, 0.1, 0.5))
+		legs.append(l)
+	var gear := Node3D.new()
+	gear.position = Vector3(0, 1.55, 0.5)
+	body.add_child(gear)
+	_mesh(gear, _cyl(0.55, 0.55, 0.1, 18), brass, Vector3.ZERO, Vector3.ONE, Vector3(90, 0, 0))
+	_mesh(gear, _cyl(0.16, 0.16, 0.16, 8), stone, Vector3.ZERO, Vector3.ONE, Vector3(90, 0, 0))
+	for i in 12:
+		var a2 := TAU * i / 12.0
+		_mesh(gear, BoxMesh.new(), brass, Vector3(cos(a2) * 0.62, sin(a2) * 0.62, 0), Vector3(0.14, 0.14, 0.1), Vector3(0, 0, rad_to_deg(a2)))
+	return {"root": root, "parts": {"body": body, "arm_l": arms[0], "arm_r": arms[1], "legs": legs, "gear": gear, "eye": eye},
+		"tint": [stone], "height": 2.4, "radius": 0.8}

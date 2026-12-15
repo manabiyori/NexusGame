@@ -99,13 +99,25 @@ func set_realm(kind: StringName) -> void:
 	if kind == &"":
 		if sky_mat:
 			sky_mat.ground_color = _ground_col
+		env.fog_sky_affect = 0.35
+		if not underground:
+			env.background_mode = Environment.BG_SKY
+			env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		apply_quality(Quality.current) # volumetric fog, SSAO and the fog's reach as the preset has them
 	else:
 		env.volumetric_fog_enabled = false
 		env.ssao_enabled = false
 		if sky_mat and kind == &"sky":
 			sky_mat.ground_color = Color(0.62, 0.7, 0.84)
+		if kind == &"city": # 忘却都市: an endless dusk, no sky (one colour), no sun
+			env.background_mode = Environment.BG_COLOR
+			env.background_color = Color(0.07, 0.07, 0.12)
+			env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_update()
+
+## 忘却都市: how far the hero sees (the fog of forgetting), set by RealmRun from the steles read.
+var city_fog := 0.018
+var city_seen := 55.0
 
 func _process(delta: float) -> void:
 	if not frozen:
@@ -113,6 +125,20 @@ func _process(delta: float) -> void:
 	_update()
 
 func _update() -> void:
+	if realm == &"city" and not underground:
+		sun.visible = false
+		moon.visible = true
+		moon.rotation_degrees = Vector3(-38.0, 150.0, 0)
+		moon.light_energy = 0.35
+		var ce := environment
+		ce.ambient_light_color = Color(0.34, 0.32, 0.46)
+		ce.ambient_light_energy = 0.9
+		ce.fog_light_color = Color(0.30, 0.28, 0.40)
+		ce.fog_density = city_fog
+		ce.fog_depth_begin = 6.0
+		ce.fog_depth_end = city_seen
+		ce.fog_sky_affect = 1.0
+		return
 	if underground:
 		sun.visible = false
 		moon.visible = false

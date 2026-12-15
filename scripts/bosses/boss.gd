@@ -135,8 +135,13 @@ func _physics_process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(-to_p.x, -to_p.z), clampf(5.0 * delta, 0, 1))
 	velocity.x = lerpf(velocity.x, want.x, clampf(10.0 * delta, 0, 1))
 	velocity.z = lerpf(velocity.z, want.z, clampf(10.0 * delta, 0, 1))
-	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
+	var was_on_floor := is_on_floor()
+	velocity.y = 0.0 if was_on_floor else velocity.y - GRAVITY * delta
+	velocity = Monster.no_climb(velocity, was_on_floor, is_on_wall(), get_wall_normal())
+	var y0 := global_position.y
+	var vy := velocity.y
 	move_and_slide()
+	global_position.y = Monster.keep_height(y0, global_position.y, vy, was_on_floor, is_on_floor())
 	var off := global_position - arena
 	if absf(off.x) > ARENA_HALF or absf(off.z) > ARENA_HALF:
 		global_position.x = arena.x + clampf(off.x, -ARENA_HALF, ARENA_HALF)
@@ -314,6 +319,20 @@ func _animate(delta: float, speed: float) -> void:
 			if windup and kind == &"charge":
 				head.rotation.x = -0.5
 			(parts["light"] as OmniLight3D).light_energy = 3.2 if windup or roar else 1.6
+		&"nameless_warden":
+			body.position.y = sin(_t * 1.2) * 0.05
+			(parts["orbit"] as Node3D).rotation.y += delta * (2.4 if brain.phase == 2 else 0.8)
+			(parts["orbit"] as Node3D).position.y = 3.0 + sin(_t * 1.6) * 0.2
+			head.position.y = 4.55 + sin(_t * 1.9) * 0.12
+			var raise := -2.2 if windup and kind in [&"slam", &"wave"] else (-1.2 if windup else sin(_t * 1.4) * 0.12)
+			var aw: Array = parts["arms"]
+			for i in aw.size():
+				(aw[i] as Node3D).rotation.x = lerpf((aw[i] as Node3D).rotation.x, raise, clampf(delta * 6.0, 0, 1))
+			(parts["weave"] as StandardMaterial3D).emission_energy_multiplier = 4.0 if windup or roar else (2.4 if brain.phase == 2 else 1.6)
+			(parts["light"] as OmniLight3D).light_energy = 3.4 if windup or roar else 1.6
+		&"thread_binder":
+			(parts["spool"] as Node3D).rotation.x += delta * (4.0 if windup else 1.2)
+			(parts["light"] as OmniLight3D).light_energy = 3.4 if windup or roar else 1.8
 		&"canopy_wyrm":
 			body.position.y = 1.2 + sin(_t * 1.1) * 0.25
 			var flap := sin(_t * (6.0 if windup else 1.8)) * (0.45 if windup else 0.22)

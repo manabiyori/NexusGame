@@ -20,6 +20,8 @@ var progress := RealmProgress.new()
 var current: Dictionary = {}
 var kind := &""
 var sky: SkyRealm
+var city: CityRealm
+var name_menu: NameMenu
 var spawner: RealmSpawner
 var boss: Boss
 var hud: RealmHud
@@ -169,9 +171,84 @@ func _build_inside() -> void:
 	match kind:
 		&"sky":
 			_build_sky()
+		&"city":
+			_build_city()
 
 func _origin() -> Vector3:
 	return RealmData.origin(kind)
+
+# --- 忘却都市 --------------------------------------------------------------------------------------
+
+func _build_city() -> void:
+	city = CityRealm.new()
+	city.name = "CityRealm"
+	_content.add_child(city)
+	city.build(_origin(), self)
+	spawner = RealmSpawner.new()
+	spawner.name = "RealmMonsters"
+	_content.add_child(spawner)
+	spawner.setup(player, [] if _no_monsters else city.spawn_groups())
+	spawner.group_cleared.connect(_on_group_cleared)
+	boss = Boss.create(&"realm_city", _origin() + CityLayout.BOSS_AT + Vector3(0, 0.3, 0), player)
+	_content.add_child(boss)
+	var to_entry: Vector3 = CityLayout.HALL_ENTRY - CityLayout.BOSS_AT
+	boss.rotation.y = atan2(-to_entry.x, -to_entry.z)
+	boss.awakened.connect(func(b: Boss):
+		world.combat_hud.show_boss(b)
+		world.combat_hud.banner(b.display_name(), "柱の間の守りが、名を呼ぶ者を拒んでいる", RealmData.MAP_COLORS[&"city"], 1.6))
+	boss.enraged.connect(func(b): _toast("%sが怒り狂った！" % b.display_name()))
+	boss.killed.connect(_on_boss_killed)
+	city.show_naming_if_due()
+
+## A chest at `local` in `parent` (both in realm space). Returns it; hidden ones are shown later.
+func add_chest(id: StringName, parent: Node3D, local: Vector3, big: bool) -> Node3D:
+	var opened: bool = id in state(kind)["chests"]
+	var chest := DungeonProps.chest(big, opened)
+	for l in chest.find_children("*", "OmniLight3D", true, false):
+		(l as OmniLight3D).distance_fade_enabled = true
+		(l as OmniLight3D).distance_fade_begin = 40.0
+		(l as OmniLight3D).distance_fade_length = 10.0
+	chest.position = local - Vector3(0, 0.05, 0)
+	chest.rotation.y = float(hash(id) % 100) * 0.06 - 3.0
+	parent.add_child(chest)
+	_chests[id] = chest
+	if not opened:
+		chest.add_child(Interactable.make("宝箱を開ける", 2.4, func(): _open_chest(chest, id, big)))
+	return chest
+
+## Moves the hero to `local` (realm space), facing `yaw`.
+func place(local: Vector3, yaw: float) -> void:
+	player.place_at(_origin() + local)
+	player.combat.arrive_grace(ARRIVE_GRACE)
+	player.face(yaw)
+	var rig := world.get_node("CameraRig")
+	rig.global_position = player.global_position
+	rig.yaw = yaw
+	if city:
+		city.update(player.global_position, 0.0)
+	if spawner:
+		spawner.update(player.global_position)
+
+## 6-9: the naming menu (one name, never changed; 「あとで」 leaves it open).
+func open_name_menu() -> void:
+	if progress.named != "":
+		return
+	if name_menu == null:
+		name_menu = NameMenu.new()
+		name_menu.name = "NameMenu"
+		world.add_child(name_menu)
+		name_menu.chosen.connect(_on_named)
+	name_menu.open()
+
+func _on_named(id: String) -> void:
+	if id != "" and progress.named == "" and StringName(id) in RealmProgress.NAMES:
+		progress.named = id
+		var nm := NameMenu.city_name(id)
+		world.combat_hud.banner("この都の名は「%s」" % nm, "柱がふたたび回りはじめた。忘れられた都に、名が戻った", RealmData.MAP_COLORS[&"city"], 6.0)
+		History.add_milestone("realm_name", id)
+		world.save_game()
+	if city:
+		city.on_named(id if progress.named == id else "")
 
 # --- the floating land -----------------------------------------------------------------------------
 
@@ -262,19 +339,22 @@ func _place_at_start() -> void:
 			sky.update(player.global_position, 0.0)
 			if spawner:
 				spawner.update(player.global_position)
+		&"city":
+			place(CityLayout.START, 0.0)
 
 func _rest(id: StringName) -> void:
 	var st := state(kind)
 	if float(_rest_t.get(id, 0.0)) > 0.0:
-		_toast("祠の風がまだ戻らない（あと %d 秒）" % ceili(_rest_t[id]))
+		_toast("%sがまだ戻らない（あと %d 秒）" % ["祠の風" if kind == &"sky" else "篝火の火", ceili(_rest_t[id])])
 	else:
 		_rest_t[id] = RealmData.SHRINE_COOL
 		player.combat.stats.heal(player.combat.stats.max_hp())
 		player.play_oneshot("Interact", 0.8)
 		Burst.spawn(world, player.global_position + Vector3.UP, Color(0.75, 0.92, 1.0), 26)
-		_toast("風の祠：休んだ（HP 全回復）。次はここから始まる")
+		_toast("風の祠：休んだ（HP 全回復）。次はここから始まる" if kind == &"sky" else "篝火：休んだ（HP 全回復）")
 	st["start"] = id
-	progress.add_to(kind, "shrines", id)
+	if kind == &"sky":
+		progress.add_to(kind, "shrines", id)
 	world.save_game()
 
 func _next_shrine(from: StringName) -> void:
@@ -389,7 +469,9 @@ func _on_boss_killed(b: Node) -> void:
 		_chests[&"boss"].visible = true
 	var c: PlayerCombat = player.combat
 	var d: Dictionary = (b as Boss).data
-	if progress.add_mark(kind):
+	if kind == &"city":
+		_city_boss_killed(c, d)
+	elif progress.add_mark(kind):
 		c.studies.on_boss_first(current["id"])
 		c.inv.add(d["gear"])
 		if not _boss_ring.is_empty():
@@ -406,7 +488,30 @@ func _on_boss_killed(b: Node) -> void:
 	boss_defeated.emit(kind)
 	world.save_game()
 
+## 都の守衛: the first fall gives the blade and the robe, the mark 「都の名」 and the chronicle; the
+## pillar slows to a stop until the city is named.
+func _city_boss_killed(c: PlayerCombat, d: Dictionary) -> void:
+	if city:
+		city.on_boss_killed()
+	if progress.add_mark(kind):
+		c.studies.on_boss_first(current["id"])
+		c.inv.add(d["gear"])
+		if d.get("gear2", &"") != &"":
+			c.inv.add(d["gear2"])
+		world.combat_hud.banner("都の柱が、止まった", "名なしの守衛が倒れた\n%s と %s を手に入れた" % [ItemDB.get_item(d["gear"]).name, ItemDB.get_item(d["gear2"]).name], RealmData.MAP_COLORS[&"city"], 6.0)
+		History.add_milestone("realm_boss", String(kind))
+		mark_gained.emit(kind)
+		if progress.marks.size() == RealmProgress.MARKS.size() and progress.first(&"marks_banner"):
+			get_tree().create_timer(7.0).timeout.connect(func():
+				world.combat_hud.banner("三つの印がそろった", "風見の柱のまわりに、三つの灯が回りはじめた", Color(1.0, 0.9, 0.6), 5.5)
+				History.add_milestone("realm_marks", ""))
+	else:
+		_toast("名なしの守衛を再び倒した")
+
 func _on_group_cleared(island: StringName) -> void:
+	if city:
+		city.on_group_cleared(island)
+		return
 	var camp_chest := SkyLand.CHESTS.filter(func(c): return c.get("camp", &"") == island)
 	if not camp_chest.is_empty() and _chests.has(camp_chest[0]["id"]) and not _chests[camp_chest[0]["id"]].visible:
 		_chests[camp_chest[0]["id"]].visible = true
@@ -442,8 +547,12 @@ func _open_chest(chest: Node3D, id: StringName, big: bool) -> void:
 			n.queue_free()
 	var c: PlayerCombat = player.combat
 	var tier := SkyLayout.tier(id) if kind == &"sky" else 5
-	var loot := RealmLoot.roll(kind, big, tier, hash(String(kind) + String(id)) + int(state(kind)["boss_kills"]),
-		func(g): return c.inv.count(g) > 0 or c.inv.weapon == g or c.inv.armor == g)
+	if kind == &"city":
+		tier = CityLayout.tier(CityLayout.area_at(CityLayout.chest(id).get("at", Vector3.ZERO)))
+	var owned := func(g): return c.inv.count(g) > 0 or c.inv.weapon == g or c.inv.armor == g
+	var loot := RealmLoot.roll(kind, big, tier, hash(String(kind) + String(id)) + int(state(kind)["boss_kills"]), owned)
+	if kind == &"city" and id in CityLayout.ARCHIVE_CHESTS:
+		loot = RealmLoot.archive(id, owned)
 	loot["coins"] = roundi(loot["coins"] * c.studies.chest_coin_mult())
 	c.studies.on_chest(big)
 	c.inv.coins += loot["coins"]
@@ -455,7 +564,9 @@ func _open_chest(chest: Node3D, id: StringName, big: bool) -> void:
 		names.append(ItemDB.get_item(it).name)
 	_toast("宝箱：%d 晶貨%s" % [loot["coins"], ("　" + "、".join(names)) if not names.is_empty() else ""])
 	Burst.spawn(world, chest.global_position + Vector3.UP, Color(1.0, 0.85, 0.4), 30)
-	if big:
+	if kind == &"city" and id == &"a3":
+		fragment_found.emit(Studies.fragment_for_realm(&"city_archive"))
+	elif big:
 		var frag := Studies.fragment_for_realm(current["id"])
 		if frag != &"":
 			fragment_found.emit(frag)
@@ -493,9 +604,67 @@ func _tick_inside(delta: float) -> void:
 			if SkyLayout.zone_name(isl) != before:
 				hud.announce(SkyLayout.zone_name(isl))
 	_fall_cool -= delta
+	if city:
+		_city_tick(p, delta)
+		return
 	if p.y < _origin().y - RealmData.FALL_DEPTH and _fall_cool <= 0.0 and not player.combat.stats.is_dead():
 		fall_back()
 	hud.set_height(p.y - (_origin().y - 35.0))
+
+func _city_tick(p: Vector3, delta: float) -> void:
+	city.update(p, delta)
+	var lift := city.lift_at(p)
+	player.wind_lift = lift
+	if lift > 0.0 and not _was_lift and progress.first(&"wind_hint"):
+		_toast("上昇気流：入ると高く昇れる。上で［Space］を押し続けて滑空")
+	_was_lift = lift > 0.0
+	var lp := p - _origin()
+	if lp.y < CityLayout.FALL_Y and _fall_cool <= 0.0 and not player.combat.stats.is_dead():
+		_city_fall()
+	if player.is_on_floor():
+		var area := CityLayout.area_at(lp)
+		if area != &"" and area != _last_area:
+			_last_area = area
+			hud.announce(CityLayout.area(area)["name"])
+	hud.set_city(city)
+	if lp.distance_to(CityLayout.DUNGEON_GATE) < 14.0 and progress.first(&"city_dungeon"):
+		_toast("干上がった水路の先に、%sへの門がある" % DungeonSites.CITY_NAME)
+	var c1: Rect2 = CityLayout.CORRIDORS[0]["rect"]
+	if Vector2(lp.x - c1.get_center().x, lp.z - c1.get_center().y).length() < 16.0 and progress.first(&"city_turret"):
+		_toast("回廊の壁から矢が飛ぶ。床が光る間をはかって走り抜けよう")
+	if CityLayout.BASIN.has_point(Vector2(lp.x, lp.z)) and progress.first(&"city_water"):
+		_toast("水盤の底に弁が見える。水を抜く手立てがあるはずだ")
+
+## Fell into 忘却の淵: back on solid ground nearby (the last safe spot, kept on a part), HP −8%.
+func _city_fall() -> void:
+	_fall_cool = 0.5
+	var st := player.combat.stats
+	st.hp = maxi(1, st.hp - maxi(1, roundi(st.max_hp() * RealmData.FALL_HP)))
+	st.changed.emit()
+	var back := player.safety.last_safe - _origin()
+	if back.y < CityLayout.FALL_Y + 4.0 or back.length() > 400.0:
+		back = CityLayout.START
+	back = _city_pad(back)
+	player.place_at(_origin() + back + Vector3.UP * 0.6)
+	player.combat.arrive_grace(FALL_GRACE)
+	player.wind_lift = 0.0
+	world.get_node("CameraRig").global_position = player.global_position
+	Burst.spawn(world, player.global_position + Vector3.UP * 0.5, Color(0.8, 0.78, 0.95), 30)
+	_toast("忘却の淵に落ちた")
+
+## The point `lp` pulled onto the nearest solid floor (a part's pad, 2 m in from its edge).
+func _city_pad(lp: Vector3) -> Vector3:
+	var best := CityLayout.START
+	var bd := INF
+	for pad in CityLayout.pads():
+		var c: Vector3 = pad["at"]
+		var h: Vector2 = pad["half"] - Vector2(2.0, 2.0)
+		var q := Vector3(clampf(lp.x, c.x - h.x, c.x + h.x), c.y, clampf(lp.z, c.z - h.y, c.z + h.y))
+		var d := q.distance_to(lp)
+		if d < bd:
+			bd = d
+			best = q
+	return best
 
 ## Fell off an island into the clouds: back on the last ground stood on, HP −8% (never below 1).
 func fall_back() -> void:
@@ -559,6 +728,7 @@ func _teardown() -> void:
 	_last_area = &""
 	_gate = null
 	sky = null
+	city = null
 	spawner = null
 	_boss_ring = {}
 	_chests.clear()
@@ -573,6 +743,7 @@ func _teardown() -> void:
 	player.glide_boost_t = 0.0
 	player.sea_surface = INF
 	player.sea_neutral = false
+	player.input_enabled = true
 	world.env.set_realm(&"")
 	world.monsters.process_mode = Node.PROCESS_MODE_INHERIT
 	world.monsters.visible = true
@@ -582,6 +753,9 @@ func _teardown() -> void:
 
 ## Dev: stand on island `id` (sky: a5, b1, c1, boss ...).
 func warp(id: StringName) -> void:
+	if kind == &"city":
+		_city_warp(id)
+		return
 	if kind != &"sky":
 		return
 	var look := Vector3.INF
@@ -639,6 +813,23 @@ func warp(id: StringName) -> void:
 	sky.update(player.global_position, 0.0)
 	spawner.update(player.global_position)
 
+## Dev: 忘却都市 — P (the plaza), R / W / S / K (a quarter's way in), a stele's id, boss (the hall),
+## core, archive, gate (忘れ路の地下), basin, door (the four-socket door).
+func _city_warp(id: StringName) -> void:
+	var spots := {
+		&"P": [CityLayout.START, 0.0], &"R": [Vector3(0, 2.5, -70), 0.0], &"W": [Vector3(70, 0.5, 2), -PI * 0.5],
+		&"S": [Vector3(0, -0.5, 70), PI], &"K": [Vector3(-70, 0.5, 2), PI * 0.5],
+		&"boss": [CityLayout.HALL_ENTRY + Vector3(0, 0.5, 0), 0.0], &"core": [CityLayout.CORE_CHEST + Vector3(0, 0.5, 3), 0.0],
+		&"archive": [CityLayout.ARCHIVE_DOOR + Vector3(0, 0.5, 3), 0.0], &"gate": [CityLayout.DUNGEON_GATE + Vector3(0, 0.5, -7), PI],
+		&"basin": [Vector3(0, -0.5, 80), PI], &"door": [CityLayout.DOOR4 + Vector3(0, 0.5, 5), 0.0],
+	}
+	if spots.has(id):
+		place(spots[id][0], spots[id][1])
+		return
+	var st := CityLayout.stele(id)
+	if not st.is_empty():
+		place(st["at"] + Vector3(0, 0.5, 0), st["yaw"])
+
 ## Dev (--realm-done): every find, chest and shrine marked, the mark given.
 func dev_done() -> void:
 	for k in RealmData.ENABLED:
@@ -650,6 +841,13 @@ func dev_done() -> void:
 				progress.add_to(k, "finds", id)
 			for id in SkyLayout.shrines():
 				progress.add_to(k, "shrines", id)
+		if k == &"city":
+			for id in CityLayout.stele_ids():
+				progress.add_to(k, "steles", id)
+			for id in CityLayout.SEALS:
+				progress.add_to(k, "seals", id)
+			for id in CityLayout.find_ids():
+				progress.add_to(k, "finds", id)
 		progress.add_mark(k)
 		st["boss_kills"] = maxi(1, int(st["boss_kills"]))
 		st["cleared"] = true
@@ -781,3 +979,5 @@ func suspend(on: bool) -> void:
 		world.env.set_realm(kind)
 		if sky:
 			sky.update(player.global_position, 0.0)
+		if city:
+			city.update(player.global_position, 0.0)

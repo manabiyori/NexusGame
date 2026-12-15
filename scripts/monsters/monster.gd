@@ -5,6 +5,9 @@ extends CharacterBody3D
 signal killed(m: Monster)
 
 const GRAVITY := 20.0
+## Steepest ground a monster walks up: well under the hero's (Player.MAX_CLIMB_DEG 60), so a steep
+## face of the terrain (whose triangles are often 50°+) is a refuge, not a ramp.
+const MAX_SLOPE_DEG := 45.0
 const FLASH_WINDUP := Color(1.0, 0.45, 0.1)
 const FLASH_HIT := Color(1.0, 1.0, 1.0)
 
@@ -42,7 +45,7 @@ func _ready() -> void:
 	add_to_group("monster")
 	collision_layer = 2
 	collision_mask = 1 | 2 | DungeonFloor.GLASS_LAYER
-	floor_max_angle = deg_to_rad(55.0)
+	floor_max_angle = deg_to_rad(MAX_SLOPE_DEG)
 	var look := {} if spec.region < 0 else {"v": spec.vv, "m": spec.m, "nushi": spec.nushi}
 	_vis = MonsterVisuals.build(spec.id, spec.tier, look)
 	_vis["height"] *= spec.scale # 4-4: big / small bodies (hit size, bar and numbers follow)
@@ -140,8 +143,13 @@ func _physics_process(delta: float) -> void:
 	_lunge = _lunge.move_toward(Vector3.ZERO, delta * 30.0)
 	velocity.x = lerpf(velocity.x, want.x, clampf(8.0 * delta, 0, 1))
 	velocity.z = lerpf(velocity.z, want.z, clampf(8.0 * delta, 0, 1))
-	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
+	var was_on_floor := is_on_floor()
+	velocity.y = 0.0 if was_on_floor else velocity.y - GRAVITY * delta
+	velocity = no_climb(velocity, was_on_floor, is_on_wall(), get_wall_normal())
+	var y0 := global_position.y
+	var vy := velocity.y
 	move_and_slide()
+	global_position.y = keep_height(y0, global_position.y, vy, was_on_floor, is_on_floor())
 	if fence_r > 0.0:
 		var off := Vector2(global_position.x - fence_at.x, global_position.z - fence_at.z)
 		if off.length() > fence_r:
@@ -155,6 +163,27 @@ func _physics_process(delta: float) -> void:
 	_vis["root"].scale = Vector3.ONE * ease(_appear, 0.4) * spec.scale
 	_animate(delta, Vector2(velocity.x, velocity.z).length())
 	_update_bar(delta)
+
+## Walls and steep cliffs are not climbed: off the floor and against a wall, the part of `v`
+## that pushes into the wall is taken out (move_and_slide would turn it into a climb).
+static func no_climb(v: Vector3, on_floor: bool, on_wall: bool, wall_n: Vector3) -> Vector3:
+	if on_floor or not on_wall:
+		return v
+	var n := Vector3(wall_n.x, 0.0, wall_n.z)
+	if n.length() < 0.01:
+		return v
+	n = n.normalized()
+	var into := v.dot(n)
+	if into < 0.0:
+		v -= n * into
+	return v
+
+## The height after move_and_slide: a body that was not rising and is not standing on a floor
+## (before or after the move) may not go up, so sliding along a steep face cannot lift it.
+static func keep_height(y_before: float, y_after: float, vy: float, was_on_floor: bool, on_floor: bool) -> float:
+	if vy <= 0.0 and y_after > y_before and (not was_on_floor or not on_floor):
+		return y_before
+	return y_after
 
 func _face(at: Vector3, k: float) -> void:
 	var d := at - global_position
@@ -306,6 +335,22 @@ func _animate(delta: float, speed: float) -> void:
 			var gb := sin(_t * (20.0 if windup else 12.0)) * 0.9
 			(_vis["parts"]["wing_l"] as Node3D).rotation.z = gb
 			(_vis["parts"]["wing_r"] as Node3D).rotation.z = -gb
+		&"nameless":
+			body.position.y = 0.3 + sin(_t * 1.5) * 0.08
+			var cl: Array = _vis["parts"]["strips"]
+			for i in cl.size():
+				(cl[i] as Node3D).rotation.x = sin(_t * 3.4 + i * 1.1) * 0.35 + clampf(speed / 3.0, 0.0, 1.0) * 0.5
+			(_vis["parts"]["mask"] as StandardMaterial3D).emission_energy_multiplier = 3.5 if windup else 0.5
+			body.rotation.x = -0.25 if windup else 0.0
+		&"gearwarden":
+			(_vis["parts"]["gear"] as Node3D).rotation.z += delta * (0.6 + speed * 1.2)
+			var lift := -2.4 if windup else sin(_t * speed * 2.6) * 0.35 * clampf(speed, 0.0, 1.0)
+			(_vis["parts"]["arm_l"] as Node3D).rotation.x = lerpf((_vis["parts"]["arm_l"] as Node3D).rotation.x, lift, clampf(delta * 6.0, 0, 1))
+			(_vis["parts"]["arm_r"] as Node3D).rotation.x = lerpf((_vis["parts"]["arm_r"] as Node3D).rotation.x, lift if windup else -lift, clampf(delta * 6.0, 0, 1))
+			var gl: Array = _vis["parts"]["legs"]
+			for i in gl.size():
+				(gl[i] as Node3D).rotation.x = sin(_t * speed * 2.6 + i * PI) * 0.4 * clampf(speed, 0.0, 1.0)
+			(_vis["parts"]["eye"] as StandardMaterial3D).emission_energy_multiplier = 5.0 if windup else 2.2
 		&"isletortoise":
 			var tl: Array = _vis["parts"]["legs"]
 			for i in tl.size():

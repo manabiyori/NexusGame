@@ -7,8 +7,10 @@ extends RefCounted
 const RECIPES := {
 	&"galefeather_blade": {"kind": &"sky", "cost": {&"gale_feather": 6, &"sky_crystal": 3}, "coins": 350, "shop": &"weapons"},
 	&"cloudcotton_cloak": {"kind": &"sky", "cost": {&"cloud_cotton": 10, &"gale_feather": 4}, "coins": 300, "shop": &"armor"},
+	&"weaver_needle": {"kind": &"city", "cost": {&"lore_thread": 8, &"old_gear": 5}, "coins": 700, "shop": &"weapons"},
+	&"mended_mail": {"kind": &"city", "cost": {&"lore_thread": 8, &"old_gear": 6}, "coins": 650, "shop": &"armor"},
 }
-const ORDER := [&"galefeather_blade", &"cloudcotton_cloak"]
+const ORDER := [&"galefeather_blade", &"cloudcotton_cloak", &"weaver_needle", &"mended_mail"]
 const TECH_XP := 20.0
 
 static func for_shop(shop: StringName) -> Array:

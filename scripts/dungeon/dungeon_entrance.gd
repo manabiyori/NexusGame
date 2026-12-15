@@ -142,6 +142,9 @@ func _big_gate(base: float, biome: StringName) -> void:
 var _swirl: Node3D
 
 func _realm_gate(base: float, kind: StringName) -> void:
+	if kind == &"city":
+		_nameless_gate(base)
+		return
 	var stone := BuildPieces.mat(&"stone")
 	var body := StaticBody3D.new()
 	add_child(body)
@@ -226,6 +229,55 @@ func _realm_gate(base: float, kind: StringName) -> void:
 	beam_mat.albedo_color = Color(col, 0.16)
 	beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	beam.material_override = beam_mat
+	beam.position = Vector3(0, base + 28.0, 0)
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(beam)
+	_door_at = Vector3(0, base, 0)
+
+## 名のない門 (4-6): a big plain grey gate with no carving at all, thin mist at its foot and a very
+## faint white beam over it.
+func _nameless_gate(base: float) -> void:
+	var stone := BuildPieces.mat(&"stone")
+	var grey := StandardMaterial3D.new()
+	grey.albedo_color = Color(0.6, 0.6, 0.63)
+	grey.roughness = 0.95
+	var body := StaticBody3D.new()
+	add_child(body)
+	for x in [-3.2, 3.2]:
+		_block(body, Vector3(1.6, 7.5, 1.6), grey, Vector3(x, base + 3.75, 0.0), 0.0)
+	_block(body, Vector3(8.6, 1.4, 2.0), grey, Vector3(0, base + 7.0, 0.0), 0.0)
+	_block(body, Vector3(9.0, 0.5, 5.0), stone, Vector3(0, base + 0.1, 1.0), 0.0)
+	_block(body, Vector3(7.0, 6.5, 1.0), grey, Vector3(0, base + 3.25, -2.2), 0.0)
+	_dark_door(Vector3(0, base + 2.3, -1.6), Vector2(4.6, 4.6))
+	var mist := MeshInstance3D.new()
+	var mc := CylinderMesh.new()
+	mc.top_radius = 6.0
+	mc.bottom_radius = 6.0
+	mc.height = 3.0
+	mc.radial_segments = 32
+	mist.mesh = mc
+	var mm := StandardMaterial3D.new()
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mm.albedo_color = Color(0.88, 0.88, 0.95, 0.22)
+	mm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mist.material_override = mm
+	mist.position = Vector3(0, base + 1.5, 0.5)
+	mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mist)
+	var beam := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.6
+	cyl.bottom_radius = 0.9
+	cyl.height = 40.0
+	beam.mesh = cyl
+	var bmat := StandardMaterial3D.new()
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.albedo_color = Color(1, 1, 1, 0.08)
+	bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	beam.material_override = bmat
 	beam.position = Vector3(0, base + 28.0, 0)
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(beam)

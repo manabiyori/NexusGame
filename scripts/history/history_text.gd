@@ -111,6 +111,8 @@ static func _realm(what: String, id: String) -> String:
 static func _site_name(id: String) -> String:
 	if id == String(DungeonSites.SKY_ID):
 		return DungeonSites.SKY_NAME
+	if id == String(DungeonSites.CITY_ID):
+		return DungeonSites.CITY_NAME
 	for b in DungeonSites.BIG:
 		if String(b[1]) == id:
 			return b[2]

@@ -116,7 +116,11 @@ func _on_elder() -> void:
 				_mark_sky_gate()
 			world.save_game())
 	elif not story.finale_seen:
-		dialogue.say(Village.ELDER_NAME, ELDER_FINALE, func():
+		var fl: Array = ELDER_FINALE.duplicate()
+		var city_f := _city_lines(fl)
+		dialogue.say(Village.ELDER_NAME, fl, func():
+			if city_f:
+				_mark_city_gate()
 			story.finale_seen = true
 			_update_wind()
 			player.combat.inv.coins += 1000
@@ -127,10 +131,32 @@ func _on_elder() -> void:
 	else:
 		var lines := ["風が気持ちよいのう。おぬしのおかげじゃ。", "島のどこかには、まだ見ぬ場所が眠っておるはずじゃよ。"]
 		var sky := _sky_lines(lines)
+		var city := story.finale_seen and _city_lines(lines)
 		dialogue.say(Village.ELDER_NAME, lines, func():
 			if sky:
 				_mark_sky_gate()
+			if city:
+				_mark_city_gate()
+			if sky or city:
 				world.save_game())
+
+## 4-6 (B-1): after the four powers, the elder tells of the city in the mist, once.
+const ELDER_CITY := ["風が戻ったからか、島のはずれの霧が薄れておる。昔、あそこには名のない都があったという。",
+	"考古の目を持つ者なら、門の霧を晴らせるかもしれん。……名を忘れた都に何があるのか、わしも知りたいのじゃ。"]
+
+func _city_lines(lines: Array) -> bool:
+	var rr: RealmRun = world.realms
+	if rr == null or not &"city" in RealmData.ENABLED or &"elder_city" in rr.progress.seen:
+		return false
+	lines.append_array(ELDER_CITY)
+	return true
+
+func _mark_city_gate() -> void:
+	var rr: RealmRun = world.realms
+	rr.progress.first(&"elder_city")
+	if not rr.state(&"city")["found"]:
+		rr.mark_found(rr.site(&"city").get("id", &""), true)
+		world.combat_hud.toast("地図に「%s」が記された（［M］で地図）" % RealmData.GATE_NAMES[&"city"])
 
 ## 4-5 (B-1): once the hero rides the wind, the elder tells of the ring to the sky, once.
 const ELDER_SKY := ["風に乗る力を授かったか。……そういえば、昔話に聞いたことがある。風の強い高みに、空へ続く環が立っておる、とな。",

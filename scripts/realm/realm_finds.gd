@@ -27,6 +27,19 @@ const FINDS := [
 		"desc": "古の空都の広場に敷かれた石の床。光る石が、島々と大地の並びをそのまま写している。"},
 	{"id": &"sky_hidden_bell", "kind": &"sky", "category": &"ruin", "name": "雲隠れの鐘楼",
 		"desc": "雲の足場の先、地図にない小島に立つ小さな鐘楼。鐘は、雲を踏む者が来たときだけ鳴る。"},
+	# 4-6 忘却都市
+	{"id": &"city_namebloom", "kind": &"city", "category": &"plant", "name": "忘れ名草",
+		"desc": "石の隙間に咲く小さな白い花。花びらに、ひとつずつ字のような刻みがある。"},
+	{"id": &"city_dry_canal", "kind": &"city", "category": &"terrain", "name": "乾いた運河",
+		"desc": "水を失った運河。底には、船の形をした影だけが残っている。"},
+	{"id": &"city_workshop", "kind": &"city", "category": &"ruin", "name": "編み手の工房",
+		"desc": "糸と針の道具が、いまも棚に並んでいる。誰かが、ほんの少し前まで使っていたように。"},
+	{"id": &"city_windmill", "kind": &"city", "category": &"ruin", "name": "風車塔の跡",
+		"desc": "羽根を失った風車塔。柱の回る音が、ずっと下から聞こえる。"},
+	{"id": &"city_playground", "kind": &"city", "category": &"ruin", "name": "子らの遊び場",
+		"desc": "小さな石の輪が並ぶ広場。かけっこの跡のような擦り減りが残っている。"},
+	{"id": &"city_watchpost", "kind": &"city", "category": &"ruin", "name": "灯守りの詰所",
+		"desc": "灯を守る者が夜を明かした小屋。壁に、灯の数を数えた線が無数に刻まれている。"},
 ]
 
 static func find(id: StringName) -> Dictionary:

@@ -10,6 +10,8 @@ const LOOKS := {
 	&"crystalwing_blade": {"len": 1.2, "width": 0.11, "metal": Color(0.85, 0.7, 1.0), "grip": Color(0.2, 0.12, 0.3), "glow": Color(0.8, 0.45, 1.8)},
 	&"cloudcrane_blade": {"len": 1.3, "width": 0.1, "metal": Color(0.9, 0.95, 1.0), "grip": Color(0.3, 0.42, 0.6), "glow": Color(0.45, 0.8, 1.6)},
 	&"galefeather_blade": {"len": 0.95, "width": 0.07, "metal": Color(0.75, 0.82, 0.95), "grip": Color(0.25, 0.3, 0.45), "glow": Color(0.2, 0.4, 0.8)},
+	&"namegiver_blade": {"len": 1.25, "width": 0.1, "metal": Color(0.88, 0.86, 1.0), "grip": Color(0.35, 0.28, 0.12), "glow": Color(0.7, 0.85, 1.6)},
+	&"weaver_needle": {"len": 1.15, "width": 0.06, "metal": Color(0.86, 0.74, 0.46), "grip": Color(0.3, 0.28, 0.4), "glow": Color(0.5, 0.5, 0.9)},
 	&"storm_crystal_blade": {"len": 1.1, "width": 0.1, "metal": Color(0.55, 0.75, 1.0), "grip": Color(0.12, 0.12, 0.2), "glow": Color(0.3, 0.6, 1.6)},
 }
 

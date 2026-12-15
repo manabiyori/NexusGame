@@ -101,3 +101,20 @@ const SKY_NAME := "風鳴りの空殿"
 static func sky_site() -> Dictionary:
 	return {"id": SKY_ID, "big": true, "name": SKY_NAME, "biome": &"sky", "pos": Vector3.ZERO, "needs": &"",
 		"tier": 5, "seed": 45077, "realm": &"sky", "origin": Vector3(3000.0 + 400.0 * 12.0, 0.0, 0.0)}
+
+## 4-6: the big dungeon of 忘却都市, under the dry canal of the water quarter. Like the sky
+## dungeon, its gate stands inside the realm.
+const CITY_ID := &"big_city"
+const CITY_NAME := "忘れ路の地下"
+
+static func city_site() -> Dictionary:
+	return {"id": CITY_ID, "big": true, "name": CITY_NAME, "biome": &"city", "pos": Vector3.ZERO, "needs": &"",
+		"tier": 6, "seed": 46077, "realm": &"city", "origin": Vector3(3000.0 + 400.0 * 13.0, 0.0, 0.0)}
+
+## The big dungeon whose gate stands inside a realm (`id`), or {}.
+static func realm_site(id: StringName) -> Dictionary:
+	if id == SKY_ID:
+		return sky_site()
+	if id == CITY_ID:
+		return city_site()
+	return {}
