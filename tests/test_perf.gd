@@ -42,3 +42,34 @@ func test_moon_shadows_follow_the_preset_like_the_sun() -> void:
 	vp.free()
 	sun.free()
 	moon.free()
+
+## A placed piece draws its plain parts as one shared mesh (one surface per material) with the
+## same triangles in the same places; lights, particles and the body stay.
+func test_baked_piece_keeps_every_triangle() -> void:
+	for t in [&"pen_hut", &"obs_tower", &"wall", &"campfire", &"transfer_stone"]:
+		var plain := BuildPieces.make(t)
+		var baked := BuildPieces.make(t)
+		BuildPieces.bake(baked, t)
+		var tris := 0
+		var mats := {}
+		var box := AABB()
+		var first := true
+		for mi in plain.get_children():
+			if mi is MeshInstance3D and mi.get_meta_list().is_empty():
+				tris += (mi.mesh as Mesh).get_faces().size()
+				mats[mi.material_override] = true
+				var b: AABB = mi.transform * mi.mesh.get_aabb()
+				box = b if first else box.merge(b)
+				first = false
+		var joined := baked.get_node("Baked") as MeshInstance3D
+		assert_eq(joined.mesh.get_faces().size(), tris, str(t))
+		assert_eq(joined.mesh.get_surface_count(), mats.size(), str(t))
+		assert_true(joined.mesh.get_aabb().position.distance_to(box.position) < 0.01, str(t))
+		assert_true(joined.mesh.get_aabb().size.distance_to(box.size) < 0.01, str(t))
+		assert_eq(baked.find_children("*", "OmniLight3D", true, false).size(), plain.find_children("*", "OmniLight3D", true, false).size())
+		assert_true(baked.get_node_or_null("Body") != null)
+		var again := BuildPieces.make(t)
+		BuildPieces.bake(again, t)
+		assert_true(again.get_node("Baked").mesh == joined.mesh, "shared")
+		for n in [plain, baked, again]:
+			n.free()

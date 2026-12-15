@@ -96,6 +96,13 @@ static func mat(id: StringName) -> StandardMaterial3D:
 	_mats[id] = m
 	return m
 
+static var _baked := {} ## piece type -> ArrayMesh (every piece of a type is built the same)
+
+## Draws the piece's plain parts as one mesh shared by every piece of the type (see MeshBaker):
+## a pen hut of 60 boxes becomes 4 draws.
+static func bake(root: Node3D, t: StringName) -> void:
+	MeshBaker.bake(root, _baked, t)
+
 ## Builds the piece. With `with_collision` false (for the placement ghost) no bodies are made.
 static func make(t: StringName, with_collision := true) -> Node3D:
 	var root := Node3D.new()

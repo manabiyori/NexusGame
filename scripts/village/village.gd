@@ -59,6 +59,11 @@ func build(p_gen: TerrainGen) -> void:
 	for a in 6:
 		var p := CENTER + Vector3(cos(a * TAU / 6.0 + 0.3), 0, sin(a * TAU / 6.0 + 0.3)) * 16.0
 		_lamp_post(p)
+	# the village is ~300 separate boxes: join each building's plain parts (seen from far away too)
+	for c in get_children():
+		if c is Node3D:
+			MeshBaker.bake(c)
+	MeshBaker.bake(self)
 
 func _ground(p: Vector3) -> Vector3:
 	return Vector3(p.x, gen.height_at(p.x, p.z), p.z)
