@@ -136,3 +136,9 @@ func test_desk_does_not_touch_history() -> void:
 func test_near_chest_lends_materials() -> void:
 	assert_true(BaseDevices.chest_in_reach(Vector3.ZERO, [Vector3(19, 0, 0)]))
 	assert_true(not BaseDevices.chest_in_reach(Vector3.ZERO, [Vector3(21, 0, 0)]))
+
+func test_transfer_lands_within_reach_of_the_stone() -> void:
+	# 着いてすぐ E で「戻る」「転送石を使う」が出る距離（少し余裕を持って）に降りる。
+	var off := Vector2(BaseData.XFER_OFFSET.x, BaseData.XFER_OFFSET.z).length()
+	assert_true(off <= BuildSystem.USE_REACH - 0.3, "landing %.2fm vs reach %.2fm" % [off, BuildSystem.USE_REACH])
+	assert_true(off >= 1.2, "not inside the stone")

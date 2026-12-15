@@ -60,6 +60,8 @@ func _tick(pen: Dictionary, c: Dictionary, s: float) -> void:
 			c["fed"] = true
 			c["meal_t"] = clock + BaseData.MEAL_EVERY
 			_bond(c, BaseData.BOND_MEAL)
+		elif clock - c["born_t"] < BaseData.HUNGER_GRACE:
+			c["meal_t"] = clock + BaseData.MEAL_RETRY # just tamed: wait for the box to be filled
 		else:
 			if c["fed"]:
 				_bond(c, BaseData.BOND_HUNGRY)

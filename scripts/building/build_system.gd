@@ -17,6 +17,7 @@ signal notice(text: String)
 const REACH := 24.0 ## m from the camera
 const FALLBACK_AHEAD := 4.5 ## m in front of the player when the aim finds nothing close
 const MAX_FROM_PLAYER := 9.0
+const USE_REACH := 2.2 ## m: how close you stand to a placed device to get its ［E］
 const MAX_PIECES := 400
 const CHEST_REACH := 20.0 ## 整った収納: chests this close lend their contents as materials
 const ROTATE_REPEAT := 0.15 ## s between 15° turns while Q is held (自由置き)
@@ -177,7 +178,7 @@ static func _key(pc: Dictionary) -> String:
 func node_of(pc: Dictionary) -> Node3D:
 	return _nodes.get(_key(pc))
 
-func _use(node: Node3D, action: String, cb: Callable, r := 2.2) -> void:
+func _use(node: Node3D, action: String, cb: Callable, r := USE_REACH) -> void:
 	var i := Interactable.make(action, r, cb)
 	node.add_child(i)
 

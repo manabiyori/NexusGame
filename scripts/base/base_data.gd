@@ -21,6 +21,7 @@ const STOCK_MAX := 10 ## gifts waiting in one pen
 const MEAL_EVERY := 1200.0
 const MEAL_RETRY := 60.0
 const FIRST_MEAL := 8.0 ## s after taming: the first meal
+const HUNGER_GRACE := MEAL_RETRY ## s after taming before an empty box costs bond
 const MAKE_EVERY := 600.0
 const MAKE_RARE := 400.0
 const BEST_EXTRA := 0.30 ## なかよし: chance of one more, +0.10 per tier above 1
@@ -58,7 +59,7 @@ const XFER_COOL := 20.0
 const XFER_MONSTER := 12.0 ## no transfer with a live monster this close
 const MARKER_SAFE := 8.0 ## the marker stone's ward
 const MARKER_NAMES := ["A", "B", "C"]
-const XFER_OFFSET := Vector3(1.6, 0, 1.6)
+const XFER_OFFSET := Vector3(1.2, 0, 1.2) ## 1.7m: inside the stones' ［E］ reach (BuildSystem.USE_REACH)
 
 ## What each species is like (shown with 生態の観察).
 const NOTES := {

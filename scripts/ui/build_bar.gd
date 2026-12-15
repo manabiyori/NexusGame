@@ -4,6 +4,7 @@ extends CanvasLayer
 ## their costs (locked ones dim, with the study that opens them), what is under the aim, what the
 ## piece needs (missing materials in red), 自由置き status, and the keys.
 
+const SIDE_W := 284.0 ## the side panel never grows past this (long lines wrap instead)
 const TAB_SHORT := ["骨組み", "暮らし", "設備", "セット"]
 
 var build: BuildSystem
@@ -29,7 +30,7 @@ func _ready() -> void:
 	add_child(cross)
 	var side := VBoxContainer.new()
 	side.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	side.offset_left = -300
+	side.offset_left = -16 - SIDE_W
 	side.offset_right = -16
 	side.offset_top = -300
 	side.offset_bottom = 160
@@ -58,13 +59,16 @@ func _ready() -> void:
 	keys.add_theme_constant_override("outline_size", 4)
 	side.add_child(keys)
 	_free = GameMenu.label("", 15, Color(0.7, 0.95, 1.0))
+	_free.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_free.custom_minimum_size = Vector2(SIDE_W, 0)
 	_free.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_free.add_theme_constant_override("outline_size", 5)
 	side.add_child(_free)
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	box.offset_left = -420
-	box.offset_right = 420
+	# Kept clear of the HP / 晶貨 panel on the left (ends at x 288) and the minimap on the right.
+	box.offset_left = -330
+	box.offset_right = 330
 	box.offset_top = -170
 	box.offset_bottom = -20
 	box.alignment = BoxContainer.ALIGNMENT_END
@@ -80,7 +84,7 @@ func _ready() -> void:
 	_mats.bbcode_enabled = true
 	_mats.fit_content = true
 	_mats.scroll_active = false
-	_mats.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_mats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_mats.add_theme_font_size_override("normal_font_size", 16)
 	_mats.add_theme_color_override("default_color", GameMenu.GOLD)
 	_mats.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -164,7 +168,7 @@ func _process(_delta: float) -> void:
 	_mats.text = "[center]%s[/center]" % _needs(t, inv, st, store)
 	var fi := build.free_info()
 	if fi["on"]:
-		_free.text = "自由置き ON　高さ %+.2fm　向き %d°\n［Z］下げる　［C］上げる　［V］マス合わせに戻す" % [fi["lift"], fi["deg"]]
+		_free.text = "自由置き ON　高さ %+.2fm　向き %d°\n［Z］下げる　［C］上げる\n［V］マス合わせに戻す" % [fi["lift"], fi["deg"]]
 	else:
 		_free.text = "［V］自由置き" if st.unlocked(&"free_place") else ""
 

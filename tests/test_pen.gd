@@ -86,11 +86,29 @@ func test_first_meal_and_hunger() -> void:
 	s.advance(BaseData.MEAL_RETRY * 3)
 	assert_near(c["bond"], 12.0, 0.001, "only once while hungry")
 
+func test_grace_after_taming_with_an_empty_box() -> void:
+	# 捕まえた直後にえさ箱が空でも、最初の判定ではなつき度は下がらない。次の 60 秒周期から。
+	var s := _state()
+	var c := s.add_creature(&"mossling", 1)
+	s.advance(BaseData.FIRST_MEAL + 1.0)
+	assert_near(c["bond"], BaseData.BOND_START, 0.001, "grace: no drop on the first check")
+	s.advance(BaseData.MEAL_RETRY - 5.0)
+	assert_near(c["bond"], BaseData.BOND_START, 0.001, "still waiting")
+	s.add_feed(0, _inv(1), 1)
+	s.advance(10.0)
+	assert_near(c["bond"], BaseData.BOND_START + BaseData.BOND_MEAL, 0.001, "eats on the next check")
+
+func test_hungry_after_the_grace() -> void:
+	var s := _state()
+	var c := s.add_creature(&"mossling", 1)
+	s.advance(BaseData.FIRST_MEAL + BaseData.MEAL_RETRY + 1.0)
+	assert_near(c["bond"], BaseData.BOND_START + BaseData.BOND_HUNGRY, 0.001, "then hunger counts")
+
 func test_bond_never_below_zero() -> void:
 	var s := _state()
 	var c := s.add_creature(&"mossling", 1)
 	c["bond"] = 3.0
-	s.advance(BaseData.FIRST_MEAL + 1.0)
+	s.advance(BaseData.FIRST_MEAL + BaseData.MEAL_RETRY + 1.0)
 	assert_near(c["bond"], 0.0)
 
 func test_pats() -> void:

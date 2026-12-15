@@ -78,6 +78,9 @@ func _refresh() -> void:
 	for c in _marks.get_children():
 		c.queue_free()
 	var unknown_marks: bool = player != null and player.combat != null and player.combat.studies.show_unknown_marks()
+	var names := [] # [[Label, wanted top-left]]; places first, so they keep their spot
+	var landmark_names := []
+	var icons := [] # place icons; names keep off them
 	var seen := {} # 「？」 already put (the tower's and Lv7's are not doubled)
 	if tower_marks.is_valid():
 		for at in tower_marks.call():
@@ -104,8 +107,7 @@ func _refresh() -> void:
 			l.add_theme_font_size_override("font_size", 14)
 			l.add_theme_color_override("font_outline_color", Color.BLACK)
 			l.add_theme_constant_override("outline_size", 4)
-			l.position = at + Vector2(10, -10)
-			_marks.add_child(l)
+			landmark_names.append([l, at + Vector2(10, -10)])
 	if places.is_valid():
 		for pl in places.call():
 			var at2 := Exploration.to_uv(pl[0]) * MAP_PX
@@ -113,6 +115,8 @@ func _refresh() -> void:
 			house.polygon = PackedVector2Array([Vector2(-8, 2), Vector2(0, -8), Vector2(8, 2), Vector2(6, 2), Vector2(6, 8), Vector2(-6, 8), Vector2(-6, 2)])
 			house.color = pl[2]
 			house.position = at2
+			var same_spot := icons.any(func(r: Rect2): return r.get_center().distance_to(at2) < 9.0)
+			icons.append(Rect2(at2 - Vector2(8, 8), Vector2(16, 16)))
 			_marks.add_child(house)
 			var l2 := Label.new()
 			l2.text = pl[1]
@@ -120,8 +124,11 @@ func _refresh() -> void:
 			l2.add_theme_color_override("font_color", pl[2])
 			l2.add_theme_color_override("font_outline_color", Color.BLACK)
 			l2.add_theme_constant_override("outline_size", 4)
-			l2.position = at2 + Vector2(11, -11)
-			_marks.add_child(l2)
+			if same_spot: # e.g. the 転送石 inside the 拠点: the first name is enough
+				l2.free()
+				continue
+			names.append([l2, at2 + Vector2(11, -11)])
+	_place_names(names + landmark_names, icons)
 	if beacon != Vector3.INF:
 		var ring := Line2D.new()
 		ring.width = 3.0
@@ -132,6 +139,23 @@ func _refresh() -> void:
 		ring.position = Exploration.to_uv(beacon) * MAP_PX
 		_marks.add_child(ring)
 	_ratio.text = "探索率 %d%%　図鑑 %d / %d" % [roundi(exploration.grid.revealed_ratio() * 100.0), Discovery.count(), Discovery.total()]
+
+## Names near each other are moved apart (or left out) so they never overlap.
+func _place_names(names: Array, icons: Array) -> void:
+	var items := []
+	for n in names:
+		var l: Label = n[0]
+		var f := l.get_theme_font("font")
+		var fs := l.get_theme_font_size("font_size")
+		items.append([n[1], Vector2(f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 6.0, fs * 1.3)])
+	var spots := MapLabels.place(items, icons)
+	for i in names.size():
+		var l: Label = names[i][0]
+		if spots[i] == null:
+			l.free()
+			continue
+		l.position = spots[i]
+		_marks.add_child(l)
 
 func _question(at: Vector3) -> void:
 	var q := Label.new()
