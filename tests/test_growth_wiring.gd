@@ -93,18 +93,18 @@ func test_reach_radius_for_examine() -> void:
 
 func test_build_costs_with_thrift() -> void:
 	var s := Studies.new()
-	s.set_level(&"build", 4)
+	s.set_level(&"build", 5)
 	assert_eq(BuildCatalog.cost(&"floor", s)[&"wood"], 3)
 	assert_eq(BuildCatalog.cost(&"chest", s)[&"wood"], 5)
 	assert_eq(BuildCatalog.cost(&"campfire", s), {&"wood": 4, &"stone": 3})
 	assert_eq(BuildCatalog.cost(&"wall", s)[&"wood"], 3)
 	assert_eq(BuildCatalog.cost(&"floor")[&"wood"], 4, "without studies")
-	s.set_level(&"build", 3)
+	s.set_level(&"build", 4)
 	assert_eq(BuildCatalog.cost(&"floor", s)[&"wood"], 4)
 
 func test_refund_matches_cost_no_gain() -> void:
 	var s := Studies.new()
-	s.set_level(&"build", 4)
+	s.set_level(&"build", 5)
 	var inv := Inventory.new()
 	inv.add(&"wood", 10)
 	for i in 5:
@@ -121,11 +121,11 @@ func test_gather_bonus_counts() -> void:
 	g.setup(PackedVector3Array([Vector3(2, 0, 0)]), PackedVector3Array([Vector3(0, 0, 3)]))
 	var r := g.hit(Vector3.ZERO, Vector3(1, 0, 0), 0.0)
 	assert_eq(r["count"] + s.gather_bonus(r["item"]), 2)
-	s.set_level(&"build", 2)
+	s.set_level(&"build", 4)
 	assert_eq(r["count"] + s.gather_bonus(r["item"]), 3)
 	var rock := g.hit(Vector3.ZERO, Vector3(0, 0, 1), 0.0)
 	assert_eq(rock["count"] + s.gather_bonus(rock["item"]), 1)
-	s.set_level(&"build", 5)
+	s.set_level(&"build", 7)
 	assert_eq(rock["count"] + s.gather_bonus(rock["item"]), 2)
 
 func test_monster_notice_scale() -> void:
@@ -155,7 +155,7 @@ func test_heal_amounts() -> void:
 func test_death_loss() -> void:
 	var s := Studies.new()
 	assert_eq(s.death_loss(1000, true, 0.0), 100)
-	s.set_level(&"build", 6)
+	s.set_level(&"build", 9)
 	assert_eq(s.death_loss(1000, true, 0.0), 50)
 	assert_eq(s.death_loss(1000, false, 0.0), 100, "no base, no help")
 	assert_eq(s.death_loss(1000, true, 0.03), 20, "skill cut after halving")
@@ -166,7 +166,7 @@ func test_base_safe_zones() -> void:
 	var z := MonsterSpawner.zones_with_base(Vector3(50, 0, 50), s.base_safe_radius())
 	assert_eq(z.size(), 2)
 	assert_near(z[1][1], 32.0)
-	s.set_level(&"build", 3)
+	s.set_level(&"build", 6)
 	assert_near(MonsterSpawner.zones_with_base(Vector3(50, 0, 50), s.base_safe_radius())[1][1], 40.0)
 	assert_eq(MonsterSpawner.zones_with_base(Vector3.INF, 40.0).size(), 1, "no base")
 

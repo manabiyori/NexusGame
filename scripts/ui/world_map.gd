@@ -9,6 +9,8 @@ var player: Player
 var discoveries: DiscoveryWorld
 ## Returns [[world pos, name, colour], ...] for the village and the base. Set by the world.
 var places: Callable
+## 観測塔: positions of undiscovered things within a standing tower's range (shown as 「？」).
+var tower_marks: Callable
 ## 方位石: where the stone points (Vector3.INF when idle). Set by FieldTools.
 var beacon := Vector3.INF
 var _map: ColorRect
@@ -76,17 +78,15 @@ func _refresh() -> void:
 	for c in _marks.get_children():
 		c.queue_free()
 	var unknown_marks: bool = player != null and player.combat != null and player.combat.studies.show_unknown_marks()
+	var seen := {} # 「？」 already put (the tower's and Lv7's are not doubled)
+	if tower_marks.is_valid():
+		for at in tower_marks.call():
+			_question(at)
+			seen[Vector2i(roundi(at.x), roundi(at.z))] = true
 	for d in discoveries.discoverables():
 		if not Discovery.is_discovered(d.def.id):
-			if unknown_marks and exploration.grid.is_revealed(d.world_pos): # 地図の「？」 (探索 Lv7)
-				var q := Label.new()
-				q.text = "？"
-				q.add_theme_font_size_override("font_size", 14)
-				q.add_theme_color_override("font_color", Color(1.0, 0.9, 0.55))
-				q.add_theme_color_override("font_outline_color", Color.BLACK)
-				q.add_theme_constant_override("outline_size", 4)
-				q.position = Exploration.to_uv(d.world_pos) * MAP_PX - Vector2(7, 10)
-				_marks.add_child(q)
+			if unknown_marks and exploration.grid.is_revealed(d.world_pos) and not seen.has(Vector2i(roundi(d.world_pos.x), roundi(d.world_pos.z))): # 地図の「？」 (探索 Lv7)
+				_question(d.world_pos)
 			continue
 		var at := Exploration.to_uv(d.world_pos) * MAP_PX
 		var landmark: bool = d.radius > Discoverable.RADIUS
@@ -132,6 +132,16 @@ func _refresh() -> void:
 		ring.position = Exploration.to_uv(beacon) * MAP_PX
 		_marks.add_child(ring)
 	_ratio.text = "探索率 %d%%　図鑑 %d / %d" % [roundi(exploration.grid.revealed_ratio() * 100.0), Discovery.count(), Discovery.total()]
+
+func _question(at: Vector3) -> void:
+	var q := Label.new()
+	q.text = "？"
+	q.add_theme_font_size_override("font_size", 14)
+	q.add_theme_color_override("font_color", Color(1.0, 0.9, 0.55))
+	q.add_theme_color_override("font_outline_color", Color.BLACK)
+	q.add_theme_constant_override("outline_size", 4)
+	q.position = Exploration.to_uv(at) * MAP_PX - Vector2(7, 10)
+	_marks.add_child(q)
 
 func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("toggle_map"):

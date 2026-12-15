@@ -40,7 +40,9 @@
 | 回復薬をすぐ使う／建築中は「次の部品」 | R | LB |
 | 持ち物（使う・装備する） | I | 十字キー下 |
 | 建築モード | B | 十字キー上 |
-| 建築：回す／片付ける／部品を選ぶ | Q ／ X ／ ホイール・数字キー | 十字キー左／右／LB |
+| 建築：回す／片付ける／部品を選ぶ | Q（押し続けると回り続ける） ／ X ／ ホイール・数字キー | 十字キー左／右／LB |
+| 建築：分類を切り替える（骨組み・暮らし・設備・建物セット）。数字キーは分類の中から選ぶ | N | — |
+| 建築：自由置き（15°刻み・細かい位置。建築 Lv3 から）／高さを下げる・上げる | V ／ Z・C | — |
 | 技（回転斬り／踏み込み斬り／溜め斬り。覚えると使える） | 1 ／ 2 ／ 3 | 右スティック押し込み ／ LT ／ RT |
 | スキル | K | — |
 | 旅の目的・授かった力 | J | — |
@@ -72,5 +74,6 @@
   `--cam=x,y,z,tx,ty,tz` `--camrel=...`（高さは地面からの相対）`--title-action=new|continue` `--skip-title`（タイトルを飛ばす） `--no-monsters` `--give=wood:40,stone:20`（持ち物を足す） `--build-demo=x,z`（全部品の小屋を建てる） `--place=x,z,tx,tz`（その場所に立たせる） `--trace=<path>`（主人公の状態を記録） `--no-capture`
   `--save=<名前>`（別の保存先を使う） `--look=female:髪:色` `--level=<n>` `--learn=<スキルID,...>` `--open=skills|studies[:学問ID]`（学問帳を開く。例 `--open=studies:tech`） `--study=explore:5,tech:3`（学問をそのLvの始めにする。ID: explore biology tech build archaeo） `--tools=lamp,scope,bearing`（道具を持たせる。最初のものを選ぶ） `--frags=frag_01,frag_03`（碑文を見つけた状態にする） `--enter=<ダンジョンID>` `--warp=goal|stairs|treasure|room` `--boss`（大ダンジョンの主の部屋へ） `--flow`（階段と出口の確認） `--power=<力ID,...>` `--horse`（長老の馬をそばに出す） `--ride`（--horse と一緒に。乗った状態で始める）
   世界の歴史（4-2）: `--found=<発見ID,...>`（発見した状態にする） `--solve=<対象ID,...>`（あなたが即解明した記録を付ける。ID: stone_circle broken_tablet old_aqueduct sky_obelisk giant_tree singing_sandbar firefly_bulb sporelamp duskwing） `--history-skip=<秒>`（歴史の時計を進め、期限の来たものを処理） `--history-walk=all|<ルートID,...>`（ルートの終点に着いたことにする） `--npc-off`（探検家を止める） `--npc-fast`（探検家の手番を5秒ごと・必ず動く・開始条件なし） `--story-done`（オープニングと長老の話を済ませる） `--open=chronicle|journal|research|journey`（年代記・図鑑・研究・旅の目的を開く）。引数は書いた順に処理する（例 `--solve=stone_circle,broken_tablet --history-skip=200 --history-walk=all --history-skip=200`）
+  自分だけの拠点（4-3）: `--base-demo=x,z[,full]`（そこに拠点・飼育小屋・観測塔・研究台・転送石・標の石と生き物を置く。full で小屋3つ・生き物9頭・部品を400個近くまで） `--base-skip=<秒>`（拠点の時計を進める。えさ・贈り物） `--pen=<魔物ID,...>`（最初の小屋に生き物を入れる） `--tower-reveal`（少し後に最初の観測塔へ登る） `--weaken-near[=<秒>]`（その秒数の後、いちばん近い魔物を HP 35% にしてそばへ移る。なだめる確認用） `--open=pen|lab|transfer|storage`（飼育・研究台・転送・収納の画面を開く）
 - 設計書・計画: `デスクトップ\ゲーム開発\PROJECT_NEXUS\docs\`
 - 素材の出典: `CREDITS.md`

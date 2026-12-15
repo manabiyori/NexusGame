@@ -12,6 +12,8 @@ var camera_rig: FollowCamera
 var discoveries: DiscoveryWorld
 ## 方位石: where the stone points (Vector3.INF when idle). Set by FieldTools.
 var beacon := Vector3.INF
+## 観測塔: undiscovered places seen from the tower, shown at full strength (set by BaseDevices).
+var extra_hints: Array = []
 
 ## Degrees from the camera's forward direction to `to` (right is positive), in [-180, 180].
 ## cam_yaw uses Godot's rotation.y convention (0 = facing -Z / north).
@@ -57,6 +59,13 @@ func _draw() -> void:
 	var pos := player.global_position
 	if beacon != Vector3.INF:
 		_draw_beacon(font, yaw, pos, w, h)
+	for at in extra_hints:
+		var off2 := bearing_offset(yaw, pos, at)
+		if absf(off2) <= FOV * 0.5:
+			var x2 := _x_for(off2)
+			var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() / 220.0)
+			for r in [10.0, 7.0, 4.0]:
+				draw_circle(Vector2(x2, h * 0.5), r, Color(0.6, 0.95, 1.0, 0.3 * pulse * (13.0 - r) / 3.0))
 	if discoveries == null:
 		return
 	for d in discoveries.discoverables():

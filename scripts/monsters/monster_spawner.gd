@@ -62,6 +62,15 @@ static func zones_with_base(base: Vector3, base_radius: float) -> Array:
 		z.append([base, base_radius])
 	return z
 
+## Every place where no monster appears (4-3): the village, the base campfire (`base_radius`),
+## the rest huts ([pos, r] pairs) and the marker stones (BaseData.MARKER_SAFE each).
+static func all_zones(base: Vector3, base_radius: float, rests: Array, markers: Array) -> Array:
+	var z := zones_with_base(base, base_radius)
+	z += rests
+	for m in markers:
+		z.append([m, BaseData.MARKER_SAFE])
+	return z
+
 static func in_safe_zone(p: Vector3, zones: Array) -> bool:
 	for z in zones:
 		var c: Vector3 = z[0]

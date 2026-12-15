@@ -1,7 +1,7 @@
 extends Node3D
 ## World root: builds the Primeval Forest from the fixed seed, restores the save, autosaves.
 ## Dev args: --history-skip=<sec>, --solve=<ids>, --found=<ids>, --history-walk=<routes|all>, --npc-off, --npc-fast, --open=chronicle|research|journey,
-## --study=explore:5,tech:3, --tools=lamp,scope,bearing, --frags=frag_01,..., --open=studies[:tech], --look=female:hair:color, --skip-title, --no-monsters, --give=id:n,..., --place=x,z,tx,tz, --trace=<path>, --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
+## --study=explore:5,tech:3, --base-skip=<sec>, --pen=mossling,..., --tower-reveal, --base-demo=x,z, --open=pen|lab|transfer|storage, --tools=lamp,scope,bearing, --frags=frag_01,..., --open=studies[:tech], --look=female:hair:color, --skip-title, --no-monsters, --give=id:n,..., --place=x,z,tx,tz, --trace=<path>, --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
 
 const AUTOSAVE_SEC := 60.0
 
@@ -29,6 +29,10 @@ var tools: FieldTools
 var history_world: HistoryWorld
 var explorers := ExplorerSim.new()
 var research_menu: ResearchMenu
+var devices: BaseDevices
+var pen_menu: PenMenu
+var lab_menu: LabMenu
+var transfer_menu: TransferMenu
 var _clock := 0.0
 ## World-history notices waiting for a quiet moment: [kind ("toast"/"banner"), text, sub]
 var _history_queue: Array = []
@@ -170,13 +174,56 @@ func _build_adventure() -> void:
 	build.bed_used.connect(_on_bed)
 	build.campfire_used.connect(_on_campfire)
 	build.base_changed.connect(_on_base_changed)
+	build.markers_changed.connect(_rebuild_safe_zones)
+	build.notice.connect(combat_hud.toast)
+	inventory_menu.store = build.storage
 	_build_studies()
 	_build_history()
+	_build_base()
 	$WorldMap.places = func():
 		var out := [[Village.CENTER, "風見の里", Color(1.0, 0.85, 0.5)]] + dungeons.map_places()
 		if build.base_pos() != Vector3.INF:
 			out.append([build.base_pos(), "拠点", Color(1.0, 0.55, 0.3)])
+		for pc in build.of_type(&"transfer_stone"):
+			out.append([pc["pos"], "転送石", Color(1.0, 0.62, 0.35)])
+		for pc in build.of_type(&"marker_stone"):
+			out.append([pc["pos"], "標の石 %s" % devices.marker_name(pc), Color(1.0, 0.62, 0.35)])
 		return out + history_world.map_places()
+	$WorldMap.tower_marks = func(): return devices.tower_marks().map(func(t): return t["pos"])
+
+## The base devices (4-3): kept creatures, the tower, the stones, the desk and their screens.
+func _build_base() -> void:
+	devices = BaseDevices.new()
+	devices.name = "BaseDevices"
+	add_child(devices)
+	devices.setup(build, player, gen, combat_hud)
+	devices.compass = $HUD.compass()
+	devices.rig = $CameraRig
+	devices.reveal = func(p: Vector3, r: float): $Exploration.reveal_at(p, r)
+	devices.in_dungeon = dungeons.in_dungeon
+	devices.tower_targets = _spot_targets
+	devices.toast.connect(combat_hud.toast)
+	devices.save_requested.connect(save_game)
+	pen_menu = PenMenu.new()
+	pen_menu.name = "PenMenu"
+	pen_menu.combat = player.combat
+	pen_menu.state = devices.state
+	add_child(pen_menu)
+	pen_menu.closed.connect(save_game)
+	lab_menu = LabMenu.new()
+	lab_menu.name = "LabMenu"
+	lab_menu.combat = player.combat
+	lab_menu.state = devices.state
+	lab_menu.store_fn = build.material_store
+	add_child(lab_menu)
+	lab_menu.closed.connect(save_game)
+	transfer_menu = TransferMenu.new()
+	transfer_menu.name = "TransferMenu"
+	transfer_menu.devices = devices
+	add_child(transfer_menu)
+	devices.open_pen = func(i: int): if not UiState.any_open(): pen_menu.open_pen(i)
+	devices.open_lab = func(): if not UiState.any_open(): lab_menu.open()
+	devices.open_transfer = func(): if not UiState.any_open(): transfer_menu.open()
 
 ## The five studies (L), their level-up banners and the tools made with 技術.
 func _build_studies() -> void:
@@ -234,6 +281,8 @@ func _on_crafted(t: StringName) -> void:
 func _on_study_level(id: StringName, _from: int, _to: int) -> void:
 	if id == &"build":
 		_rebuild_safe_zones() # 拠点の守り: the ward grows at once
+	if devices:
+		devices._refresh_creatures() # 見分ける目: rare ones get their mark at once
 
 ## Undiscovered things and unfound entrances, for the far-seeing tube.
 func _spot_targets() -> Array:
@@ -290,12 +339,11 @@ func _say_fragment(f: Dictionary) -> void:
 	story.dialogue.say("碑文　第%d片「%s」" % [f["no"], f["title"]], [f["text"]])
 
 ## Every place where no monster appears: the village, the base campfire (its ward grows with
-## 建築) and the rest huts of the world history. Everything that changes a zone calls this.
+## 建築), the rest huts of the world history and the marker stones (4-3). Everything that changes
+## a zone calls this.
 func _rebuild_safe_zones() -> void:
-	var zones := MonsterSpawner.zones_with_base(build.base_pos(), player.combat.studies.base_safe_radius())
-	if history_world:
-		zones += history_world.rest_zones()
-	monsters.safe_zones = zones
+	monsters.safe_zones = MonsterSpawner.all_zones(build.base_pos(), player.combat.studies.base_safe_radius(),
+		history_world.rest_zones() if history_world else [], build.marker_positions())
 
 func _on_base_changed(pos: Vector3) -> void:
 	_rebuild_safe_zones()
@@ -401,6 +449,7 @@ func _restore(args: PackedStringArray) -> void:
 		player.combat.studies.from_dict({})
 		if Discovery.extra.has("state"): # a save from before the studies
 			_migrate_studies()
+	devices.load_state(Discovery.extra.get("base")) # none in a save from before 4-3: empty
 	_rebuild_safe_zones()
 	var look_d = Discovery.extra.get("look")
 	for a in args:
@@ -419,13 +468,14 @@ func _restore(args: PackedStringArray) -> void:
 func save_game() -> void:
 	if in_title:
 		return
-	var at := dungeons.outside_pos() if dungeons.in_dungeon() else player.global_position
+	var at := dungeons.outside_pos() if dungeons.in_dungeon() else devices.save_pos(player.global_position)
 	Discovery.extra["state"] = SaveBridge.capture(at, $Exploration.grid, env.day)
 	Discovery.extra["dungeons"] = dungeons.to_data()
 	Discovery.extra["hero"] = {"stats": player.combat.stats.to_dict(), "inv": player.combat.inv.to_dict(), "skills": player.combat.skills.to_dict(), "powers": player.combat.powers.to_dict()}
 	Discovery.extra["build"] = build.to_data()
 	Discovery.extra["studies"] = player.combat.studies.to_dict()
 	Discovery.extra["history"] = History.to_dict()
+	Discovery.extra["base"] = devices.state.to_dict()
 	Discovery.extra["story"] = story.to_dict()
 	if horse:
 		Discovery.extra["horse"] = horse.to_dict()
@@ -624,6 +674,9 @@ func _on_history_rest(route: StringName) -> void:
 	if wait > 0.0:
 		combat_hud.toast("まだ休めない（あと %s）" % HistoryData.mmss(wait))
 		return
+	if player.combat.stats.hp >= player.combat.stats.max_hp() and player.stamina.value >= player.stamina.max:
+		combat_hud.toast("いまは元気だ。休むのは疲れたときにしよう")
+		return
 	if not History.use_rest(route):
 		return
 	player.play_oneshot("Interact", 3.0)
@@ -769,6 +822,14 @@ func _dev_args(args: PackedStringArray) -> void:
 					research_menu.open_at(&"office")
 				elif which == "journey":
 					story.journey.open()
+				elif which == "pen":
+					pen_menu.open_pen(0)
+				elif which == "lab":
+					lab_menu.open()
+				elif which == "transfer":
+					transfer_menu.open()
+				elif which == "storage":
+					storage_menu.open()
 				elif which.begins_with("studies"): # --open=studies:tech
 					study_menu.open_on(StringName(which.get_slice(":", 1)) if which.contains(":") else &"explore"))
 		elif a.begins_with("--study="): # dev: --study=explore:5,tech:3 (silently, at the start of that level)
@@ -794,6 +855,40 @@ func _dev_args(args: PackedStringArray) -> void:
 		elif a.begins_with("--build-demo="): # dev: a small house of every piece at x,z
 			var v := a.substr(13).split_floats(",")
 			_build_demo(Vector3(v[0], 0, v[1]))
+		elif a.begins_with("--base-demo="): # dev: a base with every device around x,z (4-3)
+			var parts := a.substr(12).split(",")
+			var at := Vector3(parts[0].to_float(), 0, parts[1].to_float())
+			_base_demo(at)
+			if parts.size() > 2 and parts[2] == "full":
+				_base_demo_full(at)
+		elif a.begins_with("--base-skip="): # dev: run the base clock (pens, desk) on by <sec>
+			devices.state.advance(a.substr(12).to_float())
+			print("[base] clock %.0f s" % devices.state.clock)
+		elif a.begins_with("--pen="): # dev: --pen=mossling,thornback (tier 1, bond 10, into the pens)
+			for sp in a.substr(6).split(","):
+				if devices.state.add_creature(StringName(sp), 1).is_empty():
+					print("[base] no room for ", sp)
+		elif a.begins_with("--weaken-near"): # dev: after <sec> (default 8), stand by the nearest monster at 35% HP
+			var wait := a.get_slice("=", 1).to_float() if a.contains("=") else 8.0
+			get_tree().create_timer(wait).timeout.connect(func():
+				var best: Monster = null
+				for m in get_tree().get_nodes_in_group("monster"):
+					if m is Monster and m.alive() and (best == null or m.global_position.distance_to(player.global_position) < best.global_position.distance_to(player.global_position)):
+						best = m
+				if best:
+					best.hp = maxi(1, int(best.spec.hp * 0.35))
+					best.brain.notice_scale = 0.0
+					var p := best.global_position + Vector3(1.8, 0, 0)
+					player.place_at(Vector3(p.x, gen.height_at(p.x, p.z) + 0.3, p.z))
+					$CameraRig.global_position = player.global_position
+					print("[base] weakened %s at %s" % [best.spec.id, best.global_position]))
+		elif a == "--tower-reveal": # dev: climb the first tower after a moment
+			get_tree().create_timer(3.0).timeout.connect(func():
+				var tws := build.of_type(&"obs_tower")
+				if tws.is_empty():
+					print("[base] --tower-reveal: no tower (use --base-demo)")
+				else:
+					devices.climb(tws[0]))
 		elif a.begins_with("--trace="): # log player state twice a second
 			_trace.call_deferred(a.substr(8))
 		elif a.begins_with("--cam=") or a.begins_with("--camrel="):
@@ -837,6 +932,37 @@ func _build_demo(at: Vector3) -> void:
 				hit.y = f["pos"].y
 		var s := BuildGrid.snap(t, hit, Vector3.UP, build.pieces, gen.height_at, e[2])
 		build.load_pieces([{"type": t, "pos": s["pos"], "rot": s["rot"]}])
+
+## Dev: a base around `at` with a campfire, two chests, a pen hut, a tower, the desk, the transfer
+## stone and a marker stone 70 m away, placed like the player would (rules not checked).
+func _base_demo(at: Vector3) -> void:
+	var plan := [[&"campfire", Vector3(0, 0, 0)], [&"chest", Vector3(-3, 0, 2)], [&"chest", Vector3(-4.5, 0, 2)],
+		[&"pen_hut", Vector3(9, 0, -2)], [&"study_desk", Vector3(-4, 0, -4)], [&"transfer_stone", Vector3(3.5, 0, -6)],
+		[&"obs_tower", Vector3(-12, 0, 8)], [&"marker_stone", Vector3(70, 0, 10)], [&"bed", Vector3(-7, 0, -2)],
+		[&"torch", Vector3(2.5, 0, 2.5)]]
+	for e in plan:
+		var p: Vector3 = at + e[1]
+		p.y = gen.height_at(p.x, p.z)
+		var s := BuildGrid.snap(e[0], p, Vector3.UP, build.pieces, gen.height_at, 0)
+		build.load_pieces([{"type": e[0], "pos": s["pos"], "rot": 0}])
+
+## Dev (--base-demo=x,z,full): two more pen huts with nine creatures, then halls until the base
+## has MAX_PIECES pieces (to measure the frame rate of a full base).
+func _base_demo_full(at: Vector3) -> void:
+	for off in [Vector3(20, 0, -2), Vector3(9, 0, 9)]:
+		var p: Vector3 = at + off
+		p.y = gen.height_at(p.x, p.z)
+		build.load_pieces([{"type": &"pen_hut", "pos": p, "rot": 0}])
+	for sp in [&"mossling", &"thornback", &"sporelamp", &"mossling", &"wisp", &"shellcrab", &"duskwing", &"mossling", &"thornback"]:
+		devices.state.add_creature(sp, 2)
+	var i := 0
+	while build.pieces.size() + 16 <= BuildSystem.MAX_PIECES and i < 60:
+		var c := at + Vector3(-30 - (i % 6) * 7.0, 0, -24 + (i / 6) * 7.0)
+		c = Vector3(floorf(c.x / 3.0) * 3.0 + 1.5, 0, floorf(c.z / 3.0) * 3.0 + 1.5)
+		c.y = BuildGrid._ground_y(c, gen.height_at)
+		build.load_pieces(BuildGrid.set_parts(&"set_hall", c, 0))
+		i += 1
+	print("[base] demo: %d pieces, %d creatures" % [build.pieces.size(), devices.state.all_creatures().size()])
 
 ## Dev: write player position / swimming / stamina / on-floor every 0.5 s until quit.
 func _trace(path: String) -> void:

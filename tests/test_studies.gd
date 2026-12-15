@@ -93,8 +93,8 @@ func test_explore_effects() -> void:
 	assert_near(_at(&"explore", 3).compass_far(&"plant"), 260.0)
 	assert_near(_at(&"explore", 3).dungeon_found_radius(), 35.0)
 	assert_near(_at(&"explore", 4).dungeon_found_radius(), 60.0)
-	assert_near(_at(&"explore", 5).reach_radius(), 3.0)
-	assert_near(_at(&"explore", 6).reach_radius(), 4.5)
+	assert_near(_at(&"explore", 8).reach_radius(), 3.0)
+	assert_near(_at(&"explore", 9).reach_radius(), 4.5)
 	assert_true(not _at(&"explore", 6).show_unknown_marks())
 	assert_true(_at(&"explore", 7).show_unknown_marks())
 
@@ -122,21 +122,32 @@ func test_biology_effects() -> void:
 	assert_near(_at(&"biology", 8).extra_drop_chance(), 0.20)
 
 func test_build_effects() -> void:
-	assert_eq(_at(&"build", 1).gather_bonus(&"wood"), 0)
-	assert_eq(_at(&"build", 2).gather_bonus(&"wood"), 1)
-	assert_eq(_at(&"build", 4).gather_bonus(&"stone"), 0)
-	assert_eq(_at(&"build", 5).gather_bonus(&"stone"), 1)
-	assert_near(_at(&"build", 2).base_safe_radius(), 32.0)
-	assert_near(_at(&"build", 3).base_safe_radius(), 40.0)
+	# 4-3: storage_list Lv2, free_place Lv3 came forward; the rest moved back one or two levels.
+	assert_eq(_at(&"build", 3).gather_bonus(&"wood"), 0)
+	assert_eq(_at(&"build", 4).gather_bonus(&"wood"), 1)
+	assert_eq(_at(&"build", 6).gather_bonus(&"stone"), 0)
+	assert_eq(_at(&"build", 7).gather_bonus(&"stone"), 1)
+	assert_near(_at(&"build", 5).base_safe_radius(), 32.0)
+	assert_near(_at(&"build", 6).base_safe_radius(), 40.0)
 	assert_near(_at(&"build", 7).base_safe_radius(), 40.0)
 	assert_near(_at(&"build", 8).base_safe_radius(), 48.0)
-	assert_eq(_at(&"build", 3).cost_cut(4), 4)
-	assert_eq(_at(&"build", 4).cost_cut(4), 3)
-	assert_eq(_at(&"build", 4).cost_cut(3), 3)
-	assert_eq(_at(&"build", 4).cost_cut(6), 5)
-	assert_near(_at(&"build", 5).death_loss_mult(true), 1.0)
-	assert_near(_at(&"build", 6).death_loss_mult(true), 0.5)
-	assert_near(_at(&"build", 6).death_loss_mult(false), 1.0)
+	assert_eq(_at(&"build", 4).cost_cut(4), 4)
+	assert_eq(_at(&"build", 5).cost_cut(4), 3)
+	assert_eq(_at(&"build", 5).cost_cut(3), 3)
+	assert_eq(_at(&"build", 5).cost_cut(6), 5)
+	assert_near(_at(&"build", 8).death_loss_mult(true), 1.0)
+	assert_near(_at(&"build", 9).death_loss_mult(true), 0.5)
+	assert_near(_at(&"build", 9).death_loss_mult(false), 1.0)
+
+func test_base_readers() -> void:
+	assert_eq(_at(&"build", 9).pen_capacity_per_hut(), 3)
+	assert_eq(_at(&"build", 10).pen_capacity_per_hut(), 4)
+	assert_near(_at(&"build", 9).tower_range(), 160.0)
+	assert_near(_at(&"build", 10).tower_range(), 220.0)
+	assert_eq(_at(&"tech", 9).tower_max(), 2)
+	assert_eq(_at(&"tech", 10).tower_max(), 3)
+	assert_eq(_at(&"tech", 9).marker_max(), 2)
+	assert_eq(_at(&"tech", 10).marker_max(), 3)
 
 func test_archaeology_effects() -> void:
 	assert_near(_at(&"archaeo", 2).chest_coin_mult(), 1.0)
@@ -164,10 +175,10 @@ func test_tech_effects() -> void:
 	assert_near(_at(&"tech", 8).bearing_cooldown(), 30.0)
 
 func test_record_only_unlocks() -> void:
-	var want := {&"obs_tower": [&"explore", 5], &"sky_map": [&"explore", 9], &"transfer_stone": [&"explore", 10],
+	var want := {&"obs_tower": [&"explore", 5], &"sky_map": [&"explore", 10], &"transfer_stone": [&"explore", 6],
 		&"pen_hut": [&"biology", 5], &"ecosystem": [&"biology", 9], &"rare_eye": [&"biology", 10],
 		&"study_desk": [&"tech", 6], &"area_tools": [&"tech", 9], &"device_parts": [&"tech", 10],
-		&"free_place": [&"build", 7], &"storage_list": [&"build", 9], &"big_devices": [&"build", 10],
+		&"free_place": [&"build", 3], &"storage_list": [&"build", 2], &"big_devices": [&"build", 10],
 		&"forgotten_gate": [&"archaeo", 5], &"ancient_devices": [&"archaeo", 9], &"deep_city": [&"archaeo", 10]}
 	assert_eq(want.size(), 15)
 	for key in want:
@@ -184,6 +195,21 @@ func test_unlock_table_shape() -> void:
 		for i in rows.size():
 			assert_eq(rows[i][0], i + 2, "%s row %d" % [id, i])
 			assert_true(String(rows[i][2]) != "" and String(rows[i][3]) != "")
+
+func test_base_unlocks_are_in_use() -> void:
+	var used := [&"pen_hut", &"ecosystem", &"rare_eye", &"obs_tower", &"transfer_stone", &"study_desk",
+		&"device_parts", &"free_place", &"storage_list", &"big_devices"]
+	var still := [&"sky_map", &"area_tools", &"forgotten_gate", &"ancient_devices", &"deep_city"]
+	for id in StudyData.UNLOCKS:
+		for row in StudyData.UNLOCKS[id]:
+			if row[1] in used:
+				assert_true(not row[4], "%s is used in 4-3" % row[1])
+			elif row[1] in still:
+				assert_true(row[4], "%s stays record only" % row[1])
+	var info := StudyData.unlock_info(&"obs_tower")
+	assert_eq(info["study"], &"explore")
+	assert_eq(info["lv"], 5)
+	assert_eq(StudyData.need_text(&"pen_hut"), "生物学 Lv5 で解放")
 
 # --- actions that give experience -----------------------------------------------
 
@@ -433,7 +459,8 @@ func test_banner_text() -> void:
 	assert_true(b["sub"].contains("［L］学問帳で確かめる"))
 	var b2 := s.banner_for(&"explore", 3, 5)
 	assert_eq(b2["title"], "探索 Lv3 → 5")
-	assert_true(b2["sub"].contains("足跡の勘") and b2["sub"].contains("観測塔の知識を得た（まだ作れない）"))
+	assert_true(b2["sub"].contains("足跡の勘") and b2["sub"].contains("観測塔が作れるようになった"))
+	assert_true(s.banner_for(&"explore", 9, 10)["sub"].contains("（まだ作れない）"), "sky_map is still record only")
 	s.frags = [&"frag_03"]
 	assert_true(s.banner_for(&"archaeo", 1, 2)["sub"].contains("碑文 第3片が読めるようになった"))
 

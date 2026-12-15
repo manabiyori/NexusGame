@@ -15,51 +15,51 @@ const MAX_LEVEL := 10
 ## Experience needed to go from level n to n+1 (index 0 = Lv1→2).
 const NEED := [30, 60, 110, 170, 250, 360, 520, 750, 1050]
 
-## Per study: [level, key, name, effect text, record only (used from 4-2 on)]
+## Per study: [level, key, name, effect text, record only (used in a later update)]
 const UNLOCKS := {
 	&"explore": [
 		[2, &"reveal_1", "見渡す力 I", "歩くと地図が晴れる範囲が 48m に広がる", false],
 		[3, &"sense", "気配の目", "コンパスに未発見のものが 260m 先まで映る", false],
 		[4, &"track", "足跡の勘", "ダンジョンの入口を 60m 先から見つけられる", false],
-		[5, &"obs_tower", "観測の心得", "観測塔の知識", true],
-		[6, &"reach", "発見の手", "「調べる」が 4.5m 先まで届く", false],
+		[5, &"obs_tower", "観測の心得", "観測塔が作れるようになった", false],
+		[6, &"transfer_stone", "転送の心得", "転送石が作れるようになった", false],
 		[7, &"unknown_marks", "地図の「？」", "晴れた場所にある未発見のものが、地図に「？」で出る", false],
 		[8, &"reveal_2", "見渡す力 II", "地図が晴れる範囲が 56m に広がる", false],
-		[9, &"sky_map", "空の地図欄", "新しい地の地図の知識", true],
-		[10, &"transfer_stone", "転送の心得", "転送石の知識", true],
+		[9, &"reach", "発見の手", "「調べる」が 4.5m 先まで届く", false],
+		[10, &"sky_map", "空の地図欄", "新しい地の地図の知識", true],
 	],
 	&"biology": [
 		[2, &"herb_1", "薬草の知識 I", "癒し草・森の霊薬の回復量 +15%", false],
 		[3, &"stealth_1", "気配を消す I", "魔物が気づく距離が 9割になる", false],
 		[4, &"butcher_1", "解体の心得 I", "落とし物が 10% でもう1つ手に入る", false],
-		[5, &"pen_hut", "飼育の心得", "飼育小屋の知識", true],
+		[5, &"pen_hut", "飼育の心得", "飼育小屋が作れる。弱った魔物をなだめられる", false],
 		[6, &"herb_2", "薬草の知識 II", "回復量が +30% になる", false],
 		[7, &"stealth_2", "気配を消す II", "魔物が気づく距離が 8割になる", false],
 		[8, &"butcher_2", "解体の心得 II", "もう1つ手に入る確率が 20% になる", false],
-		[9, &"ecosystem", "生態の観察", "生態系の見方", true],
-		[10, &"rare_eye", "見分ける目", "特別な個体を見分ける知識", true],
+		[9, &"ecosystem", "生態の観察", "飼育画面で生態が見られる", false],
+		[10, &"rare_eye", "見分ける目", "めずらしい個体が見分けられる", false],
 	],
 	&"tech": [
 		[2, &"lamp", "夜灯の設計", "道具「夜灯」を作れる", false],
 		[3, &"scope", "遠見の設計", "道具「遠見の筒」を作れる", false],
 		[4, &"bearing", "方位石の設計", "道具「方位石」を作れる", false],
 		[5, &"lamp_plus", "夜灯の改良", "夜灯の光が 18m 先まで届く", false],
-		[6, &"study_desk", "研究の心得", "研究台の知識", true],
+		[6, &"study_desk", "研究の心得", "研究台が作れるようになった", false],
 		[7, &"scope_plus", "遠見の改良", "遠見の筒で、より遠く（220m）まで見通せる", false],
 		[8, &"bearing_plus", "方位石の改良", "方位石が 500m 先まで探り、30秒で使える", false],
 		[9, &"area_tools", "遠い地の道具", "新しい地で使う道具の知識", true],
-		[10, &"device_parts", "設備の部品", "探索設備の部品の知識", true],
+		[10, &"device_parts", "設備の部品", "設備をもう1つ置ける（観測塔・標の石）", false],
 	],
 	&"build": [
-		[2, &"wood_arm", "木こりの腕", "木を叩くと木材がもう1つ取れる", false],
-		[3, &"ward_1", "拠点の守り I", "拠点の焚き火の魔物よけが 40m に広がる", false],
-		[4, &"thrift", "無駄のない手", "材料が4つ以上の部品は、1つ少なく作れる", false],
-		[5, &"stone_arm", "石切りの腕", "岩を叩くと石がもう1つ取れる", false],
-		[6, &"rest", "拠点の安らぎ", "拠点があるとき、倒れて落とす晶貨が半分になる", false],
-		[7, &"free_place", "自由な造り", "自由な向き・高さで置く知識", true],
+		[2, &"storage_list", "整った収納", "箱の中身を材料に使える（箱から20m以内）。持ち物に「箱の中」", false],
+		[3, &"free_place", "自由な造り", "自由置き（V）が使える", false],
+		[4, &"wood_arm", "木こりの腕", "木を叩くと木材がもう1つ取れる", false],
+		[5, &"thrift", "無駄のない手", "材料が4つ以上の部品は、1つ少なく作れる", false],
+		[6, &"ward_1", "拠点の守り I", "拠点の焚き火の魔物よけが 40m に広がる", false],
+		[7, &"stone_arm", "石切りの腕", "岩を叩くと石がもう1つ取れる", false],
 		[8, &"ward_2", "拠点の守り II", "魔物よけが 48m に広がる", false],
-		[9, &"storage_list", "整った収納", "収納の一覧の知識", true],
-		[10, &"big_devices", "大きな設備", "大きな設備を置く知識", true],
+		[9, &"rest", "拠点の安らぎ", "拠点があるとき、倒れて落とす晶貨が半分になる", false],
+		[10, &"big_devices", "大きな設備", "大きな設備が置ける（観測塔 220m・飼育小屋 4頭）", false],
 	],
 	&"archaeo": [
 		[2, &"ruin_sense", "遺跡の気配", "遺跡の気配がコンパスに 1.4倍遠くから映る", false],
@@ -138,6 +138,19 @@ static func total_for(lv: int) -> float:
 	for i in clampi(lv - 1, 0, NEED.size()):
 		t += NEED[i]
 	return t
+
+## Which study and level an unlock key needs: {"study", "lv", "name"} ({} when unknown).
+static func unlock_info(key: StringName) -> Dictionary:
+	for id in UNLOCKS:
+		for row in UNLOCKS[id]:
+			if row[1] == key:
+				return {"study": id, "lv": row[0], "name": row[2]}
+	return {}
+
+## "探索 Lv5 で解放" for an unlock key.
+static func need_text(key: StringName) -> String:
+	var u := unlock_info(key)
+	return "" if u.is_empty() else "%s Lv%d で解放" % [name_of(u["study"]), u["lv"]]
 
 static func fragment(id: StringName) -> Dictionary:
 	for f in FRAGMENTS:

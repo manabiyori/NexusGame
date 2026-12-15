@@ -203,6 +203,14 @@ func vanish() -> void:
 	collision_layer = 0
 	Burst.spawn(get_parent(), global_position + Vector3.UP * 0.6, Color(0.7, 0.7, 0.8), 15)
 
+## Calmed and led off to a pen (4-3): goes like vanish() (no rewards, no kill counted), but a
+## dungeon room still opens as if it fell (`killed` only drives the room seals and prizes).
+func tamed_away() -> void:
+	if not alive():
+		return
+	vanish()
+	killed.emit(self)
+
 func _update_bar(delta: float) -> void:
 	_bar_show -= delta
 	var show := _bar_show > 0.0 or brain.state in [MonsterBrain.State.CHASE, MonsterBrain.State.WINDUP, MonsterBrain.State.RECOVER]

@@ -302,6 +302,18 @@ func show_fade(title: String, sub: String, mid: Callable, wait := 1.2) -> void:
 	tw.tween_callback(mid)
 	tw.tween_property(_down, "modulate:a", 0.0, 1.0)
 
+## A short blink to black (climbing a tower, a transfer): `mid` runs while black.
+func quick_fade(mid: Callable, hold := 0.4) -> void:
+	_down_title.text = ""
+	_down_sub.text = ""
+	_fade_until = _now() + 0.3 + hold + 0.3
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(_down, "modulate:a", 1.0, 0.3)
+	tw.tween_callback(mid)
+	tw.tween_interval(hold)
+	tw.tween_property(_down, "modulate:a", 0.0, 0.3)
+
 func _process(delta: float) -> void:
 	if combat == null:
 		return

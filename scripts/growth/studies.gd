@@ -83,23 +83,22 @@ func unlocked(key: StringName) -> bool:
 # --- effects ----------------------------------------------------------------------
 
 func reveal_radius() -> float:
-	var lv := level(&"explore")
-	return 56.0 if lv >= 8 else (48.0 if lv >= 2 else 40.0)
+	return 56.0 if unlocked(&"reveal_2") else (48.0 if unlocked(&"reveal_1") else 40.0)
 
 func compass_far(category: StringName) -> float:
-	var far := 260.0 if level(&"explore") >= 3 else 200.0
+	var far := 260.0 if unlocked(&"sense") else 200.0
 	if category == &"ruin" and level(&"archaeo") >= 2:
 		far *= 1.4
 	return far
 
 func dungeon_found_radius() -> float:
-	return 60.0 if level(&"explore") >= 4 else 35.0
+	return 60.0 if unlocked(&"track") else 35.0
 
 func reach_radius() -> float:
-	return 4.5 if level(&"explore") >= 6 else 3.0
+	return 4.5 if unlocked(&"reach") else 3.0
 
 func show_unknown_marks() -> bool:
-	return level(&"explore") >= 7
+	return unlocked(&"unknown_marks")
 
 func heal_mult() -> float:
 	var lv := level(&"biology")
@@ -139,24 +138,39 @@ func drop_bonus(species: StringName) -> float:
 	return 0.15 if species_stars(species) >= 3 else 0.0
 
 func gather_bonus(item: StringName) -> int:
-	if item == &"wood" and level(&"build") >= 2:
+	if item == &"wood" and unlocked(&"wood_arm"):
 		return 1
-	if item == &"stone" and level(&"build") >= 5:
+	if item == &"stone" and unlocked(&"stone_arm"):
 		return 1
 	return 0
 
 func base_safe_radius() -> float:
-	var lv := level(&"build")
-	return 48.0 if lv >= 8 else (40.0 if lv >= 3 else 32.0)
+	return 48.0 if unlocked(&"ward_2") else (40.0 if unlocked(&"ward_1") else 32.0)
 
 ## A material amount after 無駄のない手 (4 or more: one fewer).
 func cost_cut(n: int) -> int:
-	return n - 1 if level(&"build") >= 4 and n >= 4 else n
+	return n - 1 if n >= 4 and unlocked(&"thrift") else n
 
 func death_loss_mult(has_base: bool) -> float:
-	return 0.5 if has_base and level(&"build") >= 6 else 1.0
+	return 0.5 if has_base and unlocked(&"rest") else 1.0
 
-## 晶貨 lost on falling: 10% (half with a base at 建築 Lv6), then the skill's cut.
+# --- the base (4-3): every place reads these, never the levels -------------------------
+
+## Creatures one pen hut holds (大きな設備: 4).
+func pen_capacity_per_hut() -> int:
+	return 4 if unlocked(&"big_devices") else 3
+
+## How far the observation tower sees (m).
+func tower_range() -> float:
+	return 220.0 if unlocked(&"big_devices") else 160.0
+
+func tower_max() -> int:
+	return 3 if unlocked(&"device_parts") else 2
+
+func marker_max() -> int:
+	return 3 if unlocked(&"device_parts") else 2
+
+## 晶貨 lost on falling: 10% (half with a base after 拠点の安らぎ), then the skill's cut.
 func death_loss(coins: int, has_base: bool, skill_cut: float) -> int:
 	return roundi(coins * maxf(0.0, 0.1 * death_loss_mult(has_base) - skill_cut))
 

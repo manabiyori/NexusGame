@@ -6,6 +6,10 @@ const KIND_ORDER := [&"weapon", &"armor", &"consumable", &"material"]
 const KIND_NAME := {&"weapon": "武器", &"armor": "防具", &"consumable": "道具", &"material": "素材"}
 
 var combat: PlayerCombat
+## The chests (整った収納, 建築 Lv2: a read-only 「箱の中」 tab, from anywhere).
+var store: ItemStore
+var _view := 0 ## 0 = the bag, 1 = in the chests
+var _tabs: HBoxContainer
 var _status: Label
 var _equip: Label
 var _list: VBoxContainer
@@ -14,7 +18,14 @@ var _selected: StringName = &""
 
 func _build() -> void:
 	close_action = "inventory"
-	body.add_child(heading("持ち物"))
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 16)
+	top.add_child(heading("持ち物"))
+	_tabs = HBoxContainer.new()
+	_tabs.add_theme_constant_override("separation", 6)
+	_tabs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(_tabs)
+	body.add_child(top)
 	body.add_child(rule())
 	var cols := HBoxContainer.new()
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -54,6 +65,16 @@ func _refresh() -> void:
 		PlayerStats.exp_to_next(s.level) - s.xp, inv.coins]
 	_equip.text = "装備\n　武器　%s\n　防具　%s" % [ItemDB.get_item(inv.weapon).name, ItemDB.get_item(inv.armor).name]
 	clear(_list)
+	clear(_tabs)
+	var can_see := store != null and combat.studies.unlocked(&"storage_list")
+	if not can_see:
+		_view = 0
+	else:
+		_tabs.add_child(StorageMenu.chip("持ち物", _view == 0, func(): _view = 0; _refresh()))
+		_tabs.add_child(StorageMenu.chip("箱の中（見るだけ）", _view == 1, func(): _view = 1; _refresh()))
+	if _view == 1:
+		_chest_list()
+		return
 	var first: Button = null
 	for kind in KIND_ORDER:
 		var ids := inv.items.keys().filter(func(i): return ItemDB.get_item(i).kind == kind)
@@ -72,6 +93,25 @@ func _refresh() -> void:
 		first.grab_focus()
 	else:
 		_desc.text = "何も持っていない。"
+
+## 「箱の中」: what the chests hold, to look at only.
+func _chest_list() -> void:
+	var first: Button = null
+	for kind in KIND_ORDER:
+		var ids := store.items.keys().filter(func(i): return ItemDB.get_item(i).kind == kind)
+		if ids.is_empty():
+			continue
+		_list.add_child(label(KIND_NAME[kind], 15, GOLD))
+		for id in ids:
+			var b := row(ItemDB.get_item(id).name, "× %d" % store.count(id), func(): pass)
+			b.focus_entered.connect(func(): _desc.text = ItemDB.get_item(id).desc + "　（箱の中。取り出すのは収納箱で）")
+			_list.add_child(b)
+			if first == null:
+				first = b
+	if first:
+		first.grab_focus()
+	else:
+		_desc.text = "箱の中は空っぽ。"
 
 func _describe(id: StringName) -> void:
 	_selected = id

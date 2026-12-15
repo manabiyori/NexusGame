@@ -29,6 +29,11 @@ const ACTIONS := {
 	"studies": [KEY_L],
 	"tool_next": [KEY_T],
 	"tool_use": [KEY_G],
+	# 4-3: only while building (BuildSystem reads them in build mode)
+	"build_category": [KEY_N],
+	"build_free": [KEY_V],
+	"build_down": [KEY_Z],
+	"build_up": [KEY_C],
 }
 
 func _enter_tree() -> void:
