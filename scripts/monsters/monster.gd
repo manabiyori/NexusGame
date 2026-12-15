@@ -41,7 +41,7 @@ static func create(p_spec: MonsterSpec, p_gen: TerrainGen, home: Vector3, p_play
 func _ready() -> void:
 	add_to_group("monster")
 	collision_layer = 2
-	collision_mask = 1 | 2
+	collision_mask = 1 | 2 | DungeonFloor.GLASS_LAYER
 	floor_max_angle = deg_to_rad(55.0)
 	var look := {} if spec.region < 0 else {"v": spec.vv, "m": spec.m, "nushi": spec.nushi}
 	_vis = MonsterVisuals.build(spec.id, spec.tier, look)

@@ -16,6 +16,8 @@ var yaw := 0.0
 var pitch := -0.25
 ## 0..1: pulled in to the hero's eyes (looking through the far-seeing tube).
 var close_up := 0.0
+## Extra arm length and a higher look, for a big fight in an open hall (風鳴りの空殿's guardian).
+var extra := 0.0
 
 @onready var arm: SpringArm3D = $SpringArm3D
 @onready var cam: Camera3D = $SpringArm3D/Camera3D
@@ -42,8 +44,8 @@ func _process(delta: float) -> void:
 		pitch = clampf(pitch - rs.y * PAD_SENS * delta, -1.2, 0.6)
 	var riding := target.riding()
 	global_position = global_position.lerp(target.global_position + Vector3.UP * (HEIGHT + (RIDE_HEIGHT if riding else 0.0)), clampf(12.0 * delta, 0, 1))
-	rotation = Vector3(pitch + 0.22 * close_up, yaw, 0) # looking out, not at the feet
-	var want := BASE_LENGTH + (SPRINT_EXTRA if target.is_sprinting() else 0.0) + (RIDE_LENGTH if riding else 0.0)
+	rotation = Vector3(pitch + 0.22 * close_up - 0.05 * extra, yaw, 0) # looking out, not at the feet
+	var want := BASE_LENGTH + (SPRINT_EXTRA if target.is_sprinting() else 0.0) + (RIDE_LENGTH if riding else 0.0) + extra
 	arm.spring_length = lerpf(arm.spring_length, want, clampf(3.0 * delta, 0, 1))
 	if close_up > 0.0:
 		arm.spring_length = lerpf(arm.spring_length, 0.1, close_up)

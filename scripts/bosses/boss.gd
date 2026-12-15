@@ -47,7 +47,7 @@ static func create(p_site: StringName, at: Vector3, p_player: Player) -> Boss:
 func _ready() -> void:
 	add_to_group("monster")
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | DungeonFloor.GLASS_LAYER
 	_vis = BossVisuals.build(data["id"])
 	add_child(_vis["root"])
 	var box: Vector3 = data["box"]

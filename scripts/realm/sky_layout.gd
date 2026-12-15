@@ -33,10 +33,10 @@ const ISLANDS := [
 	{"id": &"boss", "at": Vector3(235, 73, 321), "r": 24.0, "zone": &"C", "mon": [], "chest": true, "boss": true},
 	# around 天原 (the great land, SkyLand): the step up from 雲のきざはし, and the western islets
 	{"id": &"d1", "at": Vector3(42, 2.8, 22), "r": 5.0, "zone": &"A", "mon": []},
-	{"id": &"w1", "at": Vector3(-160, 9, 196), "r": 8.0, "zone": &"M", "mon": [[&"cloudpuff", 2]], "chest": true},
-	{"id": &"n2", "at": Vector3(-112, 12.5, 292), "r": 7.0, "zone": &"M", "mon": [[&"galewing", 1]]},
+	{"id": &"w1", "at": Vector3(-160, 9, 196), "r": 8.0, "zone": &"M", "name": "綿雲の小島", "mon": [[&"cloudpuff", 2]], "chest": true},
+	{"id": &"n2", "at": Vector3(-112, 12.5, 292), "r": 7.0, "zone": &"M", "name": "羽音の小島", "mon": [[&"galewing", 1]]},
 	# 雲隠れの小島: only over the cloud steps (雲踏み) from w1
-	{"id": &"w2", "at": Vector3(-212, 12, 158), "r": 7.0, "zone": &"M", "mon": [], "chest": true, "find": &"sky_hidden_bell", "cloud": true},
+	{"id": &"w2", "at": Vector3(-212, 12, 158), "r": 7.0, "zone": &"M", "name": "雲隠れの島", "mon": [], "chest": true, "find": &"sky_hidden_bell", "cloud": true},
 ]
 ## Points on the rim of 天原 that the links and winds use (each stands for the rim around it; all
 ## of them are joined by walking over the land). y is the ground there (checked by the tests).
@@ -124,6 +124,9 @@ static func zone_name(id: StringName) -> String:
 		return BOSS_ZONE_NAME
 	if id == SkyLand.ID:
 		return ZONE_NAMES[&"M"]
+	var isl := island(id)
+	if isl.get("zone", &"") == &"M" and isl.has("name"): # an island of 天原: 天原・<its name>
+		return "%s・%s" % [ZONE_NAMES[&"M"], isl["name"]]
 	return ZONE_NAMES.get(island(id).get("zone", &"A"), "")
 
 ## The cloud steps of every path (relative tops), evenly between the two islands' edges.
@@ -241,6 +244,18 @@ static func monster_spots(isl: Dictionary) -> Array:
 		var off := Vector3(cos(a), 0, sin(a)) * (ring if n > 1 else 0.0)
 		out.append({"sp": all[i][0], "guard": all[i][1], "at": isl["at"] + off, "fence": isl["r"] - 1.2})
 	return out
+
+## Where a warp or journey sets the hero down on island `isl` (local, on the flat top's
+## plane): the middle when nobody lives there, else out near the edge on the side facing
+## 天原, clear of the ring the island's monsters stand on.
+const ARRIVE_EDGE := 0.8
+static func arrive_at(isl: Dictionary) -> Vector3:
+	if isl.get("mon", []).is_empty():
+		return isl["at"]
+	var to: Vector3 = SkyLand.CENTRE - isl["at"]
+	var d := Vector3(to.x, 0, to.z)
+	d = d.normalized() if d.length() > 0.1 else Vector3.FORWARD
+	return isl["at"] + d * float(isl["r"]) * ARRIVE_EDGE
 
 ## Monsters on each zone at once (for the 14-alive budget).
 static func zone_counts() -> Dictionary:

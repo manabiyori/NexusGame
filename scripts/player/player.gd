@@ -67,7 +67,7 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
 func _ready() -> void:
 	add_to_group("player")
-	collision_mask = 1 | 2 # terrain/props and monsters
+	collision_mask = 1 | 2 | DungeonFloor.GLASS_LAYER # terrain/props, monsters, the sky halls' glass
 	floor_max_angle = deg_to_rad(MAX_CLIMB_DEG)
 	floor_snap_length = 0.6
 	hero = HeroModel.new()

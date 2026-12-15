@@ -18,7 +18,7 @@ const THEMES := {
 	&"riverbank": [Color(0.32, 0.38, 0.4), Color(0.22, 0.27, 0.29), Color(0.3, 0.55, 0.6), Color(0.6, 0.85, 1.0), &"water"],
 	&"highland": [Color(0.42, 0.4, 0.48), Color(0.3, 0.28, 0.36), Color(0.75, 0.55, 1.0), Color(0.8, 0.7, 1.0), &"crystal"],
 	&"stone": [Color(0.4, 0.39, 0.37), Color(0.27, 0.26, 0.25), Color(0.35, 0.85, 0.75), Color(1.0, 0.68, 0.38), &"moss"],
-	&"sky": [Color(0.7, 0.72, 0.78), Color(0.5, 0.53, 0.6), Color(0.6, 0.88, 1.0), Color(0.72, 0.9, 1.0), &"cloud"],
+	&"sky": [Color(0.9, 0.9, 0.92), Color(0.8, 0.82, 0.86), Color(0.6, 0.88, 1.0), Color(0.72, 0.9, 1.0), &"cloud"],
 }
 
 var layout: DungeonLayout
@@ -41,10 +41,22 @@ func build(p_layout: DungeonLayout, f: int, theme_id: StringName, seed: int) -> 
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var fl: Dictionary = layout.floors[f]
 	var rooms: Array = fl["rooms"]
+	var sky := is_sky()
+	if sky:
+		_sky_begin()
 	for i in rooms.size():
-		_room(i, rooms[i]["cell"], _open_sides(i))
+		if sky:
+			_sky_room(i, rooms[i]["cell"], _open_sides(i))
+		else:
+			_room(i, rooms[i]["cell"], _open_sides(i))
 	for l in fl["links"]:
 		_corridor(rooms[l.x]["cell"], rooms[l.y]["cell"])
+	if sky:
+		_sky_end()
+		_commit(_walls, sky_marble(theme[0], false))
+		_commit(_floors, sky_marble(theme[1], true))
+		_commit(_accent, _accent_mat())
+		return
 	_commit(_walls, stone_material(theme[0], 0.5, 0.95))
 	_commit(_floors, stone_material(theme[1], 0.7, 0.85))
 	_commit(_accent, _accent_mat())
@@ -280,4 +292,228 @@ func _accent_mat() -> StandardMaterial3D:
 			m.roughness = 0.05
 			m.emission_enabled = true
 			m.emission = a * 0.4
+	return m
+
+# --- 風鳴りの空殿 (theme sky): white halls open to the sky ----------------------------------
+## The sky theme does not build a cave: white stone halls with windows onto the sky and the
+## cloud sea, a skylight in every ceiling, round columns, inlaid floors and streaks of wind.
+## The last floor's hall (the guardian's) has no roof and only low parapets, so the camera
+## can stand back and see the whole fight. Openings are closed by unseen glass (GLASS_LAYER)
+## that holds the hero and monsters but not the camera's spring arm.
+const GLASS_LAYER := 8
+const SKY_WIN := 6.0 ## window width
+const SKY_SILL := 1.2 ## window sill / parapet height
+const SKY_HEAD := 5.0 ## window top
+const SKY_HOLE := 7.0 ## skylight
+const OPEN_PARAPET := 1.3 ## the guardian's hall: wall height
+const CLOUD_BELOW := -34.0
+
+var _glass: StaticBody3D
+var _cols: Array[Transform3D] = []
+var _trim := SurfaceTool.new()
+
+func is_sky() -> bool:
+	return theme.size() > 4 and theme[4] == &"cloud"
+
+## True for the room whose hall is open to the sky (the guardian's).
+func open_air(i: int) -> bool:
+	return is_sky() and kind(i) == &"goal"
+
+func _sky_begin() -> void:
+	_glass = StaticBody3D.new()
+	_glass.name = "Glass"
+	_glass.collision_layer = GLASS_LAYER
+	_glass.collision_mask = 0
+	add_child(_glass)
+	_trim.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+func _glass_box(center: Vector3, size: Vector3) -> void:
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	cs.shape = shape
+	cs.position = center
+	_glass.add_child(cs)
+
+## A piece of wall on side `out` running along `along`: `off` along it, `len` long, y0..y1 high.
+func _wpiece(c: Vector3, out: Vector3, along: Vector3, off: float, len: float, y0: float, y1: float, solid := true) -> void:
+	var size := along * len + (Vector3.ONE - along - Vector3.UP) * WALL + Vector3(0, y1 - y0, 0)
+	_box(_walls, c + out + along * off + Vector3(0, (y0 + y1) * 0.5, 0), size, solid)
+
+func _sky_room(i: int, cell: Vector2i, open: Array) -> void:
+	var c := Vector3(cell.x * CELL, 0.0, cell.y * CELL)
+	var h := ROOM * 0.5
+	var full := ROOM + WALL * 2.0
+	var air := open_air(i)
+	_box(_floors, c + Vector3(0, -0.5, 0), Vector3(full, 1.0, full), true)
+	if not air: # the ceiling: a frame round a skylight
+		var side := (full - SKY_HOLE) * 0.5
+		for s: float in [-1.0, 1.0]:
+			_box(_walls, c + Vector3(0, HEIGHT + 0.5, s * (SKY_HOLE + side) * 0.5), Vector3(full, 1.0, side), true)
+			_box(_walls, c + Vector3(s * (SKY_HOLE + side) * 0.5, HEIGHT + 0.5, 0), Vector3(side, 1.0, SKY_HOLE), true)
+		_glass_box(c + Vector3(0, HEIGHT + 0.5, 0), Vector3(SKY_HOLE, 1.0, SKY_HOLE))
+	for d in DIRS:
+		var along := Vector3(absf(d.y), 0, absf(d.x))
+		var out := Vector3(d.x, 0, d.y) * (h + WALL * 0.5)
+		var gap := DOOR if d in open else SKY_WIN
+		var seg := (full - gap) * 0.5
+		var top := OPEN_PARAPET if air else HEIGHT
+		for s: float in [-1.0, 1.0]:
+			_wpiece(c, out, along, s * (gap + seg) * 0.5, seg, 0.0, top)
+		if air: # low walls, posts by the door, glass above
+			for s: float in [-1.0, 1.0]:
+				_glass_box(c + out + along * s * (gap + seg) * 0.5 + Vector3(0, (OPEN_PARAPET + HEIGHT + 3.0) * 0.5, 0), along * seg + (Vector3.ONE - along - Vector3.UP) * WALL + Vector3(0, HEIGHT + 3.0 - OPEN_PARAPET, 0))
+			if not d in open:
+				_glass_box(c + out + Vector3(0, (OPEN_PARAPET + HEIGHT + 3.0) * 0.5, 0), along * gap + (Vector3.ONE - along - Vector3.UP) * WALL + Vector3(0, HEIGHT + 3.0 - OPEN_PARAPET, 0))
+			if d in open:
+				for s: float in [-1.0, 1.0]:
+					_wpiece(c, out, along, s * (DOOR * 0.5 + 0.4), 0.8, 0.0, HEIGHT)
+				_wpiece(c, out, along, 0.0, DOOR + 1.6, HEIGHT - 1.0, HEIGHT)
+			else:
+				_wpiece(c, out, along, 0.0, gap, 0.0, OPEN_PARAPET)
+			continue
+		if d in open:
+			_wpiece(c, out, along, 0.0, DOOR, HEIGHT - 1.0, HEIGHT)
+		else: # a window onto the sky
+			_wpiece(c, out, along, 0.0, SKY_WIN, 0.0, SKY_SILL)
+			_wpiece(c, out, along, 0.0, SKY_WIN, SKY_HEAD, HEIGHT)
+			_glass_box(c + out + Vector3(0, (SKY_SILL + SKY_HEAD) * 0.5, 0), along * SKY_WIN + (Vector3.ONE - along - Vector3.UP) * WALL + Vector3(0, SKY_HEAD - SKY_SILL, 0))
+			for s: float in [-1.0, 1.0]: # columns framing it
+				_column(c + Vector3(d.x, 0, d.y) * (h - 0.7) + along * s * (SKY_WIN * 0.5 + 0.6), HEIGHT if not air else 4.0)
+	# round columns in the corners (taller, broken-topped ones round the open hall)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			_column(c + Vector3(sx * (h - 1.0), 0, sz * (h - 1.0)), HEIGHT + 1.5 if air else HEIGHT)
+	# the floor's inlay: a ring and a cross of pale stone
+	for k in 20:
+		var a := TAU * k / 20.0
+		_box(_trim, c + Vector3(cos(a) * 4.6, 0.01, sin(a) * 4.6), Vector3(1.5, 0.03, 0.22), false, -a + PI * 0.5)
+	for s: float in [-1.0, 1.0]:
+		_box(_trim, c + Vector3(s * 6.2, 0.01, 0), Vector3(3.0, 0.03, 0.22), false)
+		_box(_trim, c + Vector3(0, 0.01, s * 6.2), Vector3(0.22, 0.03, 3.0), false)
+	if not air:
+		var placed := 0
+		for d in DIRS:
+			if placed >= 1 or d in open:
+				continue
+			_torch(c + Vector3(d.x, 0, d.y) * (h - 0.35) + Vector3(0, 2.8, 0) + Vector3(absf(d.y), 0, absf(d.x)) * (SKY_WIN * 0.5 + 1.6), -Vector3(d.x, 0, d.y))
+			placed += 1
+	_decorate(c, i)
+	_wind_streaks(c, i)
+
+## A round white column with a square foot and head (collision: a cylinder).
+func _column(at: Vector3, hgt: float) -> void:
+	_box(_walls, at + Vector3(0, 0.2, 0), Vector3(1.2, 0.4, 1.2), false)
+	if hgt <= HEIGHT:
+		_box(_walls, at + Vector3(0, hgt - 0.25, 0), Vector3(1.15, 0.5, 1.15), false)
+	_cols.append(Transform3D(Basis().scaled(Vector3(1, hgt - 0.4, 1)), at + Vector3(0, 0.4 + (hgt - 0.4) * 0.5, 0)))
+	var cs := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = 0.45
+	shape.height = hgt
+	cs.shape = shape
+	cs.position = at + Vector3(0, hgt * 0.5, 0)
+	_body.add_child(cs)
+
+static var _wind_shader: Shader
+static var _wind_mesh: QuadMesh
+
+## Long thin streaks of moving air drifting through the hall.
+func _wind_streaks(c: Vector3, i: int) -> void:
+	if _wind_shader == null:
+		_wind_shader = load("res://shaders/sky_wind.gdshader")
+		_wind_mesh = QuadMesh.new()
+		_wind_mesh.size = Vector2(7.0, 0.35)
+	var m := ShaderMaterial.new()
+	m.shader = _wind_shader
+	for k in 3:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _wind_mesh
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = c + Vector3(_rng.randf_range(-4, 4), _rng.randf_range(1.8, 4.8), _rng.randf_range(-4, 4))
+		mi.rotation = Vector3(0, _rng.randf() * TAU, _rng.randf_range(-0.12, 0.12))
+		mi.set_instance_shader_parameter("phase", _rng.randf() + i * 0.37)
+		add_child(mi)
+
+## After the rooms: the columns as one MultiMesh, the inlay, and the cloud sea below.
+func _sky_end() -> void:
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.42
+	cyl.bottom_radius = 0.46
+	cyl.height = 1.0
+	cyl.radial_segments = 12
+	cyl.rings = 1
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = cyl
+	mm.instance_count = _cols.size()
+	for k in _cols.size():
+		mm.set_instance_transform(k, _cols[k])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Columns"
+	mmi.multimesh = mm
+	mmi.material_override = sky_marble(theme[0].lightened(0.15), false)
+	add_child(mmi)
+	var tm := StandardMaterial3D.new()
+	tm.albedo_color = Color(0.93, 0.88, 0.72)
+	tm.roughness = 0.4
+	tm.metallic = 0.25
+	_commit(_trim, tm)
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.012
+	noise.fractal_octaves = 4
+	var tex := NoiseTexture2D.new()
+	tex.width = 256
+	tex.height = 256
+	tex.seamless = true
+	tex.noise = noise
+	var sea := MeshInstance3D.new()
+	sea.name = "CloudSea"
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(2400, 2400)
+	sea.mesh = pm
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://shaders/cloud_sea.gdshader")
+	sm.set_shader_parameter("noise_tex", tex)
+	sm.set_shader_parameter("alpha", 1.0)
+	sm.set_shader_parameter("puff", 0.4)
+	sea.material_override = sm
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sea.position = Vector3(CELL * 2.0, CLOUD_BELOW, CELL * 2.0)
+	add_child(sea)
+
+## White stone for the sky halls: dressed blocks (walls) or square slabs (floors), pale veins.
+static func sky_marble(c: Color, slabs: bool) -> StandardMaterial3D:
+	var n := 64
+	var img := Image.create(n * 2, n * 2, false, Image.FORMAT_RGB8)
+	var vein := FastNoiseLite.new()
+	vein.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	vein.frequency = 0.05
+	vein.fractal_octaves = 3
+	vein.seed = 4507 if slabs else 4508
+	var rows := 4 if slabs else 6
+	var cols := 4 if slabs else 3
+	for y in n * 2:
+		for x in n * 2:
+			var cy := float(y) / (n * 2) * rows
+			var shift := 0.0 if slabs or int(cy) % 2 == 0 else 0.5
+			var cx := float(x) / (n * 2) * cols + shift
+			var fy := cy - floorf(cy)
+			var fx := cx - floorf(cx)
+			var joint := minf(minf(fx, 1.0 - fx) * (n * 2.0 / cols), minf(fy, 1.0 - fy) * (n * 2.0 / rows))
+			var k := 0.92 + 0.08 * sin(floorf(cx) * 12.9 + floorf(cy) * 78.2)
+			var v := absf(vein.get_noise_2d(x, y))
+			var col := c * k
+			col = col.lerp(c.darkened(0.25), clampf(0.08 - v, 0.0, 0.08) * 6.0)
+			if joint < 1.2:
+				col = c.darkened(0.3)
+			img.set_pixel(x, y, Color(col, 1.0))
+	img.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * (0.22 if slabs else 0.3)
+	m.roughness = 0.45 if slabs else 0.7
 	return m

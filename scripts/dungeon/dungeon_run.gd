@@ -16,6 +16,8 @@ const SITE_GAP := 400.0
 const FOUND_RADIUS := 35.0 ## before 探索 Lv4 (Studies.dungeon_found_radius)
 const STONES_PER_FLOOR := 2 ## 風鳴りの空殿's wind stones on each floor but the last
 const MIDBOSS_NAME := "空殿の番人"
+## The guardian's hall in the sky dungeon is open: the camera stands this much further back.
+const BOSS_CAM_EXTRA := 4.0
 ## Species that roam each area's dungeons (new dungeon dwellers join in stage 4).
 const SPECIES := {
 	&"forest": [&"mossling", &"thornback", &"sporelamp", &"duskwing"],
@@ -160,7 +162,8 @@ func _go_in(s: Dictionary, f: int) -> void:
 		world.realms.suspend(true)
 	layout = DungeonLayout.generate(s["seed"], 9 if s["big"] else 6, 3 if s["big"] else 1)
 	player.in_dungeon = true
-	world.env.set_underground(true, DungeonFloor.THEMES.get(_theme(), DungeonFloor.THEMES[&"stone"])[3].lerp(Color(0.55, 0.6, 0.7), 0.5) * 0.6)
+	if not in_sky(): # 風鳴りの空殿 stands in the open sky: it keeps the daylight and the sky
+		world.env.set_underground(true, DungeonFloor.THEMES.get(_theme(), DungeonFloor.THEMES[&"stone"])[3].lerp(Color(0.55, 0.6, 0.7), 0.5) * 0.6)
 	world.monsters.process_mode = Node.PROCESS_MODE_DISABLED
 	world.monsters.visible = false
 	_build_floor(f)
@@ -241,8 +244,9 @@ func _stairs(c: Vector3, i: int, rng: RandomNumberGenerator) -> void:
 	var seal := _portal(c, "下の階へ", func(): _fade(current["name"], "（%d階）" % (floor_index + 2), func(): _build_floor(floor_index + 1)), Color(1.0, 0.75, 0.4))
 	seal.visible = false
 	var check := func():
-		if guards.all(func(m): return not is_instance_valid(m) or not m.alive()):
-			if _stones_left > 0:
+		var down: bool = guards.all(func(m): return not is_instance_valid(m) or not m.alive())
+		if down:
+			if not seal_opens(down, _stones_left):
 				_toast("封印はまだ解けない：風の石があと %d つ黙っている" % _stones_left)
 			elif not seal.visible:
 				seal.visible = true
@@ -252,6 +256,10 @@ func _stairs(c: Vector3, i: int, rng: RandomNumberGenerator) -> void:
 	if guards.is_empty():
 		seal.visible = true
 	_seal_check = check
+
+## The stairs' seal opens once the guards are down and every wind stone on the floor rang.
+static func seal_opens(guards_down: bool, stones_left: int) -> bool:
+	return guards_down and stones_left <= 0
 
 ## 風鳴りの空殿 (4-5): on each floor but the last, the two plain rooms farthest from the way in hold
 ## a wind stone; the stairs open only once both are rung and the guards have fallen.
@@ -306,11 +314,14 @@ func _goal(c: Vector3, i: int, rng: RandomNumberGenerator) -> void:
 			_toast("主を倒した！ 宝箱が現れた"))
 
 func _on_boss_awake(b: Boss) -> void:
+	if in_sky():
+		world.get_node("CameraRig").extra = BOSS_CAM_EXTRA
 	world.combat_hud.show_boss(b)
 	world.combat_hud.banner(b.display_name(), "%sの主が目を覚ました" % current["name"], b.data["color"].lerp(Color.WHITE, 0.4), 1.6)
 
 ## First win: the power and the boss's gear. Every win: xp and coins (granted by the boss).
 func _on_boss_killed(b: Boss, prize: Node3D) -> void:
+	world.get_node("CameraRig").extra = 0.0
 	var st := state(current["id"])
 	st["boss_kills"] = int(st.get("boss_kills", 0)) + 1
 	st["cleared"] = true
@@ -405,12 +416,23 @@ func dev_boss() -> void:
 
 ## Dev: kill this floor's monsters, take the stairs, then walk out — printing each step.
 func dev_flow() -> void:
+	if not in_dungeon(): # (the sky dungeon is entered later, from its realm)
+		get_tree().create_timer(2.0).timeout.connect(dev_flow)
+		return
 	for m in _content.get_children():
 		if m is Monster and m.alive():
 			m.take_hit(99999, m.global_position + Vector3.FORWARD)
 	await get_tree().create_timer(1.0).timeout
 	var open := _content.get_children().filter(func(n): return n is Node3D and n.visible and n.get_child_count() > 0 and n.get_children().any(func(k): return k is Interactable and k.action == "下の階へ"))
 	print("[flow] floor=%d stairs_open=%d" % [floor_index, open.size()])
+	if in_sky(): # the wind stones: ring each, then look at the stairs again
+		print("[flow] stones_left=%d" % _stones_left)
+		for n in _content.find_children("*", "Interactable", true, false):
+			if (n as Interactable).action == "風の石を鳴らす":
+				(n as Interactable).on_use.call()
+		await get_tree().create_timer(0.5).timeout
+		var open2 := _content.get_children().filter(func(n): return n is Node3D and n.visible and n.get_children().any(func(k): return k is Interactable and k.action == "下の階へ"))
+		print("[flow] stones_left=%d stairs_open=%d" % [_stones_left, open2.size()])
 	_build_floor(floor_index + 1)
 	await get_tree().create_timer(1.0).timeout
 	print("[flow] floor=%d rooms=%d player=%s" % [floor_index, floor_node.room_count(), player.global_position])
@@ -438,6 +460,7 @@ func _teardown() -> void:
 	current = {}
 	boss = null
 	world.combat_hud.hide_boss()
+	world.get_node("CameraRig").extra = 0.0
 	if floor_node:
 		floor_node.queue_free()
 		floor_node = null

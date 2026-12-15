@@ -106,3 +106,61 @@ func test_dungeon_loot_and_story_keep_working() -> void:
 	s.talked_elder = true
 	s.horse_given = true
 	assert_eq(s.objective(2), "大ダンジョンの主を倒し、力を集める（2/4）")
+
+## The stairs of each upper floor open only with the guards down and both wind stones rung.
+func test_wind_stones_open_the_stairs() -> void:
+	assert_eq(DungeonRun.STONES_PER_FLOOR, 2)
+	assert_true(not DungeonRun.seal_opens(true, 2))
+	assert_true(not DungeonRun.seal_opens(true, 1), "one stone is not enough")
+	assert_true(not DungeonRun.seal_opens(false, 0), "the guards first")
+	assert_true(DungeonRun.seal_opens(true, 0))
+
+## The reward survives a save: the power, the mantle and the win.
+func test_reward_is_saved() -> void:
+	var p := Powers.new()
+	p.grant(&"cloud_step")
+	var p2 := Powers.new()
+	p2.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	assert_true(p2.has(&"cloud_step"))
+	var inv := Inventory.new()
+	inv.add(BossDB.get_boss(DungeonSites.SKY_ID)["gear"])
+	var inv2 := Inventory.new()
+	inv2.from_dict(JSON.parse_string(JSON.stringify(inv.to_dict())))
+	assert_eq(inv2.count(&"wyrmstone_mantle"), 1)
+	var run := DungeonRun.new()
+	run.progress[DungeonSites.SKY_ID] = {"found": true, "chests": ["2:3"], "cleared": true, "boss_kills": 1}
+	var run2 := DungeonRun.new()
+	run2.from_data(JSON.parse_string(JSON.stringify(run.to_data())))
+	assert_true(run2.progress[DungeonSites.SKY_ID]["cleared"])
+	assert_eq(run2.progress[DungeonSites.SKY_ID]["boss_kills"], 1)
+	run.free()
+	run2.free()
+
+## 風鳴りの空殿 is not a cave: windows, skylights and unseen glass; the guardian's hall is open.
+func test_sky_halls() -> void:
+	var lay := DungeonLayout.generate(DungeonSites.sky_site()["seed"], 9, 3)
+	var f := DungeonFloor.new()
+	f.build(lay, 2, &"sky", 45077)
+	assert_true(f.is_sky())
+	var glass: StaticBody3D = f.get_node("Glass")
+	assert_eq(glass.collision_layer, DungeonFloor.GLASS_LAYER)
+	assert_true(glass.get_child_count() > 10, "windows and skylights are closed by glass")
+	assert_true(f.get_node("CloudSea") != null)
+	assert_true((f.get_node("Columns") as MultiMeshInstance3D).multimesh.instance_count >= 4 * f.room_count())
+	var goal := lay.find(2, &"goal")
+	assert_true(goal >= 0 and f.open_air(goal))
+	var c := f.room_center(goal)
+	for cs in f.find_children("*", "CollisionShape3D", true, false): # nothing solid over the open hall
+		var p: Vector3 = (cs as CollisionShape3D).position
+		if cs.get_parent() == glass:
+			continue
+		var over := absf(p.x - c.x) < 5.0 and absf(p.z - c.z) < 5.0 and p.y > DungeonFloor.HEIGHT - 0.5
+		assert_true(not over, "a roof over the guardian's hall at %s" % p)
+	assert_true(not f.open_air(lay.find(2, &"entry")))
+	f.free()
+
+func test_land_islands_are_named() -> void:
+	assert_eq(SkyLayout.zone_name(&"w1"), "天原・綿雲の小島")
+	assert_eq(SkyLayout.zone_name(&"w2"), "天原・雲隠れの島")
+	assert_eq(SkyLayout.zone_name(SkyLand.ID), "天原")
+	assert_true(not SkyLayout.zone_name(&"a1").begins_with("天原"))

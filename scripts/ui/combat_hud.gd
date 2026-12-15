@@ -214,11 +214,34 @@ func _build_banner() -> void:
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.modulate.a = 0.0
 	add_child(_banner)
+	# a soft dark band behind the words, so they read over a bright sky or snow
+	var band := TextureRect.new()
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.25, 0.75, 1.0])
+	g.colors = PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0.42), Color(0, 0, 0, 0.42), Color(0, 0, 0, 0)])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.width = 256
+	gt.height = 4
+	band.texture = gt
+	band.stretch_mode = TextureRect.STRETCH_SCALE
+	band.position = Vector2(0, -6)
+	band.size = Vector2(840, 130)
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.add_child(band)
 	_banner_title = _label(44, Color(1.0, 0.9, 0.6))
 	_banner_title.size = Vector2(840, 60)
 	_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_title.add_theme_constant_override("outline_size", 10)
+	_banner_title.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.95))
+	_banner_title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	_banner_title.add_theme_constant_override("shadow_offset_x", 2)
+	_banner_title.add_theme_constant_override("shadow_offset_y", 3)
 	_banner.add_child(_banner_title)
 	_banner_sub = _label(20, Color(0.95, 0.95, 0.95))
+	_banner_sub.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	_banner_sub.add_theme_constant_override("shadow_offset_x", 1)
+	_banner_sub.add_theme_constant_override("shadow_offset_y", 2)
 	_banner_sub.position = Vector2(0, 66)
 	_banner_sub.size = Vector2(840, 60)
 	_banner_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

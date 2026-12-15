@@ -32,6 +32,9 @@ var _chests := {} ## island id -> chest node
 var _boss_ring: Dictionary
 var _last_zone := &""
 var _fall_cool := 0.0
+## Seconds no monster hit lands after a warp, a shrine journey or the start, and after a fall back.
+const ARRIVE_GRACE := 2.5
+const FALL_GRACE := 1.5
 var _was_lift := false
 var _suspended := false ## inside 風鳴りの空殿: the realm waits, hidden
 var _last_area := &"" ## the part of 天原 last stood on
@@ -251,6 +254,7 @@ func _place_at_start() -> void:
 			if SkyLayout.island(start).get("pad", false):
 				at = _on_land(at) + Vector3(0, 0.5, 0)
 			player.place_at(at)
+			player.combat.arrive_grace(ARRIVE_GRACE)
 			player.face(atan2(-d.x, -d.z))
 			var rig := world.get_node("CameraRig")
 			rig.global_position = player.global_position
@@ -506,6 +510,7 @@ func fall_back() -> void:
 	elif sky:
 		back = _safe_on_island(back)
 	player.place_at(back + Vector3.UP * 0.6)
+	player.combat.arrive_grace(FALL_GRACE)
 	player.wind_lift = 0.0
 	world.get_node("CameraRig").global_position = player.global_position
 	Burst.spawn(world, player.global_position + Vector3.UP * 0.5, Color(0.95, 0.97, 1.0), 30)
@@ -601,12 +606,19 @@ func warp(id: StringName) -> void:
 				look = _origin() + SkyLand.ground_l(a[0]["at"])
 	if to == Vector3.INF:
 		to = sky.top(id) + Vector3(0, 0.5, 0)
-		if SkyLayout.island(id).get("pad", false):
+		var ia := SkyLayout.island(id)
+		if ia.get("pad", false):
 			to = _on_land(to) + Vector3(0, 0.5, 0)
 			look = _origin() + SkyLand.CENTRE
+		elif id != &"boss": # islands with monsters: set down at the edge, clear of their ring
+			var off: Vector3 = SkyLayout.arrive_at(ia) - ia["at"]
+			if off.length() > 0.1:
+				to = sky.spot(id, off.length() / float(ia["r"]), atan2(off.z, off.x)) + Vector3(0, 0.5, 0)
+				look = sky.top(id)
 	if look != Vector3.INF:
 		var dl := look - to
 		player.place_at(to)
+		player.combat.arrive_grace(ARRIVE_GRACE)
 		player.face(atan2(-dl.x, -dl.z))
 		var rg := world.get_node("CameraRig")
 		rg.global_position = player.global_position
@@ -617,6 +629,7 @@ func warp(id: StringName) -> void:
 	if id == &"boss":
 		to = sky.spot(&"boss", 0.6, -PI * 0.5) + Vector3(0, 0.5, 0)
 	player.place_at(to)
+	player.combat.arrive_grace(ARRIVE_GRACE)
 	var rig := world.get_node("CameraRig")
 	rig.global_position = player.global_position
 	if id == &"boss": # look across the hall at the ring and the guardian

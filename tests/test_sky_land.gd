@@ -139,3 +139,34 @@ func test_progress_keeps_new_ids() -> void:
 	assert_eq(b.state(&"sky")["finds"], [&"sky_star_floor"])
 	assert_eq(b.state(&"sky")["isles"], [SkyLand.ID])
 	assert_eq(b.state(&"sky")["start"], &"m_s")
+
+## QA: warping onto w1 lost most of the HP. Not a fall: the hero was set down in the middle of
+## the island's monsters. Warps land at the edge, clear of the monsters' ring, and every arrival
+## (warp, shrine journey, start, fall back) gives a short grace before a hit can land.
+func test_arrival_is_clear_of_the_monsters() -> void:
+	var n := 0
+	for isl in SkyLayout.ISLANDS:
+		var spots := SkyLayout.monster_spots(isl)
+		var at := SkyLayout.arrive_at(isl)
+		var flat := Vector2(at.x - isl["at"].x, at.z - isl["at"].z)
+		assert_true(flat.length() <= float(isl["r"]) * 0.85, "%s: on the island" % isl["id"])
+		if spots.is_empty():
+			assert_true(flat.length() < 0.01, "%s: the middle" % isl["id"])
+			continue
+		n += 1
+		for sp in spots:
+			var d := Vector2(at.x - sp["at"].x, at.z - sp["at"].z).length()
+			assert_true(d >= 3.5, "%s: %.1f m from a monster" % [isl["id"], d])
+	assert_true(n >= 5, "islands with monsters checked: %d" % n)
+
+func test_arrival_grace_stops_hits() -> void:
+	var c := PlayerCombat.new()
+	assert_true(not c.invulnerable())
+	c.arrive_grace(RealmRun.ARRIVE_GRACE)
+	assert_true(c.invulnerable())
+	assert_eq(c.take_hit(500, Vector3.ZERO), 0)
+	assert_eq(c.stats.hp, c.stats.max_hp())
+	c.arrive_grace(0.5) # a shorter grace never cuts a longer one
+	assert_near(c.arrive_t, RealmRun.ARRIVE_GRACE, 0.001)
+	assert_true(RealmRun.FALL_GRACE > 0.0 and RealmRun.ARRIVE_GRACE <= 3.0)
+	c.free()

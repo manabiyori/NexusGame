@@ -89,8 +89,15 @@ func attacking() -> bool:
 func rolling() -> bool:
 	return _roll_t >= 0.0
 
+## Arrival grace (seconds): after a warp, a shrine journey or a fall back to safe ground,
+## no monster hit lands until the hero can see where they are and act.
+var arrive_t := 0.0
+
+func arrive_grace(t: float) -> void:
+	arrive_t = maxf(arrive_t, t)
+
 func invulnerable() -> bool:
-	return shielded() or (rolling() and _roll_t < IFRAMES + skills.bonus(&"roll_iframe"))
+	return arrive_t > 0.0 or shielded() or (rolling() and _roll_t < IFRAMES + skills.bonus(&"roll_iframe"))
 
 # --- 晶護 (crystal_guard): a short shield on F -----------------------------------
 const SHIELD_TIME := 3.0
@@ -160,6 +167,7 @@ func _physics_process(delta: float) -> void:
 	if player == null or stats.is_dead():
 		return
 	_since_hurt += delta
+	arrive_t = maxf(arrive_t - delta, 0.0)
 	_tick_shield(delta)
 	if Input.is_action_just_pressed("guard") and player.input_enabled and not UiState.any_open():
 		_try_shield()
