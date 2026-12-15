@@ -5,7 +5,7 @@ extends TestCase
 # --- 11-3 the floating islands ---------------------------------------------------------------
 
 func test_islands_table() -> void:
-	assert_eq(SkyLayout.ISLANDS.size(), 23)
+	assert_eq(SkyLayout.ISLANDS.size(), 27)
 	var seen := {}
 	for i in SkyLayout.ISLANDS:
 		assert_true(not seen.has(i["id"]), "dup %s" % i["id"])
@@ -41,18 +41,18 @@ func test_heights_above_the_cloud_sea_and_safe_from_the_kill_plane() -> void:
 	assert_true(RealmData.origin(&"sky").y - RealmData.FALL_DEPTH > PlayerSafety.KILL_HEIGHT)
 
 func test_zones_monsters_and_contents() -> void:
-	assert_eq(RealmData.TIER_SKY, {&"A": 4, &"B": 5, &"C": 5})
+	assert_eq(RealmData.TIER_SKY, {&"A": 4, &"B": 5, &"C": 5, &"M": 5})
 	assert_eq(SkyLayout.tier(&"a3"), 4)
 	assert_eq(SkyLayout.tier(&"c2"), 5)
 	for z in SkyLayout.zone_counts().values():
 		assert_true(z <= RealmData.MAX_ALIVE)
 	var chests := SkyLayout.chests()
 	chests.sort()
-	var want := [&"b2", &"boss", &"c2", &"s1", &"s3", &"s5", &"s7"]
+	var want := [&"b2", &"boss", &"c2", &"s1", &"s3", &"s5", &"s7", &"w1", &"w2", &"m_forest", &"m_ruins", &"m_float"]
 	want.sort()
 	assert_eq(chests, want)
-	assert_eq(SkyLayout.finds().size(), 6)
-	assert_eq(SkyLayout.shrines(), [&"a1", &"b1", &"c1"])
+	assert_eq(SkyLayout.finds().size(), 10)
+	assert_eq(SkyLayout.shrines(), [&"a1", &"b1", &"c1", &"m_s"])
 	for i in SkyLayout.ISLANDS:
 		for spot in SkyLayout.monster_spots(i):
 			assert_true(MonsterDB.BASE.has(spot["sp"]))
@@ -63,7 +63,7 @@ func test_zones_monsters_and_contents() -> void:
 
 func test_rings_sit_between_their_islands() -> void:
 	var rings := SkyLayout.rings()
-	assert_eq(rings.size(), 6)
+	assert_eq(rings.size(), 7)
 	for r in rings:
 		assert_true(r["at"].y > -10.0)
 
@@ -180,7 +180,7 @@ func test_finds() -> void:
 		assert_true(f["category"] in RealmFinds.CATEGORY_NAMES)
 	for id in SkyLayout.finds():
 		assert_true(ids.has(id), String(id))
-	assert_eq(RealmFinds.of_kind(&"sky").size(), 6)
+	assert_eq(RealmFinds.of_kind(&"sky").size(), 10)
 
 func test_realm_monsters() -> void:
 	for id in MonsterDB.REALM:

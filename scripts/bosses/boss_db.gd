@@ -63,6 +63,21 @@ const BOSSES := {
 			{"kind": &"summon", "range": 30.0, "windup": 0.9, "recover": 0.8, "count": 2, "minion": &"wisp"},
 		],
 	},
+	# 4-5 浮遊大陸: the guardian at the bottom of 風鳴りの空殿, under 天原 (grants 雲踏み)
+	&"big_sky": {
+		"id": &"canopy_wyrm", "name": "天蓋の石竜", "hp": 3400, "attack": 64, "defense": 19,
+		"xp": 5000, "coins": Vector2i(700, 840), "speed": 3.8, "radius": 1.8, "height": 4.0, "box": Vector3(3.0, 3.8, 6.0), "box_z": 0.2,
+		"power": &"cloud_step", "gear": &"wyrmstone_mantle", "color": Color(0.62, 0.86, 1.0),
+		"p1": [
+			{"kind": &"charge", "range": 16.0, "windup": 1.0, "act": 1.0, "recover": 1.4, "mult": 1.1},
+			{"kind": &"volley", "range": 18.0, "windup": 0.9, "recover": 1.1, "count": 5, "mult": 0.8},
+		],
+		"p2": [
+			{"kind": &"wave", "range": 8.0, "windup": 1.0, "recover": 1.0, "radius": 13.0, "mult": 1.0},
+			{"kind": &"slam", "range": 5.5, "windup": 0.9, "recover": 1.0, "radius": 6.0, "mult": 1.25},
+			{"kind": &"summon", "range": 30.0, "windup": 0.8, "recover": 0.8, "count": 2, "minion": &"galewing"},
+		],
+	},
 	# 4-5 浮遊大陸: the guardian of the highest island (RealmRun; grants no power)
 	&"realm_sky": {
 		"id": &"cloud_crane", "name": "雲居の大鶴", "hp": 3800, "attack": 66, "defense": 20,

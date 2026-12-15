@@ -77,7 +77,25 @@ func _refresh() -> void:
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(desc)
+	_sky_power_row()
 	_realm_rows()
+
+## 4-5: the fifth power, 雲踏み, once 浮遊大陸 has been entered (its dungeon lies under 天原).
+func _sky_power_row() -> void:
+	var pw := &"cloud_step"
+	var owned := combat.powers.has(pw)
+	if not owned and (realms == null or not realms.state(&"sky").get("entered", false)):
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	_powers.add_child(row)
+	var name_l := label(("◆ " if owned else "◇ ") + (Powers.NAMES[pw] if owned else "？？？"), 20, GOLD if owned else DIM_INK)
+	name_l.custom_minimum_size = Vector2(150, 0)
+	row.add_child(name_l)
+	var desc := label(Powers.DESCS[pw] if owned else "%sの主が持つ力（浮遊大陸・天原の古の空都）" % DungeonSites.SKY_NAME, 16, INK if owned else DIM_INK)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(desc)
 
 ## 「◆ 浮遊大陸　主を倒した」 per realm (no name until its entrance is found) and 「三つの印 ●○○」.
 func _realm_rows() -> void:

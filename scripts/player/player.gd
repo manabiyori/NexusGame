@@ -3,6 +3,7 @@ extends CharacterBody3D
 ## Third-person explorer: walk / sprint (stamina) / jump / swim, camera-relative movement.
 
 signal moved(pos: Vector3)
+signal cloud_stepped ## 雲踏み: a step on a cloud in the air
 
 const WALK_SPEED := 4.5
 const SPRINT_SPEED := 8.0
@@ -53,6 +54,9 @@ var glide_boost_t := 0.0 ## s left of faster gliding after a wind ring
 var sea_surface := INF ## 4-6/4-7: a realm's water surface (world y); INF = the map's water
 var sea_neutral := false ## 4-7: no floating up or sinking in deep water
 const GLIDE_BOOST := 1.5
+const CLOUD_STEP_MULT := 1.25 ## 雲踏み: the step in the air (once until the feet touch ground)
+const CREEP_STOP := 0.05 ## standing still on a gentle slope: no creeping down it
+var _cloud_used := false
 
 @onready var model: Node3D = $Model
 var hero: HeroModel
@@ -176,13 +180,20 @@ func _physics_process(delta: float) -> void:
 		velocity.y = CLIMB_SPEED
 	elif is_on_floor():
 		_air_jumps = 0
+		_cloud_used = false
 		if can_input and Input.is_action_just_pressed("jump"):
 			velocity.y = Horse.JUMP_VELOCITY if mount else JUMP_VELOCITY
 	else:
 		velocity.y -= _gravity * delta
 		if wind_lift > 0.0:
 			velocity.y = move_toward(velocity.y, wind_lift, 40.0 * delta)
-		if can_input and _has(&"wind_ride") and not mount:
+		var tap := can_input and not mount and Input.is_action_just_pressed("jump")
+		if tap and cloud_step_ready(_has(&"cloud_step"), _has(&"wind_ride"), _air_jumps, _cloud_used):
+			_cloud_used = true
+			velocity.y = JUMP_VELOCITY * CLOUD_STEP_MULT
+			Burst.spawn(get_parent(), global_position + Vector3.UP * 0.1, Color(0.97, 0.98, 1.0), 34)
+			cloud_stepped.emit()
+		elif can_input and _has(&"wind_ride") and not mount:
 			if Input.is_action_just_pressed("jump") and _air_jumps < 1:
 				_air_jumps += 1
 				velocity.y = JUMP_VELOCITY * 1.15
@@ -196,7 +207,12 @@ func _physics_process(delta: float) -> void:
 
 	glide_boost_t = maxf(glide_boost_t - delta, 0.0)
 	var was_climbing := climbing
+	var idle := is_on_floor() and target.length() < 0.01 and Vector2(velocity.x, velocity.z).length() < CREEP_STOP and not swimming
+	var stood := global_position
 	move_and_slide()
+	if idle and is_on_floor() and Vector2(global_position.x - stood.x, global_position.z - stood.z).length() < CREEP_STOP * 0.1:
+		global_position.x = stood.x # the body is nudged down the slope each frame: keep it still
+		global_position.z = stood.z
 	climbing = false if mount else _climb_check(dir, can_input, swimming, delta)
 	if was_climbing and not climbing and can_input and dir.length() > 0.1 and not is_on_floor() and not stamina.exhausted():
 		velocity = dir * 3.5 + Vector3.UP * 4.5 # pull up over the lip
@@ -316,3 +332,8 @@ func face(yaw: float) -> void:
 func facing() -> Vector3:
 	return Vector3(-sin(model.rotation.y), 0, -cos(model.rotation.y))
 
+
+## 雲踏み: a step in the air is ready when the power is held, it is not used since the ground, and
+## the double jump of 風乗り (when held) has been used first.
+static func cloud_step_ready(has_step: bool, has_wind: bool, air_jumps: int, used: bool) -> bool:
+	return has_step and not used and (not has_wind or air_jumps >= 1)

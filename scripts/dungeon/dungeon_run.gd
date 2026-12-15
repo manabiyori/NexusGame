@@ -14,12 +14,15 @@ signal fragment_found(id: StringName) ## an inscription fragment in a deepest ch
 const ORIGIN := Vector3(3000.0, 0.0, 0.0)
 const SITE_GAP := 400.0
 const FOUND_RADIUS := 35.0 ## before 探索 Lv4 (Studies.dungeon_found_radius)
+const STONES_PER_FLOOR := 2 ## 風鳴りの空殿's wind stones on each floor but the last
+const MIDBOSS_NAME := "空殿の番人"
 ## Species that roam each area's dungeons (new dungeon dwellers join in stage 4).
 const SPECIES := {
 	&"forest": [&"mossling", &"thornback", &"sporelamp", &"duskwing"],
 	&"meadow": [&"thornback", &"duskwing", &"mossling", &"duskwing"],
 	&"riverbank": [&"shellcrab", &"sporelamp", &"wisp", &"shellcrab"],
 	&"highland": [&"wisp", &"shellcrab", &"duskwing", &"wisp"],
+	&"sky": [&"galewing", &"cloudpuff", &"isletortoise", &"galewing"],
 }
 
 var world: Node3D
@@ -36,6 +39,8 @@ var _entrances := {} ## id -> DungeonEntrance
 var _content: Node3D
 var boss: Boss ## the guardian of the current big dungeon's last floor, while it lives
 var _check_t := 0.0
+var _stones_left := 0 ## 風鳴りの空殿: wind stones still silent on this floor (the stairs wait for them)
+var _seal_check: Callable
 
 func setup(p_world: Node3D, p_gen: TerrainGen, p_player: Player, walk: Walkability, avoid: Array) -> void:
 	world = p_world
@@ -85,7 +90,15 @@ func site(id: StringName) -> Dictionary:
 	for s in sites:
 		if s["id"] == id:
 			return s
+	if id == DungeonSites.SKY_ID:
+		return DungeonSites.sky_site()
 	return {}
+
+## True inside the sky dungeon (its way out leads back into 浮遊大陸).
+func in_sky() -> bool:
+	return current.get("realm", &"") == &"sky"
+
+## 4-5: through the gate in the old city of 天原; `back` is where to stand in the realm after.
 
 ## Map markers for entrances the player has found: [pos, name, color].
 func map_places() -> Array:
@@ -126,15 +139,25 @@ func _try_enter(s: Dictionary) -> void:
 		return
 	enter(s)
 
+func enter_sky(back: Vector3) -> void:
+	if in_dungeon():
+		return
+	var s := DungeonSites.sky_site()
+	_return_pos = back
+	_fade(s["name"], "（1階）", func(): _go_in(s, 0))
+
 func enter(s: Dictionary, f := 0) -> void:
-	var e: DungeonEntrance = _entrances[s["id"]]
-	_return_pos = e.return_point()
+	var e: DungeonEntrance = _entrances.get(s["id"])
+	if e:
+		_return_pos = e.return_point()
 	_fade(s["name"], "（%d階）" % (f + 1) if s["big"] else "", func(): _go_in(s, f))
 
 func _go_in(s: Dictionary, f: int) -> void:
 	current = s
 	state(s["id"])["found"] = true
 	player.combat.studies.on_dungeon_entered(s["id"])
+	if s.get("realm", &"") != &"" and world.realms:
+		world.realms.suspend(true)
 	layout = DungeonLayout.generate(s["seed"], 9 if s["big"] else 6, 3 if s["big"] else 1)
 	player.in_dungeon = true
 	world.env.set_underground(true, DungeonFloor.THEMES.get(_theme(), DungeonFloor.THEMES[&"stone"])[3].lerp(Color(0.55, 0.6, 0.7), 0.5) * 0.6)
@@ -147,6 +170,8 @@ func _theme() -> StringName:
 	return current["biome"] if current.get("big", false) else &"stone"
 
 func _site_origin() -> Vector3:
+	if current.has("origin"):
+		return current["origin"]
 	return ORIGIN + Vector3(SITE_GAP * sites.find(current), 0, 0)
 
 func _build_floor(f: int) -> void:
@@ -165,6 +190,8 @@ func _build_floor(f: int) -> void:
 	add_child(_content)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = current["seed"] * 31 + f
+	var stone_rooms := _stone_rooms(f)
+	_stones_left = stone_rooms.size()
 	for i in floor_node.room_count():
 		var c := floor_node.room_center(i) + floor_node.global_position
 		match floor_node.kind(i):
@@ -181,40 +208,81 @@ func _build_floor(f: int) -> void:
 				_goal(c, i, rng)
 			_:
 				_monsters(c, rng, rng.randi_range(1, 3))
+				if i in stone_rooms:
+					_wind_stone(c + Vector3(-5.0, 0, -5.0))
 	world.get_node("CameraRig").global_position = player.global_position
 
-func _monsters(c: Vector3, rng: RandomNumberGenerator, n: int, boost := 0) -> Array:
+func _monsters(c: Vector3, rng: RandomNumberGenerator, n: int, boost := 0, only := &"", title := "") -> Array:
 	var out := []
 	var pool: Array = SPECIES.get(current["biome"], SPECIES[&"forest"])
 	for k in n:
-		var id: StringName = pool[rng.randi_range(0, pool.size() - 1)]
+		var id: StringName = only if only != &"" else pool[rng.randi_range(0, pool.size() - 1)]
 		var spec := MonsterDB.spec(id, current["tier"] + boost)
 		if boost > 0:
-			spec.name = "主の" + spec.name
+			spec.name = title if title != "" else "主の" + spec.name
 			spec.hp = roundi(spec.hp * 2.5)
 			spec.xp = roundi(spec.xp * 3.0)
 		var at := c + Vector3(rng.randf_range(-4.5, 4.5), 0.3, rng.randf_range(-4.5, 4.5))
 		var m := Monster.create(spec, null, at, player)
 		_content.add_child(m)
 		if boost > 0:
-			m.scale = Vector3.ONE * 1.6
+			m.scale = Vector3.ONE * (1.9 if title != "" else 1.6)
 		out.append(m)
 	return out
 
 ## Stairs down, sealed until the room's guardians fall.
 func _stairs(c: Vector3, i: int, rng: RandomNumberGenerator) -> void:
-	var guards := _monsters(c, rng, 2)
+	var guards := []
+	if in_sky() and floor_index == 1: # the middle floor's stairs: 空殿の番人 and one more
+		guards = _monsters(c, rng, 1, 1, &"galewing", MIDBOSS_NAME) + _monsters(c, rng, 1)
+		guards[0].killed.connect(func(_m): world.combat_hud.banner(MIDBOSS_NAME, "番人が倒れ、階段の封印がゆるんだ", Color(0.75, 0.92, 1.0), 3.0))
+	else:
+		guards = _monsters(c, rng, 2)
 	var seal := _portal(c, "下の階へ", func(): _fade(current["name"], "（%d階）" % (floor_index + 2), func(): _build_floor(floor_index + 1)), Color(1.0, 0.75, 0.4))
 	seal.visible = false
 	var check := func():
 		if guards.all(func(m): return not is_instance_valid(m) or not m.alive()):
-			if not seal.visible:
+			if _stones_left > 0:
+				_toast("封印はまだ解けない：風の石があと %d つ黙っている" % _stones_left)
+			elif not seal.visible:
 				seal.visible = true
 				_toast("封印が解けた。下へ続く階段が現れた")
 	for m in guards:
 		m.killed.connect(func(_m): check.call())
 	if guards.is_empty():
 		seal.visible = true
+	_seal_check = check
+
+## 風鳴りの空殿 (4-5): on each floor but the last, the two plain rooms farthest from the way in hold
+## a wind stone; the stairs open only once both are rung and the guards have fallen.
+func _stone_rooms(f: int) -> Array:
+	if not in_sky() or f >= layout.floors.size() - 1:
+		return []
+	var plain := []
+	for i in floor_node.room_count():
+		if floor_node.kind(i) == &"room":
+			plain.append(i)
+	plain.sort_custom(func(a, b): return floor_node.room_center(a).length() > floor_node.room_center(b).length())
+	return plain.slice(0, STONES_PER_FLOOR)
+
+func _wind_stone(at: Vector3) -> void:
+	var d := SkyParts.wind_stone()
+	var n: Node3D = d["root"]
+	n.position = at
+	_content.add_child(n)
+	var inter := Interactable.make("風の石を鳴らす", 2.6, func(): pass)
+	inter.on_use = func():
+		if not is_instance_valid(inter):
+			return
+		SkyParts.ring_stone(d)
+		inter.queue_free()
+		_stones_left = maxi(_stones_left - 1, 0)
+		Burst.spawn(world, at + Vector3.UP * 2.0, Color(0.7, 0.92, 1.0), 26)
+		_toast("風の石が鳴った（あと %d）" % _stones_left if _stones_left > 0 else "すべての風の石が鳴った。どこかで封印がほどける音がする")
+		if _stones_left <= 0 and _seal_check.is_valid():
+			_seal_check.call()
+	inter.position = Vector3(0, 1.0, 0)
+	n.add_child(inter)
 
 func _goal(c: Vector3, i: int, rng: RandomNumberGenerator) -> void:
 	if current["big"]:
@@ -257,7 +325,7 @@ func _on_boss_killed(b: Boss, prize: Node3D) -> void:
 		c2.inv.add(d["gear"])
 		var gear_name := ItemDB.get_item(d["gear"]).name
 		world.combat_hud.banner("力を授かった：%s" % Powers.NAMES[pw], "%s\n%s を手に入れた" % [Powers.DESCS[pw], gear_name], d["color"].lerp(Color.WHITE, 0.3), 5.5)
-		if c2.powers.count() == Powers.NAMES.size() and c2.inv.count(BossDB.ALL_FOUR_GEAR) == 0 and c2.inv.armor != BossDB.ALL_FOUR_GEAR:
+		if c2.powers.count() == Powers.CORE.size() and c2.inv.count(BossDB.ALL_FOUR_GEAR) == 0 and c2.inv.armor != BossDB.ALL_FOUR_GEAR:
 			c2.inv.add(BossDB.ALL_FOUR_GEAR)
 			get_tree().create_timer(7.0).timeout.connect(func():
 				world.combat_hud.banner("四つの力がそろった", "風見の柱に力が満ちていく…\n%s を手に入れた" % ItemDB.get_item(BossDB.ALL_FOUR_GEAR).name, Color(1.0, 0.9, 0.55), 5.5))
@@ -328,6 +396,9 @@ func warp(kind: StringName) -> void:
 
 ## Dev: jump to the last floor and stand at the edge of the boss's hall.
 func dev_boss() -> void:
+	if not in_dungeon(): # (the sky dungeon is entered later, from its realm)
+		get_tree().create_timer(2.0).timeout.connect(dev_boss)
+		return
 	_build_floor(layout.floors.size() - 1)
 	warp(&"goal")
 	player.global_position += Vector3(0, 0, 1.0)
@@ -363,6 +434,7 @@ func leave(instant := false) -> void:
 		_fade("外へ", "", out)
 
 func _teardown() -> void:
+	var sky := in_sky()
 	current = {}
 	boss = null
 	world.combat_hud.hide_boss()
@@ -372,8 +444,11 @@ func _teardown() -> void:
 	if _content:
 		_content.queue_free()
 		_content = null
-	player.in_dungeon = false
 	world.env.set_underground(false)
+	if sky and world.realms and world.realms.in_realm(): # back into 浮遊大陸: the realm wakes, the map stays asleep
+		world.realms.suspend(false)
+		return
+	player.in_dungeon = false
 	world.monsters.process_mode = Node.PROCESS_MODE_INHERIT
 	world.monsters.visible = true
 

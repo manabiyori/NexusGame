@@ -13,6 +13,8 @@ static func build(id: StringName) -> Dictionary:
 			return _crystal_warden()
 		&"cloud_crane":
 			return _cloud_crane()
+		&"canopy_wyrm":
+			return _canopy_wyrm()
 	return _root_beast()
 
 static func _mat(c: Color, rough := 0.85, emit := Color(0, 0, 0), e := 0.0) -> StandardMaterial3D:
@@ -244,3 +246,74 @@ static func _cloud_crane() -> Dictionary:
 	light.position = Vector3(0, 4.6, -1.7)
 	body.add_child(light)
 	return {"root": root, "parts": {"body": body, "head": head, "wings": wings, "light": light}, "tint": [white, grey]}
+
+## 天蓋の石竜 — an old wyrm of the sky city, its hide grown into pale stone plates, drifting on
+## a bed of cloud with wings of stone ribs and torn sky-cloth; a crystal glows in its throat.
+static func _canopy_wyrm() -> Dictionary:
+	var root := Node3D.new()
+	var body := _pivot(root, Vector3(0, 1.2, 0))
+	var stone := _mat(Color(0.7, 0.73, 0.8), 0.85)
+	var plate := _mat(Color(0.5, 0.55, 0.64), 0.8)
+	var cloth := _mat(Color(0.82, 0.9, 1.0), 0.9)
+	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var crystal := _mat(Color(0.6, 0.88, 1.0, 0.9), 0.1, Color(0.45, 0.82, 1.0), 2.6)
+	crystal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var cloud := _mat(Color(0.96, 0.97, 1.0, 0.7), 1.0)
+	cloud.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# the long body: segments from the chest back to the tail
+	var seg_at := [Vector3(0, 1.6, -0.8), Vector3(0, 1.55, 0.6), Vector3(0, 1.35, 1.9), Vector3(0, 1.1, 3.0), Vector3(0, 0.9, 3.9)]
+	var seg_r := [1.05, 0.95, 0.75, 0.55, 0.38]
+	var tail := []
+	for i in seg_at.size():
+		var seg := _pivot(body, seg_at[i])
+		_mesh(seg, _sph(seg_r[i], 14), stone, Vector3.ZERO, Vector3(1.0, 0.85, 1.2))
+		_mesh(seg, BoxMesh.new(), plate, Vector3(0, seg_r[i] * 0.8, 0), Vector3(seg_r[i] * 0.9, 0.25, seg_r[i] * 1.1), Vector3(12, 0, 0))
+		if i >= 2:
+			tail.append(seg)
+	_mesh(body, _cyl(0.0, 0.3, 1.2, 6), crystal, Vector3(0, 0.95, 4.7), Vector3.ONE, Vector3(90, 0, 0)) # tail spike
+	_mesh(body, _sph(0.42, 12), crystal, Vector3(0, 1.4, -1.65)) # the throat crystal
+	# neck and head
+	_mesh(body, _cyl(0.5, 0.7, 1.4, 10), stone, Vector3(0, 2.3, -1.7), Vector3.ONE, Vector3(-40, 0, 0))
+	var head := _pivot(body, Vector3(0, 2.9, -2.35))
+	_mesh(head, _sph(0.62, 14), stone, Vector3.ZERO, Vector3(0.9, 0.75, 1.25))
+	_mesh(head, BoxMesh.new(), plate, Vector3(0, -0.22, -0.75), Vector3(0.7, 0.32, 0.9)) # the snout
+	for sx in [-1.0, 1.0]:
+		_mesh(head, _cyl(0.0, 0.13, 1.2, 6), plate, Vector3(sx * 0.35, 0.55, 0.35), Vector3.ONE, Vector3(-55, 0, sx * -20))
+		_mesh(head, _cyl(0.0, 0.08, 0.6, 6), crystal, Vector3(sx * 0.5, 0.25, 0.55), Vector3.ONE, Vector3(-70, 0, sx * -45))
+	_eye_glow(head, Vector3(0, 0.12, -0.55), 0.3, 0.09, Color(0.5, 0.9, 1.0))
+	# wings: three stone ribs each with torn cloth between
+	var wings := []
+	for sx in [-1.0, 1.0]:
+		var w := _pivot(body, Vector3(sx * 0.9, 2.2, -0.3))
+		for k in 3:
+			var rib := MeshInstance3D.new()
+			var b := BoxMesh.new()
+			b.size = Vector3(3.6 - k * 0.6, 0.16, 0.16)
+			rib.mesh = b
+			rib.material_override = plate
+			rib.position = Vector3(sx * (1.8 - k * 0.3), 0.2 - k * 0.15, -0.2 + k * 0.75)
+			rib.rotation_degrees = Vector3(0, sx * (-10 + k * 14), sx * 8)
+			w.add_child(rib)
+			var sail := MeshInstance3D.new()
+			var q := BoxMesh.new()
+			q.size = Vector3(3.2 - k * 0.6, 0.04, 0.7)
+			sail.mesh = q
+			sail.material_override = cloth
+			sail.position = rib.position + Vector3(0, -0.05, 0.38)
+			sail.rotation_degrees = rib.rotation_degrees
+			w.add_child(sail)
+		wings.append(w)
+	# a bed of cloud under it
+	var bed := _pivot(root, Vector3(0, 0.3, 1.2))
+	for k in 6:
+		var a := TAU * k / 6.0
+		var puff := _mesh(bed, _sph(0.9, 10), cloud, Vector3(cos(a) * 1.4, 0, sin(a) * 2.2), Vector3(1.3, 0.45, 1.3))
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.6, 0.86, 1.0)
+	light.light_energy = 1.8
+	light.omni_range = 9.0
+	light.shadow_enabled = false
+	light.position = Vector3(0, 1.4, -2.2)
+	body.add_child(light)
+	return {"root": root, "parts": {"body": body, "head": head, "wings": wings, "tail": tail, "bed": bed, "light": light}, "tint": [stone, plate]}

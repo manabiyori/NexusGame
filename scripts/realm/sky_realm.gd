@@ -24,6 +24,9 @@ var _spin: Array[Node3D] = [] ## things that turn slowly (vanes, wind ribbons, t
 var _bob: Array = [] ## [node, base y, phase]
 var _rise: Array = [] ## [node, bottom, height, phase] drops of the reverse falls
 var _t := 0.0
+var land: SkyContinent ## 天原, the great land in the middle
+var steps: Array = [] ## cloud steps (雲踏み): {at (world top), node, shape, mat, hold, off}
+var step_power := false ## the hero has 雲踏み: the cloud steps hold
 static var _mats := {}
 
 func build(p_origin: Vector3) -> void:
@@ -31,6 +34,16 @@ func build(p_origin: Vector3) -> void:
 	global_position = origin
 	for i in SkyLayout.ISLANDS:
 		_island(i)
+	for p in SkyLayout.PADS: # anchors for what stands on the rim of 天原 (the shrine)
+		var n := Node3D.new()
+		n.name = "Pad_" + String(p["id"])
+		n.position = p["at"]
+		add_child(n)
+		islands[p["id"]] = n
+	land = SkyContinent.new()
+	add_child(land)
+	land.build()
+	_cloud_steps()
 	_cloud_sea()
 	_far_islands()
 	for w in SkyLayout.WINDS:
@@ -52,6 +65,9 @@ func spot(id: StringName, frac: float, angle: float) -> Vector3:
 
 ## Island whose top the point is over (nearest centre within its radius), or &"".
 func island_at(p: Vector3) -> StringName:
+	var lp := p - origin
+	if SkyLand.contains(lp.x, lp.z, -1.0) and lp.y > SkyLand.height(lp.x, lp.z) - 3.0 and lp.y < SkyLand.height(lp.x, lp.z) + 30.0:
+		return SkyLand.ID
 	var best := &""
 	var best_d := INF
 	for i in SkyLayout.ISLANDS:
@@ -108,6 +124,7 @@ func update(hero: Vector3, delta: float) -> void:
 	for k in rings.size():
 		var rn: Node3D = rings[k]["node"]
 		rn.scale = Vector3.ONE * (1.0 + 0.05 * sin(_t * 2.4 + k))
+	_tick_steps(hero, delta)
 	_move_lines(hero, delta)
 
 # --- islands ---------------------------------------------------------------------------------
@@ -438,10 +455,10 @@ func _far_islands() -> void:
 	add_child(far)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4505
-	var centre := Vector3(120, 0, 160)
+	var centre := Vector3(50, 0, 165)
 	for k in 16:
 		var a := TAU * k / 16.0 + rng.randf_range(-0.15, 0.15)
-		var d := rng.randf_range(330.0, 700.0)
+		var d := rng.randf_range(430.0, 780.0)
 		var at := centre + Vector3(cos(a) * d, rng.randf_range(-25.0, 45.0), sin(a) * d)
 		var rr := rng.randf_range(16.0, 42.0)
 		var cone := CylinderMesh.new()
@@ -614,3 +631,69 @@ func add_bob(n: Node3D) -> void:
 
 func add_rise(n: Node3D, height: float) -> void:
 	_rise.append([n, n.position.y, height, randf() * height])
+
+# --- cloud steps (雲踏み) -------------------------------------------------------------------------
+
+## Small clouds between w1 and the islet behind the clouds. They hold the hero only with 雲踏み,
+## and only for SkyLayout.CLOUD_HOLD s at a time, then thin away and come back.
+func _cloud_steps() -> void:
+	for s in SkyLayout.cloud_steps():
+		var node := Node3D.new()
+		node.name = "CloudStep%d" % steps.size()
+		add_child(node)
+		node.position = s["at"]
+		var p := SkyParts.cloud_puffs(SkyLayout.CLOUD_R)
+		node.add_child(p["root"])
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = SkyLayout.CLOUD_R
+		cyl.height = 0.6
+		cs.shape = cyl
+		cs.position = Vector3(0, -0.3, 0)
+		cs.disabled = true
+		body.add_child(cs)
+		node.add_child(body)
+		steps.append({"at": origin + s["at"], "node": node, "puffs": p["root"], "shape": cs, "mat": p["mat"], "hold": 0.0, "off": 0.0, "k": s["k"]})
+	set_step_power(false)
+
+func set_step_power(on: bool) -> void:
+	step_power = on
+	for c in steps:
+		_step_look(c)
+
+## Whether the cloud step `c` holds the hero now.
+static func step_solid(c: Dictionary, power: bool) -> bool:
+	return power and float(c["off"]) <= 0.0
+
+func _step_look(c: Dictionary) -> void:
+	var solid := step_solid(c, step_power)
+	(c["shape"] as CollisionShape3D).disabled = not solid
+	var m: StandardMaterial3D = c["mat"]
+	var a := 0.9 if solid else (0.12 if float(c["off"]) > 0.0 else 0.35)
+	if solid and float(c["hold"]) > 0.0:
+		a = lerpf(0.9, 0.45, float(c["hold"]) / SkyLayout.CLOUD_HOLD)
+	m.albedo_color.a = a
+	m.emission_energy_multiplier = 0.45 if solid else 0.05
+
+## Counts how long the hero stands on each cloud; thins it away after CLOUD_HOLD, back after CLOUD_BACK.
+static func step_tick(c: Dictionary, on_it: bool, power: bool, delta: float) -> void:
+	if float(c["off"]) > 0.0:
+		c["off"] = maxf(float(c["off"]) - delta, 0.0)
+		return
+	if power and on_it:
+		c["hold"] = float(c["hold"]) + delta
+		if c["hold"] >= SkyLayout.CLOUD_HOLD:
+			c["hold"] = 0.0
+			c["off"] = SkyLayout.CLOUD_BACK
+	else:
+		c["hold"] = maxf(float(c["hold"]) - delta * 0.5, 0.0)
+
+func _tick_steps(hero: Vector3, delta: float) -> void:
+	for c in steps:
+		var at: Vector3 = c["at"]
+		var on_it := Vector2(hero.x - at.x, hero.z - at.z).length() < SkyLayout.CLOUD_R + 0.3 and absf(hero.y - at.y) < 0.7
+		step_tick(c, on_it, step_power, delta)
+		_step_look(c)
+		var n: Node3D = c["puffs"]
+		n.position.y = sin(_t * 1.1 + c["k"]) * 0.12 - float(c["hold"]) * 0.12

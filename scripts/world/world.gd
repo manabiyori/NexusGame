@@ -60,7 +60,7 @@ func _ready() -> void:
 	add_child(dungeons)
 	dungeons.setup(self, gen, player, walk, $Landmarks.positions.values())
 	dungeons.entered.connect(func(_s): $Minimap.visible = false)
-	dungeons.left.connect(func(_s): $Minimap.visible = true)
+	dungeons.left.connect(func(_s): $Minimap.visible = not realms.in_realm()) # the sky dungeon leads back into its realm
 	realms = RealmRun.new()
 	realms.name = "Realms"
 	add_child(realms)
@@ -523,7 +523,8 @@ func _restore(args: PackedStringArray) -> void:
 func save_game() -> void:
 	if in_title:
 		return
-	var at := dungeons.outside_pos() if dungeons.in_dungeon() else (realms.outside_pos() if realms.in_realm() else devices.save_pos(player.global_position))
+	# a realm first: the sky dungeon's own way out leads into its realm, not onto the map
+	var at := realms.outside_pos() if realms.in_realm() else (dungeons.outside_pos() if dungeons.in_dungeon() else devices.save_pos(player.global_position))
 	Discovery.extra["state"] = SaveBridge.capture(at, $Exploration.grid, env.day)
 	Discovery.extra["dungeons"] = dungeons.to_data()
 	Discovery.extra["realms"] = realms.to_data()
@@ -606,6 +607,8 @@ func _build_history() -> void:
 		if star == 1:
 			History.record_found(sp))
 	dungeons.power_gained.connect(func(pw: StringName):
+		if pw == &"cloud_step":
+			History.add_milestone("boss", String(DungeonSites.SKY_ID))
 		for o in Story.ORDER:
 			if o[1] == pw:
 				History.add_milestone("boss", String(o[0])))
@@ -858,6 +861,10 @@ func _dev_args(args: PackedStringArray) -> void:
 			realms.entered.connect(func(_s): get_tree().create_timer(0.5).timeout.connect(func(): realms.warp(&"boss")), CONNECT_ONE_SHOT)
 		elif a == "--realm-done": # dev: every find, shrine and the mark at once (QA)
 			realms.dev_done()
+		elif a == "--sky-dungeon": # dev: after --realm=sky, walk into 風鳴りの空殿 (from its gate in 天原)
+			realms.entered.connect(func(_s): get_tree().create_timer(1.0).timeout.connect(func():
+				realms.warp(&"gate")
+				dungeons.enter_sky(player.global_position)), CONNECT_ONE_SHOT)
 		elif a.begins_with("--warp="): # dev: --warp=goal after --enter
 			var kind := StringName(a.substr(7))
 			get_tree().create_timer(9.0).timeout.connect(func(): dungeons.warp(kind))

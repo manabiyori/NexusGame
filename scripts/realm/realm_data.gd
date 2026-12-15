@@ -16,7 +16,7 @@ const NEEDS := {&"sky": &"wind_ride", &"deep": &"water_breath", &"city": &""}
 const MARK_NAMES := {&"sky": "空の灯", &"deep": "水底の記憶", &"city": "都の名"}
 const MAP_COLORS := {&"sky": Color(0.7, 0.9, 1.0), &"deep": Color(0.4, 0.9, 0.9), &"city": Color(0.8, 0.75, 0.95)}
 ## Strength of each part (QA tunes these in one place).
-const TIER_SKY := {&"A": 4, &"B": 5, &"C": 5}
+const TIER_SKY := {&"A": 4, &"B": 5, &"C": 5, &"M": 5}
 ## Falling off an island: below origin.y − FALL_DEPTH → back to the last ground, HP − FALL_HP.
 const FALL_DEPTH := 40.0
 const FALL_HP := 0.08

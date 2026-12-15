@@ -9,7 +9,7 @@ const START := {&"sky": &"a1", &"deep": &"dome_a", &"city": &"plaza"}
 const MARKS := [&"sky", &"deep", &"city"]
 const NAMES := [&"yunagi", &"kazemusubi", &"kaeribi"]
 const SEEN := [&"elder_sky", &"elder_deep", &"elder_city", &"elder_marks", &"enter_sky", &"enter_deep", &"enter_city",
-	&"wind_hint", &"fall_hint", &"marks_banner"]
+	&"wind_hint", &"fall_hint", &"marks_banner", &"land_first", &"cloud_hint"]
 
 var r := {} ## kind -> state
 var marks: Array = []
@@ -52,7 +52,7 @@ static func allowed(kind: StringName, key: String) -> Array:
 		"devices":
 			return [&"s9"]
 		"isles":
-			return SkyLayout.ids()
+			return SkyLayout.ids() + [SkyLand.ID]
 	return []
 
 func add_to(kind: StringName, key: String, id: StringName) -> bool:

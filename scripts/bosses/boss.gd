@@ -314,3 +314,14 @@ func _animate(delta: float, speed: float) -> void:
 			if windup and kind == &"charge":
 				head.rotation.x = -0.5
 			(parts["light"] as OmniLight3D).light_energy = 3.2 if windup or roar else 1.6
+		&"canopy_wyrm":
+			body.position.y = 1.2 + sin(_t * 1.1) * 0.25
+			var flap := sin(_t * (6.0 if windup else 1.8)) * (0.45 if windup else 0.22)
+			var ww: Array = parts["wings"]
+			(ww[0] as Node3D).rotation.z = flap
+			(ww[1] as Node3D).rotation.z = -flap
+			var tl: Array = parts["tail"]
+			for i in tl.size():
+				(tl[i] as Node3D).rotation.y = sin(_t * 2.0 - i * 0.8) * 0.18 * (i + 1)
+			(parts["bed"] as Node3D).rotation.y += delta * 0.4
+			(parts["light"] as OmniLight3D).light_energy = 3.6 if windup or roar else 1.8

@@ -32,7 +32,7 @@ func _build() -> void:
 func _refresh() -> void:
 	_title.text = "%s の略図" % RealmData.NAMES.get(run.kind, "")
 	var full: bool = run.player.combat.studies.unlocked(&"sky_map")
-	_legend.text = "● 行った島　◇ 祠　△ 上昇気流　▲ あなた" + ("" if full else "　　（探索「空の地図欄」で、まだ行っていない島も見える）") + "　　［M］閉じる"
+	_legend.text = "● 行った島　◇ 祠　△ 上昇気流　◎ 風鳴りの空殿　▲ あなた" + ("" if full else "　　（探索「空の地図欄」で、まだ行っていない島も見える）") + "　　［M］閉じる"
 	_canvas.queue_redraw()
 
 func _draw_map() -> void:
@@ -45,6 +45,10 @@ func _draw_map() -> void:
 	for i in SkyLayout.ISLANDS:
 		lo = Vector2(minf(lo.x, i["at"].x - i["r"]), minf(lo.y, i["at"].z - i["r"]))
 		hi = Vector2(maxf(hi.x, i["at"].x + i["r"]), maxf(hi.y, i["at"].z + i["r"]))
+	var outline := SkyLand.outline(60)
+	for q in outline:
+		lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.y))
+		hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.y))
 	var size := _canvas.size
 	# the land runs along +z: lay it out left to right
 	var k := minf((size.x - 60.0) / (hi.y - lo.y), (size.y - 40.0) / (hi.x - lo.x))
@@ -52,13 +56,32 @@ func _draw_map() -> void:
 		return Vector2(30.0 + (p.z - lo.y) * k, size.y - 20.0 - (p.x - lo.x) * k)
 	var font := UiFont.get_font()
 	_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.14, 0.2, 0.6))
+	# 天原, the great land
+	var land_seen: bool = SkyLand.ID in seen
+	if land_seen or full:
+		var poly := PackedVector2Array()
+		for q in outline:
+			poly.append(to.call(Vector3(q.x, 0, q.y)))
+		if land_seen:
+			_canvas.draw_colored_polygon(poly, Color(0.55, 0.75, 0.5, 0.7))
+		poly.append(poly[0])
+		_canvas.draw_polyline(poly, Color(0.75, 0.9, 0.7, 0.9), 1.5)
+		var mid: Vector2 = to.call(SkyLand.CENTRE)
+		_canvas.draw_string(font, mid + Vector2(-20, 6), SkyLand.NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.95, 0.8))
+		if land_seen:
+			var gp: Vector2 = to.call(SkyLand.rel(SkyLand.GATE))
+			_canvas.draw_string(font, gp + Vector2(-6, 6), "◎", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.7, 0.9, 1.0))
+			for sh in SkyLayout.PADS.filter(func(p): return p.get("shrine", false)):
+				_canvas.draw_string(font, to.call(sh["at"]) + Vector2(-6, 6), "◇", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1))
 	for l in SkyLayout.LINKS:
 		if (l[0] in seen and l[1] in seen) or full:
 			_canvas.draw_line(to.call(SkyLayout.island(l[0])["at"]), to.call(SkyLayout.island(l[1])["at"]), Color(0.8, 0.9, 1.0, 0.25), 1.5)
 	for i in SkyLayout.ISLANDS:
 		var c: Vector2 = to.call(i["at"])
 		var rr: float = i["r"] * k
-		var zone_c: Color = {&"A": Color(0.6, 0.85, 0.6), &"B": Color(0.6, 0.78, 0.95), &"C": Color(0.95, 0.85, 0.6)}[i["zone"]]
+		var zone_c: Color = {&"A": Color(0.6, 0.85, 0.6), &"B": Color(0.6, 0.78, 0.95), &"C": Color(0.95, 0.85, 0.6), &"M": Color(0.75, 0.9, 0.7)}[i["zone"]]
+		if i.get("cloud", false) and not i["id"] in seen:
+			continue
 		if i["id"] in seen:
 			_canvas.draw_circle(c, rr, Color(zone_c, 0.85))
 		elif full:
@@ -72,6 +95,8 @@ func _draw_map() -> void:
 			var p: Vector2 = to.call(Vector3(w["x"], 0, w["z"]))
 			_canvas.draw_string(font, p + Vector2(-6, 6), "△", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.85, 0.95, 1.0))
 	for z in SkyLayout.ZONE_NAMES:
+		if z == &"M":
+			continue # named on the land itself
 		var ids := SkyLayout.ISLANDS.filter(func(i): return i["zone"] == z and (i["id"] in seen or full))
 		if ids.is_empty():
 			continue

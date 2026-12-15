@@ -1,7 +1,8 @@
 class_name RealmFinds
 extends RefCounted
 ## The realms' own discoveries (the 世界図鑑's 「三つの地」 tab). Kept apart from the map's 30
-## discoveries. 4-5 has the six of the floating land; 4-6 / 4-7 add theirs.
+## discoveries. 4-5 has the ten of the floating land (six on the islands, four on and around 天原);
+## 4-6 / 4-7 add theirs.
 
 const CATEGORY_NAMES := {&"plant": "植物", &"terrain": "地形", &"ruin": "遺跡"}
 const FINDS := [
@@ -17,6 +18,15 @@ const FINDS := [
 		"desc": "環を据えた石の台座。環はなくなり、風だけが同じ向きに回っている。"},
 	{"id": &"sky_observatory", "kind": &"sky", "category": &"ruin", "name": "空の観測所",
 		"desc": "雲の上に建てられた小さな円い塔。窓はすべて、島のあった方を向いている。"},
+	# 天原 (the great land) and the islet behind the clouds
+	{"id": &"sky_cloudtree", "kind": &"sky", "category": &"plant", "name": "雲呑みの大樹",
+		"desc": "空の森のまんなかに立つ、ひときわ太い木。朝ごとに枝で雲をすくい、昼には葉から細い霧を吐く。"},
+	{"id": &"sky_rimfalls", "kind": &"sky", "category": &"terrain", "name": "雲落ちの滝",
+		"desc": "大地の縁から空へこぼれ落ちる滝。下まで届く前に、水はほどけて霧になる。"},
+	{"id": &"sky_star_floor", "kind": &"sky", "category": &"ruin", "name": "空図の床",
+		"desc": "古の空都の広場に敷かれた石の床。光る石が、島々と大地の並びをそのまま写している。"},
+	{"id": &"sky_hidden_bell", "kind": &"sky", "category": &"ruin", "name": "雲隠れの鐘楼",
+		"desc": "雲の足場の先、地図にない小島に立つ小さな鐘楼。鐘は、雲を踏む者が来たときだけ鳴る。"},
 ]
 
 static func find(id: StringName) -> Dictionary:

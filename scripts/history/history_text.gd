@@ -92,10 +92,11 @@ static func actor_name(rec: Dictionary) -> String:
 	return str(a.get("name", "?")) if a is Dictionary else "?"
 
 ## 4-5〜4-7: the far realms' milestones (Appendix B-5).
-const REALM_WHATS := ["realm_enter", "realm_boss", "realm_name", "realm_marks"]
+const REALM_WHATS := ["realm_enter", "realm_boss", "realm_name", "realm_marks", "realm_land"]
 const REALM_LINES := {
 	"realm_enter": {"sky": "風の環をくぐり、浮遊大陸に降り立った", "deep": "水底の渦をくぐり、深海領域へ潜った", "city": "名のない門をくぐり、忘却都市に入った"},
 	"realm_boss": {"sky": "雲居の大鶴を倒し、空の灯をともした", "deep": "深淵の渦殻を倒し、水底の記憶を持ち帰った", "city": "名なしの守衛を倒し、都の柱に触れた"},
+	"realm_land": {"sky": "雲の上の大地『天原』に降り立った"},
 }
 const CITY_NAMES := {"yunagi": "夕凪の都", "kazemusubi": "風結びの都", "kaeribi": "還り灯の都"}
 
@@ -108,6 +109,8 @@ static func _realm(what: String, id: String) -> String:
 	return REALM_LINES.get(what, {}).get(id, "遠い地を旅した")
 
 static func _site_name(id: String) -> String:
+	if id == String(DungeonSites.SKY_ID):
+		return DungeonSites.SKY_NAME
 	for b in DungeonSites.BIG:
 		if String(b[1]) == id:
 			return b[2]

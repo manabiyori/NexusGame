@@ -92,3 +92,12 @@ static func _clear_of(p: Vector3, others: Array, dist: float) -> bool:
 		if Vector2(p.x - o.x, p.z - o.z).length() < dist:
 			return false
 	return true
+
+## 4-5: the big dungeon of 浮遊大陸, under the old city of 天原. Its gate stands inside the realm
+## (RealmRun), so it is not one of the map's sites; DungeonRun builds it like the other big ones.
+const SKY_ID := &"big_sky"
+const SKY_NAME := "風鳴りの空殿"
+
+static func sky_site() -> Dictionary:
+	return {"id": SKY_ID, "big": true, "name": SKY_NAME, "biome": &"sky", "pos": Vector3.ZERO, "needs": &"",
+		"tier": 5, "seed": 45077, "realm": &"sky", "origin": Vector3(3000.0 + 400.0 * 12.0, 0.0, 0.0)}

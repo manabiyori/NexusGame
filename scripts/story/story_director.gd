@@ -157,7 +157,8 @@ func _process(delta: float) -> void:
 	var hud: CombatHud = world.combat_hud
 	hud.set_objective(story.objective(player.combat.powers.count(), world.realms.left_count() if world.realms else 0))
 	_tick_tutorial(delta)
-	hud.set_hint("" if dialogue.is_open() or UiState.any_open() else story.hint())
+	# the beginner hints belong to the map: not inside a dungeon or a far realm
+	hud.set_hint("" if dialogue.is_open() or UiState.any_open() or player.in_dungeon or player.realm != &"" else story.hint())
 
 func _tick_tutorial(delta: float) -> void:
 	if not story.tutorial_active() or dialogue.is_open():

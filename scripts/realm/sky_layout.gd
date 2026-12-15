@@ -31,7 +31,33 @@ const ISLANDS := [
 	{"id": &"s8", "at": Vector3(152, 44, 308), "r": 8.0, "zone": &"C", "mon": [[&"cloudpuff", 2]], "find": &"sky_stepstones"},
 	{"id": &"s9", "at": Vector3(208, 44, 281), "r": 7.0, "zone": &"C", "mon": [[&"isletortoise", 1]], "find": &"sky_observatory", "device": true},
 	{"id": &"boss", "at": Vector3(235, 73, 321), "r": 24.0, "zone": &"C", "mon": [], "chest": true, "boss": true},
+	# around 天原 (the great land, SkyLand): the step up from 雲のきざはし, and the western islets
+	{"id": &"d1", "at": Vector3(42, 2.8, 22), "r": 5.0, "zone": &"A", "mon": []},
+	{"id": &"w1", "at": Vector3(-160, 9, 196), "r": 8.0, "zone": &"M", "mon": [[&"cloudpuff", 2]], "chest": true},
+	{"id": &"n2", "at": Vector3(-112, 12.5, 292), "r": 7.0, "zone": &"M", "mon": [[&"galewing", 1]]},
+	# 雲隠れの小島: only over the cloud steps (雲踏み) from w1
+	{"id": &"w2", "at": Vector3(-212, 12, 158), "r": 7.0, "zone": &"M", "mon": [], "chest": true, "find": &"sky_hidden_bell", "cloud": true},
 ]
+## Points on the rim of 天原 that the links and winds use (each stands for the rim around it; all
+## of them are joined by walking over the land). y is the ground there (checked by the tests).
+const PADS := [
+	{"id": &"m_s", "at": Vector3(36.5, 6.1, 38.5), "r": 6.0, "zone": &"M", "mon": [], "shrine": true, "pad": true},
+	{"id": &"m_e", "at": Vector3(94.3, 10.1, 179.5), "r": 6.0, "zone": &"M", "mon": [], "pad": true},
+	{"id": &"m_n", "at": Vector3(101.4, 11.4, 229.5), "r": 7.0, "zone": &"M", "mon": [], "pad": true},
+	{"id": &"m_w", "at": Vector3(-133.0, 10.6, 192.8), "r": 6.0, "zone": &"M", "mon": [], "pad": true},
+	{"id": &"m_nw", "at": Vector3(-89.7, 12.5, 267.1), "r": 6.0, "zone": &"M", "mon": [], "pad": true},
+]
+## Cloud steps (雲踏み): small clouds that hold the hero only with that power, for a short while.
+## from → to, and the centres of the clouds (their tops) between.
+const CLOUDS := [
+	{"from": &"w1", "to": &"w2", "n": 6},
+]
+const CLOUD_R := 2.4 ## a cloud step's radius
+const CLOUD_HOLD := 2.6 ## s a cloud step holds the hero before it thins away
+const CLOUD_BACK := 4.0 ## s before it is whole again
+const STEP_RISE := 6.5 ## 雲踏み: a third step in the air surely reaches this high (with margin)
+const STEP_TOP := 8.5 ## …and never higher than this (the most hopeful case, for "cannot reach")
+const JUMP_TOP := 5.0 ## the double jump never rises higher than this
 ## Walkable links [from, to, wind ring on it]. Every link is checked both ways.
 const LINKS := [
 	[&"a1", &"a2", false], [&"a2", &"a3", false], [&"a3", &"a4", true], [&"a4", &"a5", true],
@@ -41,14 +67,18 @@ const LINKS := [
 	[&"c1", &"c2", true], [&"c2", &"c3", true], [&"c2", &"s8", false], [&"c3", &"s9", false],
 	# down only by gliding (up by the rising winds below)
 	[&"b1", &"a5", false], [&"c1", &"b4", false], [&"boss", &"c3", false],
+	# 天原: up from a2 by d1, across from s6 through a ring, the western islets; down from c1
+	[&"a2", &"d1", false], [&"d1", &"m_s", false], [&"m_e", &"s6", true], [&"m_w", &"w1", false],
+	[&"m_nw", &"n2", false], [&"c1", &"m_n", false],
 ]
 ## Rising winds: on island `from` at (x, z), up to `top`; they carry the hero to island `to`.
 const WINDS := [
 	{"id": &"v1", "from": &"a5", "to": &"b1", "x": 126.0, "z": 70.0, "top": 33.0},
 	{"id": &"v2", "from": &"b4", "to": &"c1", "x": 152.5, "z": 229.0, "top": 53.0},
 	{"id": &"v3", "from": &"c3", "to": &"boss", "x": 201.5, "z": 308.5, "top": 79.0},
+	{"id": &"v4", "from": &"m_n", "to": &"c1", "x": 101.4, "z": 229.5, "top": 62.0},
 ]
-const ZONE_NAMES := {&"A": "雲のきざはし", &"B": "風の回廊", &"C": "灯の頂"}
+const ZONE_NAMES := {&"A": "雲のきざはし", &"B": "風の回廊", &"C": "灯の頂", &"M": "天原"}
 const BOSS_ZONE_NAME := "雲居の頂"
 const WIND_RADIUS := 3.5
 const WIND_LIFT := 7.5 ## m/s up inside a rising wind
@@ -65,27 +95,55 @@ static func island(id: StringName) -> Dictionary:
 	for i in ISLANDS:
 		if i["id"] == id:
 			return i
+	for p in PADS:
+		if p["id"] == id:
+			return p
 	return {}
 
+## Islands and the rim points of 天原.
 static func ids() -> Array:
-	return ISLANDS.map(func(i): return i["id"])
+	return ISLANDS.map(func(i): return i["id"]) + PADS.map(func(p): return p["id"])
 
 static func shrines() -> Array:
-	return ISLANDS.filter(func(i): return i.get("shrine", false)).map(func(i): return i["id"])
+	return (ISLANDS + PADS).filter(func(i): return i.get("shrine", false)).map(func(i): return i["id"])
 
+## Chests on the islands and on 天原.
 static func chests() -> Array:
-	return ISLANDS.filter(func(i): return i.get("chest", false)).map(func(i): return i["id"])
+	return ISLANDS.filter(func(i): return i.get("chest", false)).map(func(i): return i["id"]) + SkyLand.CHESTS.map(func(c): return c["id"])
 
 static func finds() -> Array:
-	return ISLANDS.filter(func(i): return i.has("find")).map(func(i): return i["find"])
+	return ISLANDS.filter(func(i): return i.has("find")).map(func(i): return i["find"]) + SkyLand.FINDS.map(func(f): return f["id"])
 
 static func tier(id: StringName) -> int:
+	if id == SkyLand.ID or not SkyLand.chest(id).is_empty():
+		return RealmData.TIER_SKY[&"M"]
 	return RealmData.TIER_SKY.get(island(id).get("zone", &"A"), 4)
 
 static func zone_name(id: StringName) -> String:
 	if id == &"boss":
 		return BOSS_ZONE_NAME
+	if id == SkyLand.ID:
+		return ZONE_NAMES[&"M"]
 	return ZONE_NAMES.get(island(id).get("zone", &"A"), "")
+
+## The cloud steps of every path (relative tops), evenly between the two islands' edges.
+static func cloud_steps() -> Array:
+	var out := []
+	for c in CLOUDS:
+		var a := island(c["from"])
+		var b := island(c["to"])
+		var d: Vector3 = b["at"] - a["at"]
+		var flat := Vector3(d.x, 0, d.z)
+		var dir := flat.normalized()
+		var start: Vector3 = a["at"] + dir * a["r"]
+		var run: float = flat.length() - a["r"] - b["r"]
+		var n: int = c["n"]
+		for k in n:
+			var t := float(k + 1) / (n + 1)
+			var p := start + dir * run * t
+			p.y = lerpf(a["at"].y, b["at"].y, float(k + 1) / (n + 1)) + 0.4
+			out.append({"at": p, "path": c["to"], "k": k})
+	return out
 
 ## Edge-to-edge flat gap between two islands.
 static func gap(a: Dictionary, b: Dictionary) -> float:
@@ -140,8 +198,14 @@ static func check() -> Array:
 			if seen.has(w["from"]) and not seen.has(w["to"]):
 				seen[w["to"]] = true
 				grew = true
+		# the rim points of 天原 are joined by walking over the land
+		if PADS.any(func(p): return seen.has(p["id"])):
+			for p in PADS:
+				if not seen.has(p["id"]):
+					seen[p["id"]] = true
+					grew = true
 	for id in ids():
-		if not seen.has(id):
+		if not seen.has(id) and not island(id).get("cloud", false):
 			out.append("%s: cannot be reached" % id)
 	return out
 
@@ -186,4 +250,46 @@ static func zone_counts() -> Dictionary:
 		for g in i["mon"]:
 			n += g[1]
 		out[i["zone"]] = int(out.get(i["zone"], 0)) + n
+	for c in SkyLand.CAMPS:
+		for g in c["mon"]:
+			out[&"M"] = int(out.get(&"M", 0)) + g[1]
 	return out
+
+## Rule breaks of the cloud steps (empty = fine): each island behind clouds cannot be reached
+## without them (no link, too far even with 雲踏み's third step), and each cloud is one easy jump
+## from the last.
+static func check_clouds() -> Array:
+	var out := []
+	for c in CLOUDS:
+		var a := island(c["from"])
+		var b := island(c["to"])
+		if not b.get("cloud", false):
+			out.append("%s: not marked as behind clouds" % c["to"])
+		for l in LINKS:
+			if c["to"] in [l[0], l[1]]:
+				out.append("%s: has a plain link" % c["to"])
+		for i in ISLANDS + PADS:
+			if i["id"] == b["id"]:
+				continue
+			var best := step_reach(i, b)
+			if gap(i, b) <= best:
+				out.append("%s→%s: reachable without clouds (%.1f ≤ %.1f)" % [i["id"], b["id"], gap(i, b), best])
+		var steps := cloud_steps().filter(func(s): return s["path"] == c["to"])
+		var prev: Vector3 = a["at"]
+		var prev_r: float = a["r"]
+		for s in steps + [{"at": b["at"], "r": b["r"]}]:
+			var p: Vector3 = s["at"]
+			var r: float = s.get("r", CLOUD_R)
+			var g := Vector2(p.x - prev.x, p.z - prev.z).length() - r - prev_r
+			if g > DOUBLE_JUMP_GAP * 0.6 or p.y - prev.y > 1.5:
+				out.append("cloud gap %.1f / rise %.1f too big" % [g, p.y - prev.y])
+			prev = p
+			prev_r = r
+	return out
+
+## How far 雲踏み reaches from `from` to `to` (one more step in the air, then gliding down).
+static func step_reach(from: Dictionary, to: Dictionary) -> float:
+	var drop: float = from["at"].y + STEP_TOP - to["at"].y
+	if drop < 0.0:
+		return 0.0
+	return GLIDE_GAP + GLIDE_PER_DROP * drop + RING_GAP

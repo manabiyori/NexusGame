@@ -40,6 +40,7 @@ static func _ensure() -> void:
 	_row(&"marshscale_mail", &"armor", "大顎の鱗鎧", "沼の大顎の硬い鱗を綴じた鎧。", 0, {"defense": 24, "sell": 700})
 	_row(&"cloudcotton_cloak", &"armor", "雲綿の羽織", "雲綿を何層も重ねた羽織。軽くて、衝撃をやわらげる。", 0, {"defense": 28, "sell": 480})
 	_row(&"windward_garb", &"armor", "風守の装束", "四つの力を集めた者に贈られる、風見の里の守り人の装束。", 0, {"defense": 34, "sell": 1200})
+	_row(&"wyrmstone_mantle", &"armor", "石竜の鱗衣", "天蓋の石竜の、雲の色をした鱗を綴じた羽織。重さを感じないほど軽い。", 0, {"defense": 31, "sell": 900})
 	# Consumables
 	_row(&"heal_herb", &"consumable", "癒し草", "かじると傷が少し癒える。HPを35回復。", 8, {"heal": 35})
 	_row(&"forest_elixir", &"consumable", "森の霊薬", "森の恵みを煮詰めた薬。HPを100回復。", 40, {"heal": 100})

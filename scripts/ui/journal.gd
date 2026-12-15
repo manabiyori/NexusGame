@@ -279,6 +279,8 @@ func _realm_tab(title: String) -> void:
 		if not k in RealmData.ENABLED:
 			list.add_child(_text("（この地の記録は、まだ図鑑にない）", 15, NOT_YET))
 			continue
+		if k == &"sky" and realms != null and known:
+			list.add_child(_text(_sky_dungeon_line(), 16, Color(0.8, 0.9, 1.0)))
 		for f in finds:
 			total += 1
 			var got: bool = f["id"] in st.get("finds", [])
@@ -296,6 +298,14 @@ func _realm_tab(title: String) -> void:
 			list.add_child(pv[0])
 	_tabs.add_child(scroll)
 	_tabs.set_tab_title(_tabs.get_tab_count() - 1, "%s（%d/%d）" % [title, found, total])
+
+## 4-5: the great land and its dungeon, in one line under 浮遊大陸.
+func _sky_dungeon_line() -> String:
+	var isles: Array = realms.state(&"sky").get("isles", [])
+	var land := "大地「%s」：%s" % [SkyLand.NAME, "降り立った" if SkyLand.ID in isles else "まだ降り立っていない"] if SkyLand.ID in isles else "大地：？？？"
+	var dg: Dictionary = realms.world.dungeons.progress.get(DungeonSites.SKY_ID, {}) if realms.world and realms.world.dungeons else {}
+	var dline := "大ダンジョン「%s」：%s" % [DungeonSites.SKY_NAME, "主を倒した" if int(dg.get("boss_kills", 0)) > 0 else "入った"] if dg.get("found", false) else "大ダンジョン：？？？"
+	return "%s　　%s" % [land, dline]
 
 # --- 世界年代記 ---------------------------------------------------------------------------
 

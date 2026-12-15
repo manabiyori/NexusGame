@@ -18,6 +18,7 @@ const THEMES := {
 	&"riverbank": [Color(0.32, 0.38, 0.4), Color(0.22, 0.27, 0.29), Color(0.3, 0.55, 0.6), Color(0.6, 0.85, 1.0), &"water"],
 	&"highland": [Color(0.42, 0.4, 0.48), Color(0.3, 0.28, 0.36), Color(0.75, 0.55, 1.0), Color(0.8, 0.7, 1.0), &"crystal"],
 	&"stone": [Color(0.4, 0.39, 0.37), Color(0.27, 0.26, 0.25), Color(0.35, 0.85, 0.75), Color(1.0, 0.68, 0.38), &"moss"],
+	&"sky": [Color(0.7, 0.72, 0.78), Color(0.5, 0.53, 0.6), Color(0.6, 0.88, 1.0), Color(0.72, 0.9, 1.0), &"cloud"],
 }
 
 var layout: DungeonLayout
@@ -136,6 +137,10 @@ func _decorate(c: Vector3, i: int) -> void:
 			&"crystal":
 				var hgt := _rng.randf_range(0.8, 2.4)
 				_spike(_accent, p, 0.35 * hgt, hgt)
+			&"cloud": # sky crystal on a stone foot, and a fallen block of the old city
+				var hc := _rng.randf_range(0.7, 1.8)
+				_box(_walls, p + Vector3(0, 0.15, 0), Vector3(0.9, 0.3, 0.9), false, _rng.randf() * PI)
+				_spike(_accent, p + Vector3(0, 0.3, 0), 0.28 * hc, hc)
 			&"roots":
 				# a gnarled root: thick at the wall end, thinning and bending as it creeps out
 				var r := _rng.randf_range(0.22, 0.4)
@@ -264,10 +269,10 @@ func _accent_mat() -> StandardMaterial3D:
 	m.albedo_color = a
 	m.roughness = 0.6
 	match theme[4]:
-		&"crystal", &"moss":
+		&"crystal", &"moss", &"cloud":
 			m.emission_enabled = true
 			m.emission = a
-			m.emission_energy_multiplier = 1.4 if theme[4] == &"crystal" else 1.8
+			m.emission_energy_multiplier = 1.8 if theme[4] == &"moss" else 1.4
 		&"water":
 			m.albedo_color = Color(a, 0.75)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

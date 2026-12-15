@@ -33,6 +33,10 @@ var _boss_ring: Dictionary
 var _last_zone := &""
 var _fall_cool := 0.0
 var _was_lift := false
+var _suspended := false ## inside 風鳴りの空殿: the realm waits, hidden
+var _last_area := &"" ## the part of 天原 last stood on
+var _gate: Node3D ## 風鳴りの空殿's gate in the old city
+var _no_monsters := OS.get_cmdline_user_args().has("--no-monsters")
 
 func setup(p_world: Node3D, p_gen: TerrainGen, p_player: Player, walk: Walkability, avoid: Array, dungeon_sites: Array) -> void:
 	world = p_world
@@ -175,7 +179,7 @@ func _build_sky() -> void:
 	sky.build(_origin())
 	var st := state(&"sky")
 	var groups := []
-	for i in SkyLayout.ISLANDS:
+	for i in SkyLayout.ISLANDS + SkyLayout.PADS:
 		var id: StringName = i["id"]
 		var root: Node3D = sky.islands[id]
 		if i.get("shrine", false):
@@ -192,10 +196,11 @@ func _build_sky() -> void:
 		for sp in SkyLayout.monster_spots(i):
 			spots.append({"sp": sp["sp"], "guard": sp["guard"], "at": _origin() + sp["at"], "fence": sp["fence"]})
 		groups.append([id, _origin() + i["at"], spots, SkyLayout.tier(id)])
+	_build_land(groups)
 	spawner = RealmSpawner.new()
 	spawner.name = "RealmMonsters"
 	_content.add_child(spawner)
-	spawner.setup(player, groups)
+	spawner.setup(player, [] if _no_monsters else groups) # --no-monsters: none in the realm either
 	spawner.group_cleared.connect(_on_group_cleared)
 	if not st["chests"].has(&"s7") and _chests.has(&"s7"): # the guardian's chest shows when it falls
 		_chests[&"s7"].visible = false
@@ -211,6 +216,8 @@ func _sky_shrine(id: StringName, root: Node3D) -> void:
 	var gate := SkyParts.exit_gate()
 	var dir := _start_dir(id)
 	gate.position = Vector3(-dir.x, 0, -dir.z) * 6.5 + Vector3(0, SkyRealm.DOME * 0.5, 0)
+	if SkyLayout.island(id).get("pad", false): # on the rim of 天原: beside the shrine, not over the edge
+		gate.position = _pad_local(id, Vector3(dir.z, 0, -dir.x) * 6.0)
 	gate.rotation.y = atan2(dir.x, dir.z)
 	root.add_child(gate)
 	var out := Interactable.make("外へ出る", 2.6, func(): leave())
@@ -219,12 +226,17 @@ func _sky_shrine(id: StringName, root: Node3D) -> void:
 	if &"s9" in state(&"sky")["devices"]:
 		var hop := Interactable.make("ほかの祠へ", 2.4, func(): _next_shrine(id))
 		hop.position = Vector3(dir.z, 0, -dir.x) * 4.5 + Vector3(0, 1.0, 0)
+		if SkyLayout.island(id).get("pad", false):
+			hop.position = _pad_local(id, Vector3(-dir.z, 0, dir.x) * 4.5) + Vector3(0, 1.0, 0)
 		root.add_child(hop)
 		var mark := SkyParts.cyl(root, 0.5, 0.6, 0.25, SkyParts.mat("glow"), hop.position - Vector3(0, 0.85, 0), 10)
 		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## The way on from a shrine (toward the next island), flat.
 func _start_dir(id: StringName) -> Vector3:
+	if SkyLayout.island(id).get("pad", false): # into the land
+		var c: Vector3 = SkyLand.CENTRE - SkyLayout.island(id)["at"]
+		return Vector3(c.x, 0, c.z).normalized()
 	var next: StringName = {&"a1": &"a2", &"b1": &"b2", &"c1": &"c2"}.get(id, &"a2")
 	var d: Vector3 = SkyLayout.island(next)["at"] - SkyLayout.island(id)["at"]
 	d.y = 0.0
@@ -235,7 +247,10 @@ func _place_at_start() -> void:
 		&"sky":
 			var start: StringName = state(&"sky")["start"]
 			var d := _start_dir(start)
-			player.place_at(sky.top(start) + d * 8.5 + Vector3(0, 0.4, 0)) # camera clear of the shrine
+			var at := sky.top(start) + d * 8.5 + Vector3(0, 0.4, 0) # camera clear of the shrine
+			if SkyLayout.island(start).get("pad", false):
+				at = _on_land(at) + Vector3(0, 0.5, 0)
+			player.place_at(at)
 			player.face(atan2(-d.x, -d.z))
 			var rig := world.get_node("CameraRig")
 			rig.global_position = player.global_position
@@ -388,6 +403,10 @@ func _on_boss_killed(b: Node) -> void:
 	world.save_game()
 
 func _on_group_cleared(island: StringName) -> void:
+	var camp_chest := SkyLand.CHESTS.filter(func(c): return c.get("camp", &"") == island)
+	if not camp_chest.is_empty() and _chests.has(camp_chest[0]["id"]) and not _chests[camp_chest[0]["id"]].visible:
+		_chests[camp_chest[0]["id"]].visible = true
+		_toast("キャンプの主を倒した！ 宝箱が現れた")
 	if island == &"s7" and _chests.has(&"s7") and not _chests[&"s7"].visible:
 		_chests[&"s7"].visible = true
 		_toast("主を倒した！ 宝箱が現れた")
@@ -441,6 +460,8 @@ func _open_chest(chest: Node3D, id: StringName, big: bool) -> void:
 # --- every frame inside ----------------------------------------------------------------------------
 
 func _tick_inside(delta: float) -> void:
+	if _suspended:
+		return
 	for id in _rest_t:
 		_rest_t[id] = maxf(float(_rest_t[id]) - delta, 0.0)
 	var p := player.global_position
@@ -456,6 +477,10 @@ func _tick_inside(delta: float) -> void:
 			if k >= 0 and player.glide_boost_t < SkyLayout.RING_BOOST - 0.3:
 				player.glide_boost_t = SkyLayout.RING_BOOST
 				Burst.spawn(world, sky.rings[k]["at"], Color(0.7, 0.95, 1.0), 24)
+		var sp := Powers.has_power(player, &"cloud_step")
+		if sp != sky.step_power:
+			sky.set_step_power(sp)
+		_land_tick(p)
 		var isl := sky.island_at(p)
 		if isl != &"" and isl != _last_zone and player.is_on_floor():
 			progress.add_to(kind, "isles", isl)
@@ -497,6 +522,9 @@ func _safe_on_island(p: Vector3) -> Vector3:
 		if d < best_d:
 			best_d = d
 			best = i["id"]
+	var lp := p - _origin()
+	if SkyLand.contains(lp.x, lp.z, -6.0) and absf(lp.y - SkyLand.height(lp.x, lp.z)) < 12.0:
+		return _origin() + _inside_land(lp)
 	var isl := SkyLayout.island(best)
 	var v: Vector3 = p - (_origin() + isl["at"])
 	var frac := clampf(Vector2(v.x, v.z).length() / float(isl["r"]), 0.0, 0.65)
@@ -522,6 +550,9 @@ func _teardown() -> void:
 	current = {}
 	kind = &""
 	boss = null
+	_suspended = false
+	_last_area = &""
+	_gate = null
 	sky = null
 	spawner = null
 	_boss_ring = {}
@@ -546,9 +577,43 @@ func _teardown() -> void:
 
 ## Dev: stand on island `id` (sky: a5, b1, c1, boss ...).
 func warp(id: StringName) -> void:
-	if kind != &"sky" or SkyLayout.island(id).is_empty():
+	if kind != &"sky":
 		return
-	var to := sky.top(id) + Vector3(0, 0.5, 0)
+	var look := Vector3.INF
+	var to := Vector3.INF
+	match id:
+		SkyLand.ID: # the middle of 天原, looking toward the old city
+			to = _origin() + SkyLand.ground_l(Vector2(-6, -12)) + Vector3(0, 0.5, 0)
+			look = _origin() + SkyLand.ground_l(SkyLand.AREAS[3]["at"])
+		&"gate": # before 風鳴りの空殿's gate
+			to = _gate.to_global(Vector3(0, 0.6, 9.0))
+			look = _gate.global_position + Vector3(0, 3.0, 0)
+		&"float": # under the floating stone
+			var fc := SkyLand.chest(&"m_float")
+			to = _origin() + SkyLand.ground_l(fc["at"] + Vector2(6, 6)) + Vector3(0, 0.5, 0)
+			look = _origin() + SkyLand.chest_at(fc)
+		_:
+			if SkyLayout.island(id).is_empty():
+				var a := SkyLand.AREAS.filter(func(x): return x["id"] == id)
+				if a.is_empty():
+					return
+				to = _origin() + SkyLand.ground_l(a[0]["at"] + Vector2(0, -14)) + Vector3(0, 0.5, 0)
+				look = _origin() + SkyLand.ground_l(a[0]["at"])
+	if to == Vector3.INF:
+		to = sky.top(id) + Vector3(0, 0.5, 0)
+		if SkyLayout.island(id).get("pad", false):
+			to = _on_land(to) + Vector3(0, 0.5, 0)
+			look = _origin() + SkyLand.CENTRE
+	if look != Vector3.INF:
+		var dl := look - to
+		player.place_at(to)
+		player.face(atan2(-dl.x, -dl.z))
+		var rg := world.get_node("CameraRig")
+		rg.global_position = player.global_position
+		rg.yaw = atan2(-dl.x, -dl.z)
+		sky.update(player.global_position, 0.0)
+		spawner.update(player.global_position)
+		return
 	if id == &"boss":
 		to = sky.spot(&"boss", 0.6, -PI * 0.5) + Vector3(0, 0.5, 0)
 	player.place_at(to)
@@ -578,3 +643,128 @@ func dev_done() -> void:
 
 func _toast(t: String) -> void:
 	world.combat_hud.toast(t)
+# --- 天原, the great land ---------------------------------------------------------------------------
+
+## What stands on 天原: its chests (one on the floating stone), finds, monster camps (added to
+## `groups`) and the gate of 風鳴りの空殿.
+func _build_land(groups: Array) -> void:
+	var land := sky.land
+	for c in SkyLand.CHESTS:
+		_land_chest(c)
+	for f in SkyLand.FINDS:
+		_land_find(f)
+	for c in SkyLand.CAMPS:
+		var cv := SkyParts.camp(hash(c["id"]))
+		cv.position = SkyLand.ground_l(c["at"])
+		land.add_child(cv)
+		var spots := []
+		for s in SkyLand.camp_spots(c):
+			spots.append({"sp": s["sp"], "guard": s["guard"], "at": _origin() + s["at"], "fence": s["fence"]})
+		groups.append([c["id"], _origin() + SkyLand.ground_l(c["at"]), spots, SkyLayout.tier(SkyLand.ID)])
+	var g := SkyParts.sky_gate()
+	_gate = g["root"]
+	_gate.name = "SkyDungeonGate"
+	_gate.position = SkyLand.ground_l(SkyLand.GATE) - Vector3(0, 0.1, 0)
+	_gate.rotation.y = SkyLand.GATE_YAW
+	land.add_child(_gate)
+	var out_local: Vector3 = g["out"]
+	var inter := Interactable.make("入る：" + DungeonSites.SKY_NAME, 3.2, func():
+		world.dungeons.enter_sky(_gate.to_global(out_local) + Vector3(0, 0.3, 0)))
+	inter.position = g["door"]
+	_gate.add_child(inter)
+
+## A chest on 天原 (m_float stands on the floating stone; m_ruins shows once its camp falls).
+func _land_chest(c: Dictionary) -> void:
+	var id: StringName = c["id"]
+	var opened: bool = id in state(kind)["chests"]
+	var at := SkyLand.chest_at(c)
+	if c.get("lift", 0.0) > 0.0:
+		var stone := SkyParts.float_stone()
+		stone.position = at
+		sky.land.add_child(stone)
+	var chest := DungeonProps.chest(false, opened)
+	for l in chest.find_children("*", "OmniLight3D", true, false):
+		(l as OmniLight3D).distance_fade_enabled = true
+		(l as OmniLight3D).distance_fade_begin = 40.0
+		(l as OmniLight3D).distance_fade_length = 10.0
+	chest.position = at - Vector3(0, 0.05, 0)
+	chest.rotation.y = float(hash(id) % 100) * 0.06
+	sky.land.add_child(chest)
+	_chests[id] = chest
+	if not opened:
+		chest.add_child(Interactable.make("宝箱を開ける", 2.4, func(): _open_chest(chest, id, false)))
+	if c.has("camp") and not opened:
+		chest.visible = false
+
+func _land_find(f: Dictionary) -> void:
+	var fid: StringName = f["id"]
+	var d := SkyParts.find(fid)
+	var n: Node3D = d["root"]
+	n.position = SkyLand.ground_l(f["at"]) - Vector3(0, 0.05, 0)
+	var l: Vector2 = f["at"]
+	n.rotation.y = -atan2(l.y, l.x) + PI * 0.5
+	sky.land.add_child(n)
+	for s in d["spin"]:
+		sky.add_spin(s[0], s[1])
+	for b in d["bob"]:
+		sky.add_bob(b)
+	if fid in state(&"sky")["finds"]:
+		return
+	var inter := Interactable.make("調べる", 3.4, func(): _examine(fid))
+	inter.position = Vector3(0, 1.0, 0)
+	n.add_child(inter)
+
+## Relative (to the realm) point on the ground of 天原 under `p` (world).
+func _on_land(p: Vector3) -> Vector3:
+	var lp := p - _origin()
+	return _origin() + SkyLand.ground(lp.x, lp.z)
+
+## A point on pad `id`'s ground, `off` from its centre, local to its anchor.
+func _pad_local(id: StringName, off: Vector3) -> Vector3:
+	var at: Vector3 = SkyLayout.island(id)["at"] + off
+	return SkyLand.ground(at.x, at.z) - SkyLayout.island(id)["at"] + Vector3(0, 0.05, 0)
+
+## A safe point on 天原 near relative `lp`: at most 85% of the way out to the rim.
+func _inside_land(lp: Vector3) -> Vector3:
+	var l := SkyLand.local(lp.x, lp.z)
+	var r := SkyLand.radius(atan2(l.y, l.x))
+	if l.length() > r * 0.85:
+		l = l.normalized() * r * 0.85
+	return SkyLand.ground_l(l)
+
+## On 天原: the part's name when it changes, the chronicle the first time, the cloud hint.
+func _land_tick(p: Vector3) -> void:
+	var lp := p - _origin()
+	var area := SkyLand.area_at(lp.x, lp.z) if player.is_on_floor() and sky.island_at(p) == SkyLand.ID else &""
+	if area != &"" and area != _last_area:
+		_last_area = area
+		_last_zone = SkyLand.ID
+		progress.add_to(kind, "isles", SkyLand.ID)
+		hud.announce("%s・%s" % [SkyLand.NAME, SkyLand.area_name(area)])
+		if progress.first(&"land_first"):
+			History.add_milestone("realm_land", "sky")
+			world.combat_hud.banner(SkyLand.NAME, "雲の上の大地。森と草原と丘、そして崩れた空の都が広がっている", RealmData.MAP_COLORS[&"sky"], 5.0)
+	elif area == &"" and sky.island_at(p) != SkyLand.ID:
+		_last_area = &""
+	if sky.step_power and not sky.steps.is_empty():
+		var near: Vector3 = sky.steps[0]["at"]
+		if p.distance_to(near) < 22.0 and progress.first(&"cloud_hint"):
+			_toast("雲踏み：雲の足場に乗れる。少しすると薄れて消えるので、止まらずに渡ろう")
+
+## Inside 風鳴りの空殿 the realm waits, hidden and still; it wakes again on the way out.
+func suspend(on: bool) -> void:
+	if not in_realm():
+		return
+	_suspended = on
+	if _content:
+		_content.visible = not on
+		_content.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+	player.wind_lift = 0.0
+	if on:
+		hud.hide_realm()
+		world.combat_hud.hide_boss()
+	else:
+		hud.show_realm(self)
+		world.env.set_realm(kind)
+		if sky:
+			sky.update(player.global_position, 0.0)
