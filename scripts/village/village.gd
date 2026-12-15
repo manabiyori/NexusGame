@@ -5,11 +5,13 @@ extends Node3D
 
 signal shop_requested(shop: StringName, title: String, greeting: String)
 signal elder_talked
+signal records_requested ## 里の記録所 (world history, 4-2)
 
 const ELDER_NAME := "長老オルド"
 const ELDER_AT := Vector3(3.2, 0, 3.4) ## offset from CENTER, beside the wind pillar
 
 const CENTER := Vector3(0, 0, -8)
+const RECORDS_AT := Vector3(8, 0, 1.0) ## the record office: east of the pillar, facing it
 const CLEAR_RADIUS := 26.0
 ## [shop id, offset from CENTER, sign text, title, keeper colour, awning colour, greeting]
 const STALLS := [
@@ -53,6 +55,7 @@ func build(p_gen: TerrainGen) -> void:
 	for s in STALLS:
 		_stall(s)
 	_elder()
+	_record_office()
 	for a in 6:
 		var p := CENTER + Vector3(cos(a * TAU / 6.0 + 0.3), 0, sin(a * TAU / 6.0 + 0.3)) * 16.0
 		_lamp_post(p)
@@ -346,6 +349,27 @@ func _elder() -> void:
 		elder_talked.emit())
 	talk.position = Vector3(0, 1.0, 0)
 	root.add_child(talk)
+
+## 里の記録所: a roofed notice board where research is started and the chronicle is read.
+func _record_office() -> void:
+	var b := HistoryPieces.record_board()
+	add_child(b)
+	b.position = _ground(CENTER + RECORDS_AT)
+	b.rotation.y = -PI * 0.5 # the front (+Z) faces the pillar
+	var sign := Label3D.new()
+	sign.text = "記録所"
+	sign.font = UiFont.get_font()
+	sign.font_size = 72
+	sign.pixel_size = 0.004
+	sign.modulate = Color(1.0, 0.9, 0.62)
+	sign.position = Vector3(0, 2.55, 0.12)
+	b.add_child(sign)
+	var use := Interactable.make("記録所：研究・世界年代記", 2.4, func(): records_requested.emit())
+	use.position = Vector3(0, 0.2, 1.0)
+	b.add_child(use)
+
+func records_position() -> Vector3:
+	return _ground(CENTER + RECORDS_AT)
 
 ## The vane turns faster as the wind returns (0 = weak, 1 = fully restored).
 func set_wind(k: float) -> void:

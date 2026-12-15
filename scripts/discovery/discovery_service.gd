@@ -40,6 +40,10 @@ func register(id: StringName) -> bool:
 func is_discovered(id: StringName) -> bool:
 	return _found.has(id)
 
+## Unix time of the discovery (0 when unknown or not found). Read only.
+func found_at(id: StringName) -> int:
+	return _found.get(id, 0)
+
 func discovered_ids() -> Array[StringName]:
 	return _order.duplicate()
 

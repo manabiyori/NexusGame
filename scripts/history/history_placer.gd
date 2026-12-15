@@ -75,7 +75,7 @@ static func facility_site(gen: TerrainGen, target: Vector3, places: Dictionary) 
 	var best_key := INF
 	for k in 16:
 		var a := TAU * k / 16.0
-		for r in [10.0, 18.0]:
+		for r in [14.0, 18.0]: # (10-18 m in the design; 10 m stood among the stones of the circle)
 			var p: Vector3 = target + Vector3(cos(a), 0, sin(a)) * r
 			if not spot_ok(gen, p, places, VILLAGE_CLEAR):
 				continue

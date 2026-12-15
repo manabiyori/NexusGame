@@ -16,6 +16,7 @@ InputSetup="*res://scripts/core/input_setup.gd"
 DevCapture="*res://scripts/core/dev_capture.gd"
 DevAutopilot="*res://scripts/core/dev_autopilot.gd"
 Discovery="*res://scripts/discovery/local_discovery_service.gd"
+History="*res://scripts/history/local_history_service.gd"
 
 [display]
 

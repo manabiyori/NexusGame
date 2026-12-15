@@ -8,13 +8,14 @@ var dungeons: DungeonRun
 var _objective: Label
 var _tale: Label
 var _powers: VBoxContainer
+var _research: Label
 
 func _build() -> void:
 	close_action = "journey"
 	panel.offset_left = -500
 	panel.offset_right = 500
-	panel.offset_top = -300
-	panel.offset_bottom = 300
+	panel.offset_top = -340
+	panel.offset_bottom = 340
 	body.add_child(heading("旅の目的"))
 	body.add_child(rule())
 	_objective = label("", 24, GOLD)
@@ -29,6 +30,11 @@ func _build() -> void:
 	_powers = VBoxContainer.new()
 	_powers.add_theme_constant_override("separation", 8)
 	body.add_child(_powers)
+	body.add_child(rule())
+	body.add_child(label("いまの研究", 20, GOLD))
+	_research = label("", 17, INK)
+	_research.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(_research)
 
 func _process(delta: float) -> void:
 	super(delta)
@@ -37,6 +43,7 @@ func _process(delta: float) -> void:
 		open()
 
 func _refresh() -> void:
+	_research.text = research_lines()
 	var n := combat.powers.count()
 	_objective.text = "▶ " + story.objective(n)
 	var next := Story.next_site(combat.powers.owned)
@@ -64,3 +71,31 @@ func _refresh() -> void:
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(desc)
+
+## "◆ 欠けた石板　あと 3:20" for the player's research (at most 2), the explorers' in small
+## words, and the route that is closest to opening (without naming what is missing).
+static func research_lines() -> String:
+	var lines: Array[String] = []
+	var npcs: Array[String] = []
+	for r in History.studies_running():
+		var left: float = r["ready_t"] - History.now()
+		if r["actor"]["kind"] == "player":
+			lines.append("◆ %s　あと %s" % [HistoryData.name_of(r["subject"]), HistoryData.mmss(left)])
+		else:
+			npcs.append("%s：%s（あと %s）" % [r["actor"]["name"], HistoryData.name_of(r["subject"]), HistoryData.about_min(left)])
+	if lines.is_empty():
+		lines.append("◇ 研究はしていない（里の記録所、または現地で）")
+	if not npcs.is_empty():
+		lines.append("　" + "　".join(npcs))
+	var best := {}
+	var best_n := 99
+	for r in HistoryData.ROUTES:
+		if History.route_info(r["id"])["open"]:
+			continue
+		var n := History.routes_missing_keys(r["id"]).size()
+		if n < best_n:
+			best_n = n
+			best = r
+	if not best.is_empty():
+		lines.append("次に開きそうな道：%s — %s" % [best["name"], "まもなく開く" if best_n == 0 else "あと %d つの知識で開く" % best_n])
+	return "\n".join(lines)

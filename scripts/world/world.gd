@@ -1,6 +1,7 @@
 extends Node3D
 ## World root: builds the Primeval Forest from the fixed seed, restores the save, autosaves.
-## Dev args: --study=explore:5,tech:3, --tools=lamp,scope,bearing, --frags=frag_01,..., --open=studies[:tech], --look=female:hair:color, --skip-title, --no-monsters, --give=id:n,..., --place=x,z,tx,tz, --trace=<path>, --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
+## Dev args: --history-skip=<sec>, --solve=<ids>, --found=<ids>, --history-walk=<routes|all>, --npc-off, --npc-fast, --open=chronicle|research|journey,
+## --study=explore:5,tech:3, --tools=lamp,scope,bearing, --frags=frag_01,..., --open=studies[:tech], --look=female:hair:color, --skip-title, --no-monsters, --give=id:n,..., --place=x,z,tx,tz, --trace=<path>, --cam= / --camrel= debug camera, --teleport-to=<id>, --reset-save, --time=<0..1>
 
 const AUTOSAVE_SEC := 60.0
 
@@ -25,7 +26,13 @@ var horse: Horse ## the elder's horse, once given
 var study_menu: StudyMenu
 var study_notifier: StudyNotifier
 var tools: FieldTools
+var history_world: HistoryWorld
+var explorers := ExplorerSim.new()
+var research_menu: ResearchMenu
 var _clock := 0.0
+## World-history notices waiting for a quiet moment: [kind ("toast"/"banner"), text, sub]
+var _history_queue: Array = []
+var _history_toast_gap := 0.0
 
 @onready var player: Player = $Player
 @onready var env: EnvironmentController = $WorldEnvironment
@@ -67,6 +74,7 @@ func _ready() -> void:
 	add_child(story)
 	story.setup(self)
 	_restore(args)
+	_restore_history(args)
 	$Discoveries.found.connect(_on_discovered)
 	$PauseMenu.save_requested.connect(save_game)
 	$PauseMenu.quality_changed.connect(_on_quality_changed)
@@ -163,11 +171,12 @@ func _build_adventure() -> void:
 	build.campfire_used.connect(_on_campfire)
 	build.base_changed.connect(_on_base_changed)
 	_build_studies()
+	_build_history()
 	$WorldMap.places = func():
 		var out := [[Village.CENTER, "風見の里", Color(1.0, 0.85, 0.5)]] + dungeons.map_places()
 		if build.base_pos() != Vector3.INF:
 			out.append([build.base_pos(), "拠点", Color(1.0, 0.55, 0.3)])
-		return out
+		return out + history_world.map_places()
 
 ## The five studies (L), their level-up banners and the tools made with 技術.
 func _build_studies() -> void:
@@ -224,7 +233,7 @@ func _on_crafted(t: StringName) -> void:
 
 func _on_study_level(id: StringName, _from: int, _to: int) -> void:
 	if id == &"build":
-		_refresh_safe_zones() # 拠点の守り: the ward grows at once
+		_rebuild_safe_zones() # 拠点の守り: the ward grows at once
 
 ## Undiscovered things and unfound entrances, for the far-seeing tube.
 func _spot_targets() -> Array:
@@ -255,6 +264,7 @@ func _on_discovered(def: DiscoveryDef, _at: Vector3) -> void:
 	if frag != &"":
 		found_fragment(frag)
 	tools.on_registered(def.id)
+	History.record_found(def.id)
 	save_game()
 
 ## An inscription fragment turned up (a ruin, a deepest chest): archaeology +40 the first time.
@@ -279,14 +289,20 @@ func _say_fragment(f: Dictionary) -> void:
 		return
 	story.dialogue.say("碑文　第%d片「%s」" % [f["no"], f["title"]], [f["text"]])
 
-func _refresh_safe_zones() -> void:
-	monsters.safe_zones = MonsterSpawner.zones_with_base(build.base_pos(), player.combat.studies.base_safe_radius())
+## Every place where no monster appears: the village, the base campfire (its ward grows with
+## 建築) and the rest huts of the world history. Everything that changes a zone calls this.
+func _rebuild_safe_zones() -> void:
+	var zones := MonsterSpawner.zones_with_base(build.base_pos(), player.combat.studies.base_safe_radius())
+	if history_world:
+		zones += history_world.rest_zones()
+	monsters.safe_zones = zones
 
 func _on_base_changed(pos: Vector3) -> void:
-	_refresh_safe_zones()
+	_rebuild_safe_zones()
 	if pos != Vector3.INF:
 		if build.active: # placed just now (not loaded from the save)
 			combat_hud.toast("拠点ができた。倒れてもここで目覚める")
+			History.add_milestone("base", "")
 
 func _on_bed() -> void:
 	player.combat.stats.heal(player.combat.stats.max_hp())
@@ -385,7 +401,7 @@ func _restore(args: PackedStringArray) -> void:
 		player.combat.studies.from_dict({})
 		if Discovery.extra.has("state"): # a save from before the studies
 			_migrate_studies()
-	_refresh_safe_zones()
+	_rebuild_safe_zones()
 	var look_d = Discovery.extra.get("look")
 	for a in args:
 		if a.begins_with("--look="): # dev: --look=female:hair:color
@@ -409,6 +425,7 @@ func save_game() -> void:
 	Discovery.extra["hero"] = {"stats": player.combat.stats.to_dict(), "inv": player.combat.inv.to_dict(), "skills": player.combat.skills.to_dict(), "powers": player.combat.powers.to_dict()}
 	Discovery.extra["build"] = build.to_data()
 	Discovery.extra["studies"] = player.combat.studies.to_dict()
+	Discovery.extra["history"] = History.to_dict()
 	Discovery.extra["story"] = story.to_dict()
 	if horse:
 		Discovery.extra["horse"] = horse.to_dict()
@@ -449,6 +466,214 @@ func _migrate_studies() -> void:
 	if any:
 		study_notifier.push("これまでの旅が学問になった", "　".join(parts) + "\n［L］学問帳で確かめる", Color(1.0, 0.9, 0.6), 7.0)
 
+# --- world history (4-2) ------------------------------------------------------------------
+
+## The history on the ground, the research screen, the record office and the notices.
+func _build_history() -> void:
+	var positions := {}
+	for d in $Discoveries.discoverables():
+		positions[d.def.id] = d.world_pos
+	history_world = HistoryWorld.new()
+	history_world.name = "HistoryWorld"
+	add_child(history_world)
+	history_world.setup(gen, player, {"positions": positions, "sites": dungeons.sites})
+	history_world.toast = combat_hud.toast
+	history_world.in_dungeon = dungeons.in_dungeon
+	history_world.changed.connect(_rebuild_safe_zones)
+	history_world.research_requested.connect(open_research)
+	history_world.chronicle_requested.connect(func(): if not UiState.any_open(): $Journal.open_chronicle())
+	history_world.rested.connect(_on_history_rest)
+	research_menu = ResearchMenu.new()
+	research_menu.name = "ResearchMenu"
+	research_menu.combat = player.combat
+	research_menu.context = _research_ctx
+	research_menu.toast = func(t: String): _history_queue.append(["toast", t, ""])
+	add_child(research_menu)
+	research_menu.closed.connect(save_game)
+	research_menu.started.connect(func(_id): save_game())
+	research_menu.chronicle_requested.connect(func():
+		research_menu.close()
+		$Journal.open_chronicle())
+	village.records_requested.connect(func(): open_research(&"office"))
+	player.combat.studies.species_star_up.connect(func(sp: StringName, star: int):
+		if star == 1:
+			History.record_found(sp))
+	dungeons.power_gained.connect(func(pw: StringName):
+		for o in Story.ORDER:
+			if o[1] == pw:
+				History.add_milestone("boss", String(o[0])))
+
+## Loads the history from the save (or starts it: a new game or a save from before 4-2).
+func _restore_history(args: PackedStringArray) -> void:
+	var hd = Discovery.extra.get("history")
+	var used := false
+	if hd != null:
+		used = History.from_dict(hd)
+		if not used and hd is Dictionary and not hd.is_empty():
+			Discovery.extra["history_unused"] = hd # another world's history: kept, not used
+	else:
+		History.from_dict({"world": GameConfig.NEXUS_SEED})
+	var added := 0
+	if History.records().is_empty():
+		var found := []
+		for id in Discovery.discovered_ids():
+			found.append([id, Discovery.found_at(id)])
+		for sp in StudyData.SPECIES:
+			if player.combat.studies.species_stars(sp) >= 1:
+				found.append([sp, 0])
+		added = History.backfill(found)
+		if added > 0:
+			_history_queue.append(["toast", "これまでの発見が年代記に載った", ""])
+	history_world.refresh(true)
+	_rebuild_safe_zones()
+	History.recorded.connect(_on_history_recorded)
+	History.stage_changed.connect(_on_history_stage)
+	History.route_opened.connect(_on_route_opened)
+	History.facility_built.connect(_on_facility_built)
+	_history_dev_args(args)
+
+func _levels() -> Dictionary:
+	var st := player.combat.studies
+	var out := {}
+	for id in StudyData.ids():
+		out[id] = st.level(id)
+	return out
+
+func _research_ctx() -> Dictionary:
+	return {"levels": _levels(), "items": player.combat.inv.items, "in_dungeon": dungeons.in_dungeon()}
+
+func _explorer_ctx() -> Dictionary:
+	var positions := {}
+	for d in $Discoveries.discoverables():
+		positions[d.def.id] = d.world_pos
+	return {"talked_elder": story.story.talked_elder, "discovered": Discovery.discovered_ids(), "positions": positions,
+		"levels": _levels(), "items": player.combat.inv.items, "player_pos": player.global_position,
+		"route_ends": history_world.route_ends()}
+
+## Opens the research screen at a place (&"office", &"lab", or &"site" with the subject there).
+func open_research(where: StringName, near: StringName = &"") -> void:
+	if UiState.any_open() or not player.input_enabled or player.combat.stats.is_dead():
+		return
+	if dungeons.in_dungeon():
+		combat_hud.toast("ダンジョンの中では研究できない")
+		return
+	research_menu.open_at(where, near)
+
+func _history_process(delta: float) -> void:
+	History.advance(delta)
+	if History.now() >= float(History.npc["next_tick"]):
+		explorers.tick(History, _explorer_ctx())
+	_history_toast_gap -= delta
+	if _history_queue.is_empty() or _history_busy():
+		return
+	var n: Array = _history_queue[0]
+	if n[0] == "toast":
+		if _history_toast_gap > 0.0:
+			return
+		_history_toast_gap = 1.2
+		combat_hud.toast(n[1])
+	else:
+		study_notifier.push(n[1], n[2], Color(1.0, 0.9, 0.6))
+	_history_queue.pop_front()
+
+## Notices wait in dungeons, boss fights, conversations and fades.
+func _history_busy() -> bool:
+	return dungeons.in_dungeon() or combat_hud.boss_shown() or combat_hud.fading() or story.dialogue.is_open()
+
+func _on_history_recorded(rec: Dictionary) -> void:
+	var who: String = rec["actor"]["name"]
+	var subject := StringName(rec["subject"])
+	match rec["kind"]:
+		"study_start":
+			if rec["actor"]["kind"] == "npc":
+				_history_queue.append(["toast", "%sが%sの解明に取りかかった（あと %s）" % [who, HistoryData.name_of(subject), HistoryData.about_min(rec["data"]["ready_t"] - History.now())], ""])
+		"study_yield":
+			_history_queue.append(["toast", "%sは%sの研究をあなたに譲った" % [who, HistoryData.name_of(subject)], ""])
+		"route_walked":
+			if rec["actor"]["kind"] == "player":
+				player.combat.studies.add_xp(&"explore", HistoryData.WALK_XP)
+				_history_queue.append(["toast", "%sを通り抜けた。まもなく何かができる" % HistoryData.name_of(subject), ""])
+	if rec["actor"]["kind"] == "player" and not in_title:
+		save_game()
+
+func _on_history_stage(subject: StringName, stage: int, _rec: Dictionary) -> void:
+	if stage != 3:
+		return
+	var s := HistoryData.subject(subject)
+	var info := History.subject_info(subject)
+	if info["solver"] == History.me()["id"]:
+		player.combat.studies.add_xp(s["study"], HistoryData.PLAYER_XP)
+		_history_queue.append(["banner", "%sを解明した" % HistoryData.name_of(subject), s["learned"] + "\n世界図鑑に登録された"])
+	else:
+		player.combat.studies.add_xp(s["study"], HistoryData.READ_XP)
+		_history_queue.append(["toast", "%sが%sを解明した。世界図鑑に登録された" % [info["solver_name"], HistoryData.name_of(subject)], ""])
+
+func _on_route_opened(route: StringName, variant: String) -> void:
+	var r := HistoryData.route(route)
+	_history_queue.append(["banner", "新しい道が開いた：%s" % r["name"], "川に橋がかかる" if variant == "bridge" else "里の外れに道しるべが立つ"])
+
+func _on_facility_built(route: StringName, facility: String) -> void:
+	var r := HistoryData.route(route)
+	if facility == "lab":
+		player.combat.studies.add_xp(&"tech", HistoryData.LAB_XP)
+	_history_queue.append(["banner", "%sができた" % r["facility_name"], HistoryData.FACILITY_LINES.get(facility, "")])
+	save_game()
+
+func _on_history_rest(route: StringName) -> void:
+	var wait := History.rest_wait(route)
+	if wait > 0.0:
+		combat_hud.toast("まだ休めない（あと %s）" % HistoryData.mmss(wait))
+		return
+	if not History.use_rest(route):
+		return
+	player.play_oneshot("Interact", 3.0)
+	player.combat.stats.heal(player.combat.stats.max_hp())
+	player.stamina.value = player.stamina.max
+	combat_hud.toast("%sで体を休めた。HPとスタミナが回復した" % HistoryData.route(route)["facility_name"])
+	save_game()
+
+## Dev: --found=ids, --solve=ids, --history-skip=sec, --history-walk=all|routes, --npc-off, --npc-fast
+## (in the order given).
+func _history_dev_args(args: PackedStringArray) -> void:
+	for a in args:
+		if a == "--story-done": # dev: the opening was told and the elder was met
+			story.story.intro_seen = true
+			story.story.talked_elder = true
+		elif a == "--npc-off":
+			explorers.enabled = false
+		elif a == "--npc-fast":
+			explorers.period = 5.0
+			explorers.chance_override = 1.0
+			explorers.ignore_start = true
+			History.npc["next_tick"] = History.now() + 5.0
+		elif a.begins_with("--found="):
+			for id in a.substr(8).split(","):
+				if Discovery.register(StringName(id)):
+					for d in $Discoveries.discoverables():
+						if d.def.id == StringName(id):
+							d.mark_found()
+				History.record_found(StringName(id))
+		elif a.begins_with("--solve="):
+			for id in a.substr(8).split(","):
+				var sid := StringName(id)
+				Discovery.register(sid)
+				History.record_found(sid)
+				if History.start_study(sid, {}, 0.0)["ok"]:
+					History.advance(0.01)
+		elif a.begins_with("--history-skip="):
+			var left := a.substr(15).to_float()
+			while left > 0.0:
+				History.advance(minf(left, 5.0))
+				explorers.tick(History, _explorer_ctx())
+				left -= 5.0
+			print("[history] clock %.0f s, %d records" % [History.now(), History.records().size()])
+		elif a.begins_with("--history-walk="):
+			var which := a.substr(15)
+			for id in HistoryData.route_ids():
+				if which == "all" or String(id) in which.split(","):
+					History.record_walked(id)
+	history_world.refresh(true)
+
 ## False until the player has chosen a look (new game, or a save from before phase 3).
 func has_look() -> bool:
 	return Discovery.extra.has("look") or _look_chosen
@@ -478,6 +703,8 @@ func _process(delta: float) -> void:
 	if not in_title and Input.is_action_just_pressed("call_horse") and player.input_enabled and not UiState.any_open():
 		_call_horse()
 	_clock += delta
+	if not in_title:
+		_history_process(delta)
 	_autosave += delta
 	if _autosave >= AUTOSAVE_SEC:
 		_autosave = 0.0
@@ -534,13 +761,21 @@ func _dev_args(args: PackedStringArray) -> void:
 			get_tree().create_timer(6.0).timeout.connect(func():
 				if which == "skills":
 					skill_menu.open()
+				elif which == "chronicle":
+					$Journal.open_chronicle()
+				elif which == "journal":
+					$Journal.toggle()
+				elif which == "research":
+					research_menu.open_at(&"office")
+				elif which == "journey":
+					story.journey.open()
 				elif which.begins_with("studies"): # --open=studies:tech
 					study_menu.open_on(StringName(which.get_slice(":", 1)) if which.contains(":") else &"explore"))
 		elif a.begins_with("--study="): # dev: --study=explore:5,tech:3 (silently, at the start of that level)
 			for part in a.substr(8).split(","):
 				var kv := part.split(":")
 				player.combat.studies.set_level(StringName(kv[0]), kv[1].to_int() if kv.size() > 1 else 1)
-			_refresh_safe_zones()
+			_rebuild_safe_zones()
 		elif a.begins_with("--tools="): # dev: --tools=scope,lamp (the first one is chosen)
 			var st := player.combat.studies
 			var list := a.substr(8).split(",")

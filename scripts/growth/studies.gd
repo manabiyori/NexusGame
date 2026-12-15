@@ -6,6 +6,8 @@ extends RefCounted
 
 signal leveled_up(id: StringName, from: int, to: int)
 signal changed
+## A species earned a star (star 1 = first defeated: the world history's "found").
+signal species_star_up(id: StringName, star: int)
 
 ## One knob for every experience gain (tuned after play-testing).
 static var XP_SCALE := 1.0
@@ -231,6 +233,7 @@ func on_kill(species: StringName, dropped: bool) -> int:
 	var after := species_stars(species)
 	for i in range(before, after):
 		add_xp(&"biology", StudyData.STAR_XP[i])
+		species_star_up.emit(species, i + 1)
 	return after if after > before else 0
 
 func on_boss_first(site_id: StringName) -> bool:
