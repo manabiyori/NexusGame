@@ -38,6 +38,11 @@ func _hide(names: PackedStringArray) -> void:
 		if n == "shadow":
 			for l in ["Sun", "Moon"]:
 				w.get_node(l).shadow_enabled = false
+		elif n.begins_with("vegshadow:"):
+			var veg = w.get_node("Vegetation")
+			for i in veg._instances.size():
+				if str(veg._kinds[i]) == n.substr(10):
+					veg._instances[i].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif n.begins_with("veg:"):
 			var veg = w.get_node("Vegetation")
 			for i in veg._instances.size():
