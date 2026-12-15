@@ -11,7 +11,7 @@ const BASE := {
 		"drop": &"glow_spore", "drop_chance": 0.4, "speed": 1.6, "notice": 15.0, "attack_range": 10.0, "windup": 1.0, "recover": 2.6, "ranged": true},
 	# 4-4: comes at night to the lights of a region full of 胞子灯 (EcoData; not a camp species)
 	&"evemoth": {"name": "宵蛾", "hp": 18, "attack": 8, "defense": 0, "xp": 9, "coins": Vector2i(5, 9),
-		"drop": &"moth_dust", "drop_chance": 0.45, "speed": 4.6, "notice": 14.0, "attack_range": 2.2, "windup": 0.5, "recover": 1.0},
+		"drop": &"moth_dust", "drop_chance": 0.45, "speed": 4.6, "notice": 14.0, "attack_range": 3.0, "windup": 0.5, "recover": 1.0},
 	# deep places only (dungeons)
 	&"duskwing": {"name": "影羽", "hp": 26, "attack": 11, "defense": 1, "xp": 12, "coins": Vector2i(6, 10),
 		"drop": &"dusk_feather", "drop_chance": 0.4, "speed": 5.4, "notice": 16.0, "attack_range": 2.6, "windup": 0.6, "recover": 1.1, "charge": true},

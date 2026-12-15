@@ -136,7 +136,7 @@ func _refresh() -> void:
 		for k in ["normal", "hover", "pressed", "focus"]:
 			c.add_theme_stylebox_override(k, sb)
 		var tag := "里" if r == EcoData.region(Village.CENTER.x, Village.CENTER.z) else ("拠" if r == home else "")
-		c.text = (marks(st, r, _sp, deep) if seen else "？") + tag
+		c.text = (marks(st, r, _sp, deep) + tag) if seen else (tag if tag != "" else "？") # a place name replaces the fog mark
 		c.add_theme_color_override("font_color", GOLD if deep and seen and st.nushi_ready(r, _sp) else (INK if seen else DIM))
 		c.add_theme_color_override("font_hover_color", c.get_theme_color("font_color"))
 		c.add_theme_color_override("font_pressed_color", c.get_theme_color("font_color"))

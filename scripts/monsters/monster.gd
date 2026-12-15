@@ -190,7 +190,7 @@ func _die() -> void:
 	var st := c.studies
 	var drop: StringName = spec.drop if randf() < spec.drop_chance + st.drop_bonus(spec.id) else &""
 	c.grant(spec.xp, coins, drop)
-	if drop != &"" and randf() < st.extra_drop_chance(): # 解体の心得
+	if drop != &"" and not spec.nushi and randf() < st.extra_drop_chance(): # 解体の心得 (a 主 gives its fixed 3)
 		c.inv.add(drop)
 		c.inv.changed.emit()
 		c.reward.emit("解体の心得：もう1つ手に入れた")
