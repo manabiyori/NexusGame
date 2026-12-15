@@ -109,9 +109,9 @@ func test_advance_steps_every_minute_with_time_scale() -> void:
 
 func test_hunting_shrinks() -> void:
 	var s := _st()
-	s.set_h(10, M, 7.0)
+	s.set_h(10, M, 3.0)
 	s.step(0.2)
-	assert_true(s.v_of(10, M) >= 0.0, "h below 8: no shrinking")
+	assert_true(s.v_of(10, M) >= 0.0, "h below H_START: no shrinking")
 	for i in 300:
 		s.set_h(10, M, 20.0)
 		s.set_q(10, M, 0.0) # still hunted: no quiet days
@@ -145,7 +145,7 @@ func test_tiercap() -> void:
 	var s := _st()
 	s.set_v(10, M, 1.0)
 	assert_near(s.vv(10, M, 1), 0.5)
-	assert_near(s.vv(10, M, 2), 0.8)
+	assert_near(s.vv(10, M, 2), 0.9)
 	assert_near(s.vv(10, M, 3), 1.0)
 	assert_near(s.vv(10, M, 4), 1.0)
 

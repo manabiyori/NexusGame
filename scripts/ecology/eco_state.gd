@@ -119,7 +119,7 @@ func step(days: float) -> void:
 			h[i] = h[i] * pow(EcoData.H_DECAY, days)
 			q[i] = minf(q[i] + days, EcoData.Q_MAX)
 			var up := clampf((q[i] - 2.0) / 3.0, 0.0, 1.0) * (1.0 if p[i] >= 0.9 else 0.5)
-			var down := clampf((h[i] - 8.0) / 8.0, 0.0, 1.0)
+			var down := clampf((h[i] - EcoData.H_START) / (EcoData.H_FULL - EcoData.H_START), 0.0, 1.0)
 			if up > 0.0 or down > 0.0:
 				v[i] = clampf(v[i] + (EcoData.V_UP * up - EcoData.V_DOWN * down) * days, -1.0, 1.0)
 			else:
