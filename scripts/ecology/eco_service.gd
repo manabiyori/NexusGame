@@ -81,7 +81,8 @@ func _process(delta: float) -> void:
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = 0.5
-		_look()
+		if player.realm == &"": # 4-5: a far realm is no region of the map (the clock still runs)
+			_look()
 	_gap -= delta
 	if not _queue.is_empty() and _gap <= 0.0 and not _busy():
 		hud.toast(_queue.pop_front())

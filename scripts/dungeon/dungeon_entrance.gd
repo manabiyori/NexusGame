@@ -28,7 +28,9 @@ func build(s: Dictionary, gen: TerrainGen, on_enter: Callable) -> void:
 			var g2 := _ground_span(gen, p, 3.6)
 			base = maxf(g2.x + LEDGE_HEIGHT + 1.3, g2.y + LEDGE_HEIGHT - 0.4)
 			_pillar(base, g2.x - 1.0, 3.6, false)
-	if s["big"]:
+	if s.get("realm", false):
+		_realm_gate(base, s["kind"])
+	elif s["big"]:
 		_big_gate(base, s["biome"])
 	else:
 		_small_door(base)
@@ -134,6 +136,104 @@ func _big_gate(base: float, biome: StringName) -> void:
 		BuildPieces._flame(t, Vector3(x, base + 3.2, 0.9), 1.0, 2.0, 12.0)
 		_fade_lights(t)
 	_door_at = Vector3(0, base, 0)
+
+## 4-5: a far realm's gate. 風の環: a 7 m stone ring standing on the ledge, a pale swirl
+## turning inside it and a column of pale blue light. (4-6 / 4-7 add the other two.)
+var _swirl: Node3D
+
+func _realm_gate(base: float, kind: StringName) -> void:
+	var stone := BuildPieces.mat(&"stone")
+	var body := StaticBody3D.new()
+	add_child(body)
+	_block(body, Vector3(5.6, 0.5, 2.6), stone, Vector3(0, base + 0.05, 0), 0.0)
+	for x in [-2.9, 2.9]:
+		_block(body, Vector3(0.9, 1.4, 1.2), stone, Vector3(x, base + 0.9, 0), 0.0)
+	var col: Color = RealmData.MAP_COLORS.get(kind, Color(0.7, 0.9, 1.0))
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 3.05
+	tm.outer_radius = 3.5
+	tm.rings = 40
+	tm.ring_segments = 10
+	ring.mesh = tm
+	var rm := StandardMaterial3D.new()
+	rm.albedo_color = Color(0.86, 0.88, 0.9)
+	rm.roughness = 0.8
+	rm.emission_enabled = true
+	rm.emission = col
+	rm.emission_energy_multiplier = 0.35
+	ring.material_override = rm
+	ring.rotation.x = PI * 0.5
+	ring.position = Vector3(0, base + 3.85, 0)
+	add_child(ring)
+	for i in 8: # sky crystals set into the ring
+		var a := TAU * i / 8.0
+		var sp := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(0.35, 0.8, 0.35)
+		sp.mesh = pm
+		var cm := StandardMaterial3D.new()
+		cm.albedo_color = col
+		cm.emission_enabled = true
+		cm.emission = col
+		cm.emission_energy_multiplier = 1.6
+		sp.material_override = cm
+		sp.position = Vector3(cos(a) * 3.55, base + 3.85 + sin(a) * 3.55, 0)
+		sp.rotation.z = a - PI * 0.5
+		add_child(sp)
+	_swirl = Node3D.new()
+	_swirl.position = Vector3(0, base + 3.85, 0)
+	add_child(_swirl)
+	var disk := MeshInstance3D.new()
+	var dm := CylinderMesh.new()
+	dm.top_radius = 3.05
+	dm.bottom_radius = 3.05
+	dm.height = 0.04
+	dm.radial_segments = 32
+	disk.mesh = dm
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.albedo_color = Color(col.lightened(0.3), 0.35)
+	sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	disk.material_override = sm
+	disk.rotation.x = PI * 0.5
+	disk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_swirl.add_child(disk)
+	for k in 3: # swirling arms of light
+		var arm := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(2.8, 0.18, 0.06)
+		arm.mesh = bm
+		var am := StandardMaterial3D.new()
+		am.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		am.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		am.albedo_color = Color(1, 1, 1, 0.5)
+		arm.material_override = am
+		arm.rotation.z = TAU * k / 3.0
+		arm.position = Vector3(cos(TAU * k / 3.0) * 1.2, sin(TAU * k / 3.0) * 1.2, 0.04)
+		arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_swirl.add_child(arm)
+	var beam := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.6
+	cyl.bottom_radius = 0.9
+	cyl.height = 40.0
+	beam.mesh = cyl
+	var beam_mat := StandardMaterial3D.new()
+	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	beam_mat.albedo_color = Color(col, 0.16)
+	beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	beam.material_override = beam_mat
+	beam.position = Vector3(0, base + 28.0, 0)
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(beam)
+	_door_at = Vector3(0, base, 0)
+
+func _process(delta: float) -> void:
+	if _swirl and _swirl.is_visible_in_tree():
+		_swirl.rotation.z += delta * 0.8
 
 ## A sheer rock with the door on top. `sheer` = too steep to climb without 根渡り.
 ## (lowest, highest) ground around a pillar of radius `r`, relative to the site height.

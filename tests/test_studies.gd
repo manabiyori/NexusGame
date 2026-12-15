@@ -198,8 +198,8 @@ func test_unlock_table_shape() -> void:
 
 func test_base_unlocks_are_in_use() -> void:
 	var used := [&"pen_hut", &"ecosystem", &"rare_eye", &"obs_tower", &"transfer_stone", &"study_desk",
-		&"device_parts", &"free_place", &"storage_list", &"big_devices"]
-	var still := [&"sky_map", &"area_tools", &"forgotten_gate", &"ancient_devices", &"deep_city"]
+		&"device_parts", &"free_place", &"storage_list", &"big_devices", &"sky_map", &"ancient_devices"] # 4-5 uses the last two
+	var still := [&"area_tools", &"forgotten_gate", &"deep_city"]
 	for id in StudyData.UNLOCKS:
 		for row in StudyData.UNLOCKS[id]:
 			if row[1] in used:
@@ -394,7 +394,7 @@ func test_scoped_once() -> void:
 # --- fragments ------------------------------------------------------------------
 
 func test_fragment_data() -> void:
-	assert_eq(StudyData.FRAGMENTS.size(), 10)
+	assert_eq(StudyData.FRAGMENTS.size(), 16) # 4-5: 第11〜16片 (the far realms)
 	var ids := {}
 	var sources := {}
 	for i in StudyData.FRAGMENTS.size():
@@ -425,6 +425,11 @@ func test_fragment_sources_exist() -> void:
 			&"gated":
 				assert_true(src["needs"] in gated, String(src["needs"]))
 				assert_eq(Studies.fragment_for_chest({"big": false, "id": &"small_9", "needs": src["needs"]}), f["id"])
+			&"realm":
+				assert_true(src["id"] in [&"sky_ring_dais", &"deep_waterclock", &"realm_sky", &"realm_deep", &"city_archive", &"P2"], String(src["id"]))
+				assert_eq(Studies.fragment_for_realm(src["id"]), f["id"])
+			_:
+				assert_true(false, "unknown source type %s" % src["type"])
 	assert_eq(Studies.fragment_for_chest({"big": false, "id": &"small_1", "needs": &""}), &"")
 	assert_eq(Studies.fragment_for_discovery(&"giant_tree"), &"")
 	svc.free()
@@ -460,7 +465,8 @@ func test_banner_text() -> void:
 	var b2 := s.banner_for(&"explore", 3, 5)
 	assert_eq(b2["title"], "探索 Lv3 → 5")
 	assert_true(b2["sub"].contains("足跡の勘") and b2["sub"].contains("観測塔が作れるようになった"))
-	assert_true(s.banner_for(&"explore", 9, 10)["sub"].contains("（まだ作れない）"), "sky_map is still record only")
+	assert_true(not s.banner_for(&"explore", 9, 10)["sub"].contains("（まだ作れない）"), "sky_map is used in 4-5")
+	assert_true(s.banner_for(&"tech", 8, 9)["sub"].contains("（まだ作れない）"), "area_tools is still record only")
 	s.frags = [&"frag_03"]
 	assert_true(s.banner_for(&"archaeo", 1, 2)["sub"].contains("碑文 第3片が読めるようになった"))
 

@@ -26,7 +26,7 @@ const UNLOCKS := {
 		[7, &"unknown_marks", "地図の「？」", "晴れた場所にある未発見のものが、地図に「？」で出る", false],
 		[8, &"reveal_2", "見渡す力 II", "地図が晴れる範囲が 56m に広がる", false],
 		[9, &"reach", "発見の手", "「調べる」が 4.5m 先まで届く", false],
-		[10, &"sky_map", "空の地図欄", "新しい地の地図の知識", true],
+		[10, &"sky_map", "空の地図欄", "領域の地図に、まだ行っていない島と上昇気流が出る", false],
 	],
 	&"biology": [
 		[2, &"herb_1", "薬草の知識 I", "癒し草・森の霊薬の回復量 +15%", false],
@@ -69,7 +69,7 @@ const UNLOCKS := {
 		[6, &"relic_eye", "遺物の目利き", "遺跡を調べると晶貨 40 を見つける", false],
 		[7, &"appraise_2", "宝箱の鑑定 II", "宝箱の晶貨 +50%", false],
 		[8, &"guardian_2", "守り手の理 II", "主への与ダメージ +10%", false],
-		[9, &"ancient_devices", "古代の装置", "風と水の古代装置の知識", true],
+		[9, &"ancient_devices", "古代の装置", "古代の装置が動かせる（浮遊大陸の風の柱）", false],
 		[10, &"deep_city", "都の最奥", "古代都市の最奥の知識", true],
 	],
 }
@@ -86,7 +86,8 @@ const TOOLS := {
 }
 
 ## Species (biology) in the order shown in the study book.
-const SPECIES := [&"mossling", &"thornback", &"sporelamp", &"evemoth", &"duskwing", &"shellcrab", &"wisp"]
+const SPECIES := [&"mossling", &"thornback", &"sporelamp", &"evemoth", &"duskwing", &"shellcrab", &"wisp",
+	&"cloudpuff", &"galewing", &"isletortoise"]
 ## Kills for each star, and the experience each star gives (once per species).
 const STAR_KILLS := [1, 10, 30]
 const STAR_XP := [10.0, 15.0, 25.0]
@@ -113,9 +114,23 @@ const FRAGMENTS := [
 		"text": "石に刻むのは、残すためではない。読まれるためだ。読む者がいるかぎり、忘却は終わりではない。"},
 	{"no": 10, "id": &"frag_10", "title": "最後の言葉", "need_lv": 6, "source": {"type": &"big", "id": &"big_highland"},
 		"text": "これを読む者へ。柱を回し、風を返してほしい。そして、名を持たぬ都に、もう一度、名をつけてやってほしい。"},
+	# 4-5〜4-7: the three far realms answer the old stones (sources: realm finds, deepest chests, a stele)
+	{"no": 11, "id": &"frag_11", "title": "数える輪", "need_lv": 5, "source": {"type": &"realm", "id": &"sky_ring_dais"},
+		"text": "環は風を数える輪だった。回るたびに、離れた島にも同じ風が届いた。"},
+	{"no": 12, "id": &"frag_12", "title": "灯を載せた鶴", "need_lv": 6, "source": {"type": &"realm", "id": &"realm_sky"},
+		"text": "浮いた地へ渡った子らは、鶴の背に灯を載せた。灯が見えるあいだは、帰り道がある。"},
+	{"no": 13, "id": &"frag_13", "title": "沈めた暦", "need_lv": 6, "source": {"type": &"realm", "id": &"deep_waterclock"},
+		"text": "水は都の足もとへ回りこんだ。我らは暦を水の底へ沈め、潮が満ちるたびに読み返した。"},
+	{"no": 14, "id": &"frag_14", "title": "渦の殻", "need_lv": 7, "source": {"type": &"realm", "id": &"realm_deep"},
+		"text": "忘れたくないものは、殻に閉じこめて沈めた。殻は潮に磨かれて、いつか手のひらほどの渦になる。"},
+	{"no": 15, "id": &"frag_15", "title": "名のない門", "need_lv": 8, "source": {"type": &"realm", "id": &"P2"},
+		"text": "門に名を刻まなかったのは、戻る者が、自分の手で名づけられるようにだ。"},
+	{"no": 16, "id": &"frag_16", "title": "結びの言葉", "need_lv": 10, "source": {"type": &"realm", "id": &"city_archive"},
+		"text": "四つの息を結べ。結べば柱は回り、都は目を覚ます。名は、呼ばれるためにある。呼ぶ者が、ここにいる。"},
 ]
 ## Where an unfound fragment hides, shown as a hint in the study book.
-const SOURCE_HINTS := {&"discovery": "遺跡の発見物", &"big": "大ダンジョンの最奥の宝箱", &"gated": "力が要る小ダンジョンの宝箱"}
+const SOURCE_HINTS := {&"discovery": "遺跡の発見物", &"big": "大ダンジョンの最奥の宝箱", &"gated": "力が要る小ダンジョンの宝箱",
+	&"realm": "三つの地の遺跡と宝箱"}
 
 static func name_of(id: StringName) -> String:
 	for s in STUDIES:

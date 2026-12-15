@@ -45,8 +45,8 @@ func current_step() -> StringName:
 func horse_ready(powers: int) -> bool:
 	return talked_elder and powers >= 1 and not horse_given
 
-## One line for the HUD.
-func objective(powers: int) -> String:
+## One line for the HUD. `realms_left`: far realms whose guardian still stands (4-5).
+func objective(powers: int, realms_left := 0) -> String:
 	if not talked_elder:
 		return "風見の里の長老に話を聞く"
 	if horse_ready(powers) and powers < 4:
@@ -55,6 +55,8 @@ func objective(powers: int) -> String:
 		return "大ダンジョンの主を倒し、力を集める（%d/4）" % powers
 	if not finale_seen:
 		return "四つの力を長老に見せる"
+	if realms_left > 0:
+		return "ほかの地を旅しよう（残り %d）" % realms_left
 	return "自由に島を旅しよう"
 
 ## The next big dungeon to aim for, or &"" when all four powers are held.

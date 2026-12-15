@@ -53,6 +53,7 @@ func setup(w: Node3D) -> void:
 	journey.combat = player.combat
 	journey.story = story
 	journey.dungeons = w.dungeons
+	journey.realms = w.realms
 	add_child(journey)
 	w.village.elder_talked.connect(_on_elder)
 	w.dungeons.entered.connect(func(_s): _entered_any = true)
@@ -108,8 +109,11 @@ func _on_elder() -> void:
 		lines.append("次は「%s」を目指すとよい。%s" % [s.get("name", "?"), "地図に印をつけておこう。" if not world.dungeons.state(next)["found"] else ""])
 		if n > 0:
 			lines.append("授かった力は［J］で確かめられる。力があれば、前は行けなかった場所にも行けるはずじゃ。")
+		var sky := _sky_lines(lines)
 		dialogue.say(Village.ELDER_NAME, lines, func():
 			world.dungeons.state(next)["found"] = true
+			if sky:
+				_mark_sky_gate()
 			world.save_game())
 	elif not story.finale_seen:
 		dialogue.say(Village.ELDER_NAME, ELDER_FINALE, func():
@@ -121,13 +125,37 @@ func _on_elder() -> void:
 				Burst.spawn(world, world.village.elder_position() + Vector3(randf_range(-4, 4), 3.0 + i, randf_range(-4, 4) - 3.0), Color(0.75, 0.9, 1.0), 30)
 			world.save_game())
 	else:
-		dialogue.say(Village.ELDER_NAME, ["風が気持ちよいのう。おぬしのおかげじゃ。", "島のどこかには、まだ見ぬ場所が眠っておるはずじゃよ。"])
+		var lines := ["風が気持ちよいのう。おぬしのおかげじゃ。", "島のどこかには、まだ見ぬ場所が眠っておるはずじゃよ。"]
+		var sky := _sky_lines(lines)
+		dialogue.say(Village.ELDER_NAME, lines, func():
+			if sky:
+				_mark_sky_gate()
+				world.save_game())
+
+## 4-5 (B-1): once the hero rides the wind, the elder tells of the ring to the sky, once.
+const ELDER_SKY := ["風に乗る力を授かったか。……そういえば、昔話に聞いたことがある。風の強い高みに、空へ続く環が立っておる、とな。",
+	"環の向こうは、雲の上の島々じゃという。落ちても雲が受け止めてくれるそうじゃが、あまり試さぬほうがよいぞ。"]
+
+## Adds the sky lines to `lines` when due; true when they were added.
+func _sky_lines(lines: Array) -> bool:
+	var rr: RealmRun = world.realms
+	if rr == null or not player.combat.powers.has(&"wind_ride") or &"elder_sky" in rr.progress.seen:
+		return false
+	lines.append_array(ELDER_SKY)
+	return true
+
+func _mark_sky_gate() -> void:
+	var rr: RealmRun = world.realms
+	rr.progress.first(&"elder_sky")
+	if not rr.state(&"sky")["found"]:
+		rr.mark_found(rr.site(&"sky").get("id", &""), true)
+		world.combat_hud.toast("地図に「%s」が記された（［M］で地図）" % RealmData.GATE_NAMES[&"sky"])
 
 func _process(delta: float) -> void:
 	if world == null or world.in_title:
 		return
 	var hud: CombatHud = world.combat_hud
-	hud.set_objective(story.objective(player.combat.powers.count()))
+	hud.set_objective(story.objective(player.combat.powers.count(), world.realms.left_count() if world.realms else 0))
 	_tick_tutorial(delta)
 	hud.set_hint("" if dialogue.is_open() or UiState.any_open() else story.hint())
 

@@ -28,6 +28,8 @@ var tool_sel: StringName = &""
 var scoped: Array = []
 var build_high := 0
 var build_types: Array = []
+var crafted: Array = [] ## 4-5: smithy gear made from realm materials (tech +20 the first time each)
+var steles: Array = [] ## 4-6: city steles read (archaeology +15 the first time each)
 
 func _init() -> void:
 	for id in StudyData.ids():
@@ -235,6 +237,24 @@ func on_dungeon_entered(site_id: StringName) -> bool:
 	add_xp(&"archaeo", 10.0)
 	return true
 
+## 4-5: first time inside a far realm: 探索 +30, 考古学 +10. True the first time.
+func on_realm_entered(kind: StringName) -> bool:
+	var id := StringName("realm_" + String(kind))
+	if id in entered:
+		return false
+	entered.append(id)
+	add_xp(&"explore", 30.0)
+	add_xp(&"archaeo", 10.0)
+	return true
+
+## 4-6: a city stele was read: 考古学 +15 the first time.
+func on_stele(id: StringName) -> bool:
+	if id == &"" or id in steles:
+		return false
+	steles.append(id)
+	add_xp(&"archaeo", 15.0)
+	return true
+
 ## A monster fell. Returns the new star count when a star was earned, else 0.
 func on_kill(species: StringName, dropped: bool) -> int:
 	add_xp(&"biology", 0.5)
@@ -355,6 +375,13 @@ static func fragment_for_chest(site: Dictionary) -> StringName:
 			return f["id"]
 	return &""
 
+## The fragment behind a realm source (a realm find, a realm's deepest chest, a stele), or &"".
+static func fragment_for_realm(source_id: StringName) -> StringName:
+	for f in StudyData.FRAGMENTS:
+		if f["source"]["type"] == &"realm" and f["source"]["id"] == source_id:
+			return f["id"]
+	return &""
+
 ## Records a found fragment (archaeology +40 the first time). True only the first time.
 func find_fragment(id: StringName) -> bool:
 	if StudyData.fragment(id).is_empty() or id in frags:
@@ -400,7 +427,7 @@ func to_dict() -> Dictionary:
 	return {"v": SAVE_VERSION, "xp": x, "max_ring": max_ring, "kills": k,
 		"boss_first": _strs(boss_first), "entered": _strs(entered), "frags": _strs(frags),
 		"tools": _strs(tools), "tool_sel": String(tool_sel), "scoped": _strs(scoped),
-		"build_high": build_high, "build_types": _strs(build_types)}
+		"build_high": build_high, "build_types": _strs(build_types), "crafted": _strs(crafted), "steles": _strs(steles)}
 
 static func _strs(a: Array) -> Array:
 	return a.map(func(v): return String(v))
@@ -450,6 +477,8 @@ func from_dict(d) -> void:
 	scoped = _ids(d.get("scoped"))
 	build_high = int(_num(d.get("build_high"), 0.0, BUILD_CAP))
 	build_types = _ids(d.get("build_types"), BuildCatalog.ORDER)
+	crafted = _ids(d.get("crafted"), RealmCraft.ORDER)
+	steles = _ids(d.get("steles"))
 	changed.emit()
 
 ## A save from before the studies: gives once the experience the old records are worth.

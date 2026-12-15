@@ -205,7 +205,7 @@ func _update_tame() -> void:
 	if st.unlocked(&"pen_hut") and not _taming and on_tower.is_empty():
 		var best_d := TAME_REACH
 		for m in get_tree().get_nodes_in_group("monster"):
-			if not (m is Monster) or not m.alive():
+			if not (m is Monster) or not m.alive() or not m.spec.tameable:
 				continue
 			var d: float = m.global_position.distance_to(player.global_position)
 			if d < best_d and float(m.hp) / m.spec.hp <= TAME_SHOW:
@@ -304,7 +304,7 @@ func landing(at: Vector3) -> Vector3:
 
 func transfer_block() -> String:
 	var ms := get_tree().get_nodes_in_group("monster").filter(func(m): return m is Monster and m.alive()).map(func(m): return m.global_position)
-	return BaseData.transfer_block({"in_dungeon": in_dungeon.is_valid() and in_dungeon.call(),
+	return BaseData.transfer_block({"in_dungeon": in_dungeon.is_valid() and in_dungeon.call(), "in_realm": player.realm != &"",
 		"monster_near": monster_near(player.global_position, ms), "cool": state.xfer_cool,
 		"busy": player.combat.stats.is_dead() or not on_tower.is_empty()})
 

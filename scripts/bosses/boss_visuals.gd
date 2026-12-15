@@ -11,6 +11,8 @@ static func build(id: StringName) -> Dictionary:
 			return _bog_maw()
 		&"crystal_warden":
 			return _crystal_warden()
+		&"cloud_crane":
+			return _cloud_crane()
 	return _root_beast()
 
 static func _mat(c: Color, rough := 0.85, emit := Color(0, 0, 0), e := 0.0) -> StandardMaterial3D:
@@ -193,3 +195,52 @@ static func _crystal_warden() -> Dictionary:
 	light.position = Vector3(0, 1.3, -1.0)
 	body.add_child(light)
 	return {"root": root, "parts": {"body": body, "head": head, "wings": wings, "orbit": orbit, "core": core, "light": light}, "tint": [stone, trim]}
+
+## 雲居の大鶴 — a great white crane of the cloud islands, floating, with a crown of sky crystal.
+static func _cloud_crane() -> Dictionary:
+	var root := Node3D.new()
+	var body := _pivot(root, Vector3(0, 1.0, 0))
+	var white := _mat(Color(0.9, 0.93, 0.98), 0.7)
+	var grey := _mat(Color(0.55, 0.62, 0.72), 0.75)
+	var beak := _mat(Color(0.95, 0.82, 0.45), 0.4)
+	var crystal := _mat(Color(0.65, 0.88, 1.0, 0.9), 0.1, Color(0.45, 0.8, 1.0), 2.4)
+	crystal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var edge := _mat(Color(0.8, 0.92, 1.0), 0.5, Color(0.5, 0.8, 1.0), 1.2)
+	_mesh(body, _sph(1.0), white, Vector3(0, 1.6, 0.2), Vector3(1.2, 1.1, 2.2))
+	_mesh(body, _sph(0.7, 14), grey, Vector3(0, 1.3, 1.6), Vector3(0.9, 0.6, 1.2)) # tail
+	for i in 3: # tail plumes
+		_mesh(body, BoxMesh.new(), grey, Vector3((i - 1) * 0.35, 1.5, 2.5 + absf(i - 1) * -0.1), Vector3(0.3, 0.06, 1.6), Vector3(-15, (i - 1) * 18, 0))
+	# the long neck: three bent pieces
+	var neck_at := [Vector3(0, 2.3, -1.4), Vector3(0, 3.1, -1.7), Vector3(0, 3.8, -1.6)]
+	var neck_rot := [Vector3(-35, 0, 0), Vector3(-10, 0, 0), Vector3(20, 0, 0)]
+	for i in 3:
+		_mesh(body, _cyl(0.2 - i * 0.03, 0.26 - i * 0.03, 0.95, 10), white, neck_at[i], Vector3.ONE, neck_rot[i])
+	var head := _pivot(body, Vector3(0, 4.25, -1.75))
+	_mesh(head, _sph(0.32, 14), white, Vector3.ZERO, Vector3(0.9, 0.9, 1.2))
+	_mesh(head, _cyl(0.0, 0.1, 1.1, 8), beak, Vector3(0, -0.05, -0.85), Vector3.ONE, Vector3(-90, 0, 0))
+	_eye_glow(head, Vector3(0, 0.08, -0.22), 0.2, 0.05, Color(0.5, 0.85, 1.0))
+	for i in 5: # crown of sky crystal
+		var a := -0.8 + i * 0.4
+		_mesh(head, _cyl(0.0, 0.07, 0.55 - absf(i - 2) * 0.08, 6), crystal, Vector3(sin(a) * 0.2, 0.38, 0.1 + cos(a) * 0.12), Vector3.ONE, Vector3(-25, 0, -a * 35))
+	var wings := []
+	for sx in [-1.0, 1.0]:
+		var w := _pivot(body, Vector3(sx * 0.9, 2.0, -0.2))
+		for k in 5:
+			var ln := 3.4 - k * 0.35
+			var feather := MeshInstance3D.new()
+			var b := BoxMesh.new()
+			b.size = Vector3(ln, 0.08, 0.55)
+			feather.mesh = b
+			feather.material_override = edge if k == 0 else white
+			feather.position = Vector3(sx * ln * 0.5, -k * 0.04, -0.3 + k * 0.42)
+			feather.rotation_degrees = Vector3(0, sx * (-8 + k * 9), sx * -6)
+			w.add_child(feather)
+		wings.append(w)
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.65, 0.88, 1.0)
+	light.light_energy = 1.6
+	light.omni_range = 9.0
+	light.shadow_enabled = false
+	light.position = Vector3(0, 4.6, -1.7)
+	body.add_child(light)
+	return {"root": root, "parts": {"body": body, "head": head, "wings": wings, "light": light}, "tint": [white, grey]}

@@ -119,10 +119,12 @@ static func tame_block(ctx: Dictionary) -> String:
 		return "飼育小屋に空きがない"
 	return ""
 
-## Why a transfer cannot happen now ("" = it can). ctx: {"in_dungeon", "monster_near", "cool", "busy"}.
+## Why a transfer cannot happen now ("" = it can). ctx: {"in_dungeon", "in_realm", "monster_near", "cool", "busy"}.
 static func transfer_block(ctx: Dictionary) -> String:
 	if ctx.get("busy", false):
 		return "いまは使えない"
+	if ctx.get("in_realm", false): # 4-5: no stones lead into or out of a far realm
+		return "この地では転送石の声が届かない"
 	if ctx.get("in_dungeon", false):
 		return "ダンジョンの中では使えない"
 	if ctx.get("monster_near", false):

@@ -8,6 +8,8 @@ const LOOKS := {
 	&"heartwood_sword": {"len": 0.9, "width": 0.075, "metal": Color(0.62, 0.5, 0.32), "grip": Color(0.15, 0.25, 0.12), "glow": Color(0.25, 0.45, 0.1)},
 	&"rootfang_blade": {"len": 0.95, "width": 0.09, "metal": Color(0.86, 0.8, 0.64), "grip": Color(0.22, 0.15, 0.08), "glow": Color(0.2, 0.7, 0.15)},
 	&"crystalwing_blade": {"len": 1.2, "width": 0.11, "metal": Color(0.85, 0.7, 1.0), "grip": Color(0.2, 0.12, 0.3), "glow": Color(0.8, 0.45, 1.8)},
+	&"cloudcrane_blade": {"len": 1.3, "width": 0.1, "metal": Color(0.9, 0.95, 1.0), "grip": Color(0.3, 0.42, 0.6), "glow": Color(0.45, 0.8, 1.6)},
+	&"galefeather_blade": {"len": 0.95, "width": 0.07, "metal": Color(0.75, 0.82, 0.95), "grip": Color(0.25, 0.3, 0.45), "glow": Color(0.2, 0.4, 0.8)},
 	&"storm_crystal_blade": {"len": 1.1, "width": 0.1, "metal": Color(0.55, 0.75, 1.0), "grip": Color(0.12, 0.12, 0.2), "glow": Color(0.3, 0.6, 1.6)},
 }
 

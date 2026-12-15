@@ -63,6 +63,9 @@ func _ready() -> void:
 	holder.add_child(hint)
 
 
+## 4-5: asked first when [M] is pressed; true = handled elsewhere (the realm sketch map).
+var alt_toggle: Callable
+
 func toggle() -> void:
 	visible = not visible
 	if player:
@@ -169,7 +172,8 @@ func _question(at: Vector3) -> void:
 
 func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("toggle_map"):
-		toggle()
+		if visible or not (alt_toggle.is_valid() and alt_toggle.call()):
+			toggle()
 	if visible and player:
 		_arrow.position = Exploration.to_uv(player.global_position) * MAP_PX
 		_arrow.rotation = -player.model.rotation.y

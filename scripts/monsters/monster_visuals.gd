@@ -28,6 +28,12 @@ static func _build_other(id: StringName, tier: int, traits: Dictionary) -> Dicti
 			return _shellcrab(tier)
 		&"wisp":
 			return _wisp(tier)
+		&"cloudpuff":
+			return _cloudpuff(tier)
+		&"galewing":
+			return _galewing(tier)
+		&"isletortoise":
+			return _isletortoise(tier)
 	return _mossling(tier, traits)
 
 # --- 4-4 forms --------------------------------------------------------------------------------
@@ -298,3 +304,89 @@ static func _wisp(tier: int) -> Dictionary:
 	light.shadow_enabled = false
 	body.add_child(light)
 	return {"root": root, "parts": {"body": body, "light": light}, "tint": [halo], "height": 1.6, "radius": 0.45}
+
+# --- 4-5 浮遊大陸 ------------------------------------------------------------------------------
+
+## 雲綿 — a drifting puff of cloud with a sky-blue heart; bumps into intruders.
+static func _cloudpuff(tier: int) -> Dictionary:
+	var root := Node3D.new()
+	var body := Node3D.new()
+	body.position.y = 1.0
+	root.add_child(body)
+	var fluff := _mat(_tier_tint(Color(0.96, 0.97, 1.0), tier).lerp(Color(0.96, 0.97, 1.0), 0.6), 1.0)
+	var heart := _mat(Color(0.55, 0.85, 1.0), 0.3, Color(0.45, 0.8, 1.0), 2.2)
+	_mesh(body, _sphere(0.42, 14), fluff, Vector3(0, 0, 0))
+	_mesh(body, _sphere(0.34, 12), fluff, Vector3(0.3, 0.12, 0.08))
+	_mesh(body, _sphere(0.30, 12), fluff, Vector3(-0.28, 0.08, 0.1))
+	_mesh(body, _sphere(0.14, 10), heart, Vector3(0, 0.02, -0.26))
+	_eyes(body, 0.12, -0.38, 0.12, 0.045, Color(0.1, 0.15, 0.3))
+	for i in 4: # little tufts underneath
+		var a := TAU * i / 4.0 + 0.4
+		_mesh(body, _sphere(0.1, 8), fluff, Vector3(cos(a) * 0.22, -0.36, sin(a) * 0.22), Vector3(1, 1.4, 1))
+	return {"root": root, "parts": {"body": body, "heart": heart}, "tint": [fluff], "height": 1.1, "radius": 0.5}
+
+## 嵐羽 — a slate-blue hawk that keeps watch between the islands and dives at speed.
+static func _galewing(tier: int) -> Dictionary:
+	var root := Node3D.new()
+	var body := Node3D.new()
+	body.position.y = 1.6
+	root.add_child(body)
+	var plume := _mat(_tier_tint(Color(0.35, 0.42, 0.6), tier), 0.8)
+	var white := _mat(Color(0.94, 0.96, 1.0), 0.8)
+	var tip := _mat(Color(0.45, 0.7, 1.0), 0.6, Color(0.3, 0.6, 1.0), 0.6)
+	var beak := _mat(Color(0.95, 0.85, 0.5), 0.4)
+	_mesh(body, _sphere(0.3, 12), plume, Vector3.ZERO, Vector3(0.8, 0.8, 1.5))
+	_mesh(body, _sphere(0.18, 10), plume, Vector3(0, 0.12, -0.42))
+	_mesh(body, _cyl(0.0, 0.06, 0.22, 6), beak, Vector3(0, 0.08, -0.64), Vector3.ONE, Vector3(-90, 0, 0))
+	_eyes(body, 0.17, -0.55, 0.08, 0.035, Color(1.0, 0.85, 0.3))
+	for i in 3: # tail
+		_mesh(body, BoxMesh.new(), white, Vector3((i - 1) * 0.08, 0.02, 0.55), Vector3(0.1, 0.02, 0.4), Vector3(0, (i - 1) * 15, 0))
+	var wings := []
+	for sx in [-1.0, 1.0]:
+		var w := Node3D.new()
+		w.position = Vector3(sx * 0.18, 0.08, 0)
+		body.add_child(w)
+		for k in 3:
+			var span := 0.75 - k * 0.15
+			_mesh(w, BoxMesh.new(), white if k == 0 else plume, Vector3(sx * span * 0.5, -k * 0.01, -0.1 + k * 0.16), Vector3(span, 0.03, 0.2))
+		_mesh(w, BoxMesh.new(), tip, Vector3(sx * 0.82, 0.0, -0.05), Vector3(0.18, 0.03, 0.16))
+		wings.append(w)
+	return {"root": root, "parts": {"body": body, "wing_l": wings[0], "wing_r": wings[1]}, "tint": [plume, white], "height": 1.8, "radius": 0.45}
+
+## 島亀 — a slow tortoise with sky crystals growing from its shell; fires blades of wind.
+static func _isletortoise(tier: int) -> Dictionary:
+	var root := Node3D.new()
+	var body := Node3D.new()
+	root.add_child(body)
+	var shell := _mat(_tier_tint(Color(0.62, 0.6, 0.5), tier), 0.9)
+	var plate := _mat(_tier_tint(Color(0.38, 0.36, 0.3), tier), 0.9)
+	var skin := _mat(Color(0.55, 0.62, 0.55), 0.85)
+	var crystal_m := _mat(Color(0.7, 0.9, 1.0, 0.9), 0.1, Color(0.5, 0.85, 1.0), 1.4)
+	crystal_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mesh(body, _sphere(0.75, 14), shell, Vector3(0, 0.6, 0), Vector3(1.2, 0.7, 1.4))
+	for i in 6:
+		var a := TAU * i / 6.0
+		_mesh(body, BoxMesh.new(), plate, Vector3(cos(a) * 0.5, 0.95, sin(a) * 0.58), Vector3(0.36, 0.08, 0.36), Vector3(0, rad_to_deg(-a), 0))
+	var crystal := Node3D.new()
+	crystal.position = Vector3(0, 1.05, 0.05)
+	body.add_child(crystal)
+	for i in 3:
+		var pm := PrismMesh.new()
+		pm.size = Vector3(0.16, 0.55 - i * 0.1, 0.16)
+		_mesh(crystal, pm, crystal_m, Vector3((i - 1) * 0.22, 0.25, (i % 2) * 0.12), Vector3.ONE, Vector3(0, 0, (i - 1) * -14))
+	var head := Node3D.new()
+	head.position = Vector3(0, 0.55, -0.95)
+	body.add_child(head)
+	_mesh(head, _cyl(0.12, 0.14, 0.35, 8), skin, Vector3(0, 0, 0.12), Vector3.ONE, Vector3(-70, 0, 0))
+	_mesh(head, _sphere(0.22, 10), skin, Vector3(0, 0.06, -0.12))
+	_eyes(head, 0.12, -0.3, 0.1, 0.04, Color(0.6, 0.9, 1.0))
+	var legs := []
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var l := Node3D.new()
+			l.position = Vector3(sx * 0.6, 0.4, sz * 0.55)
+			root.add_child(l)
+			_mesh(l, _cyl(0.13, 0.16, 0.4, 8), skin, Vector3(0, -0.2, 0))
+			legs.append(l)
+	return {"root": root, "parts": {"body": body, "head": head, "legs": legs, "crystal": crystal, "crystal_mat": crystal_m},
+		"tint": [shell, skin], "height": 1.4, "radius": 0.8}

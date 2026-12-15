@@ -63,6 +63,21 @@ const BOSSES := {
 			{"kind": &"summon", "range": 30.0, "windup": 0.9, "recover": 0.8, "count": 2, "minion": &"wisp"},
 		],
 	},
+	# 4-5 浮遊大陸: the guardian of the highest island (RealmRun; grants no power)
+	&"realm_sky": {
+		"id": &"cloud_crane", "name": "雲居の大鶴", "hp": 3800, "attack": 66, "defense": 20,
+		"xp": 5500, "coins": Vector2i(760, 900), "speed": 4.4, "radius": 1.5, "height": 4.4, "box": Vector3(2.6, 4.4, 4.0), "box_z": 0.0,
+		"power": &"", "gear": &"cloudcrane_blade", "color": Color(0.7, 0.9, 1.0),
+		"p1": [
+			{"kind": &"charge", "range": 16.0, "windup": 0.9, "act": 1.0, "recover": 1.3, "mult": 1.1},
+			{"kind": &"wave", "range": 8.0, "windup": 1.0, "recover": 1.1, "radius": 13.0, "mult": 1.0},
+		],
+		"p2": [
+			{"kind": &"volley", "range": 18.0, "windup": 0.8, "recover": 0.9, "count": 7, "mult": 0.8},
+			{"kind": &"spikes", "range": 18.0, "windup": 1.0, "recover": 0.9, "count": 5, "radius": 2.4, "mult": 1.1},
+			{"kind": &"summon", "range": 30.0, "windup": 0.8, "recover": 0.8, "count": 2, "minion": &"cloudpuff"},
+		],
+	},
 }
 
 static func get_boss(site_id: StringName) -> Dictionary:

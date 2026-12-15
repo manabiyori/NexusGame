@@ -57,6 +57,8 @@ static func body(rec: Dictionary) -> String:
 		&"milestone":
 			if str(data.get("what", "")) == "base":
 				return "拠点の焚き火をともした"
+			if str(data.get("what", "")) in REALM_WHATS:
+				return _realm(str(data.get("what", "")), str(data.get("id", "")))
 			return "%sの主を倒した" % _site_name(str(data.get("id", "")))
 		&"ecology":
 			return _ecology(subject, data)
@@ -88,6 +90,22 @@ static func _ecology(sp: StringName, data: Dictionary) -> String:
 static func actor_name(rec: Dictionary) -> String:
 	var a = rec.get("actor", {})
 	return str(a.get("name", "?")) if a is Dictionary else "?"
+
+## 4-5〜4-7: the far realms' milestones (Appendix B-5).
+const REALM_WHATS := ["realm_enter", "realm_boss", "realm_name", "realm_marks"]
+const REALM_LINES := {
+	"realm_enter": {"sky": "風の環をくぐり、浮遊大陸に降り立った", "deep": "水底の渦をくぐり、深海領域へ潜った", "city": "名のない門をくぐり、忘却都市に入った"},
+	"realm_boss": {"sky": "雲居の大鶴を倒し、空の灯をともした", "deep": "深淵の渦殻を倒し、水底の記憶を持ち帰った", "city": "名なしの守衛を倒し、都の柱に触れた"},
+}
+const CITY_NAMES := {"yunagi": "夕凪の都", "kazemusubi": "風結びの都", "kaeribi": "還り灯の都"}
+
+static func _realm(what: String, id: String) -> String:
+	match what:
+		"realm_name":
+			return "名のない都に『%s』と名をつけた" % CITY_NAMES.get(id, "？")
+		"realm_marks":
+			return "三つの印をそろえた"
+	return REALM_LINES.get(what, {}).get(id, "遠い地を旅した")
 
 static func _site_name(id: String) -> String:
 	for b in DungeonSites.BIG:

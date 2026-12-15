@@ -46,6 +46,13 @@ var diving := false
 var _air_jumps := 0
 var speed_mult := 1.0 ## slowed while looking through the far-seeing tube
 var mount: Horse ## the horse being ridden, or null
+# --- the far realms (4-5〜4-7). 0 / INF / false keep everything as before. ---
+var realm := &"" ## the realm the hero is in (&"" on the map and in dungeons)
+var wind_lift := 0.0 ## m/s: a rising wind lifts the hero toward this while in the air
+var glide_boost_t := 0.0 ## s left of faster gliding after a wind ring
+var sea_surface := INF ## 4-6/4-7: a realm's water surface (world y); INF = the map's water
+var sea_neutral := false ## 4-7: no floating up or sinking in deep water
+const GLIDE_BOOST := 1.5
 
 @onready var model: Node3D = $Model
 var hero: HeroModel
@@ -173,6 +180,8 @@ func _physics_process(delta: float) -> void:
 			velocity.y = Horse.JUMP_VELOCITY if mount else JUMP_VELOCITY
 	else:
 		velocity.y -= _gravity * delta
+		if wind_lift > 0.0:
+			velocity.y = move_toward(velocity.y, wind_lift, 40.0 * delta)
 		if can_input and _has(&"wind_ride") and not mount:
 			if Input.is_action_just_pressed("jump") and _air_jumps < 1:
 				_air_jumps += 1
@@ -181,10 +190,11 @@ func _physics_process(delta: float) -> void:
 			elif Input.is_action_pressed("jump") and velocity.y < 0.0:
 				gliding = true
 				velocity.y = maxf(velocity.y, -GLIDE_FALL)
-				var g := dir * GLIDE_SPEED
+				var g := dir * GLIDE_SPEED * (GLIDE_BOOST if glide_boost_t > 0.0 else 1.0)
 				velocity.x = lerpf(velocity.x, g.x, clampf(3.0 * delta, 0, 1))
 				velocity.z = lerpf(velocity.z, g.z, clampf(3.0 * delta, 0, 1))
 
+	glide_boost_t = maxf(glide_boost_t - delta, 0.0)
 	var was_climbing := climbing
 	move_and_slide()
 	climbing = false if mount else _climb_check(dir, can_input, swimming, delta)
@@ -251,8 +261,10 @@ static func nearest_dry(g: TerrainGen, p: Vector3) -> Vector3:
 	return Vector3(TerrainGen.SPAWN_POS.x, g.height_at(TerrainGen.SPAWN_POS.x, TerrainGen.SPAWN_POS.z), TerrainGen.SPAWN_POS.z)
 
 ## Vertical speed that eases a swimmer to the floating level (rises from a dive, settles after a jump in).
-static func swim_velocity_y(feet_y: float) -> float:
-	return clampf((SWIM_FEET_Y - feet_y) * SWIM_FLOAT_K, -4.0, 3.0)
+## `surface`: the water's height (a realm's sea; the map's water by default).
+static func swim_velocity_y(feet_y: float, surface := TerrainGen.WATER_LEVEL) -> float:
+	var float_y := SWIM_FEET_Y + (surface - TerrainGen.WATER_LEVEL)
+	return clampf((float_y - feet_y) * SWIM_FLOAT_K, -4.0, 3.0)
 
 func _in_shallow_water() -> bool:
 	return not in_dungeon and global_position.y < TerrainGen.WATER_LEVEL - 0.2

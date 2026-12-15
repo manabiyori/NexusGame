@@ -5,6 +5,8 @@ extends GameMenu
 var combat: PlayerCombat
 var story: Story
 var dungeons: DungeonRun
+var realms: RealmRun ## 4-5: 「ほかの地」 and the three marks
+var _realms: VBoxContainer
 var _objective: Label
 var _tale: Label
 var _powers: VBoxContainer
@@ -14,8 +16,8 @@ func _build() -> void:
 	close_action = "journey"
 	panel.offset_left = -500
 	panel.offset_right = 500
-	panel.offset_top = -340
-	panel.offset_bottom = 340
+	panel.offset_top = -350
+	panel.offset_bottom = 350
 	body.add_child(heading("旅の目的"))
 	body.add_child(rule())
 	_objective = label("", 24, GOLD)
@@ -31,6 +33,10 @@ func _build() -> void:
 	_powers.add_theme_constant_override("separation", 8)
 	body.add_child(_powers)
 	body.add_child(rule())
+	_realms = VBoxContainer.new()
+	_realms.add_theme_constant_override("separation", 2)
+	body.add_child(_realms)
+	body.add_child(rule())
 	body.add_child(label("いまの研究", 20, GOLD))
 	_research = label("", 17, INK)
 	_research.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -45,7 +51,7 @@ func _process(delta: float) -> void:
 func _refresh() -> void:
 	_research.text = research_lines()
 	var n := combat.powers.count()
-	_objective.text = "▶ " + story.objective(n)
+	_objective.text = "▶ " + story.objective(n, realms.left_count() if realms else 0)
 	var next := Story.next_site(combat.powers.owned)
 	if not story.talked_elder:
 		_tale.text = "里の真ん中の風見の柱が、近ごろ弱々しくしか回らない。広場にいる長老なら、わけを知っているかもしれない。"
@@ -71,6 +77,40 @@ func _refresh() -> void:
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(desc)
+	_realm_rows()
+
+## 「◆ 浮遊大陸　主を倒した」 per realm (no name until its entrance is found) and 「三つの印 ●○○」.
+func _realm_rows() -> void:
+	clear(_realms)
+	if realms == null:
+		return
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 24)
+	_realms.add_child(head)
+	head.add_child(label("ほかの地", 20, GOLD))
+	var dots := ""
+	for k in RealmData.KINDS:
+		dots += "●" if realms.progress.has_mark(k) else "○"
+	head.add_child(label("三つの印　" + dots, 17, GOLD if realms.progress.marks.size() > 0 else DIM_INK))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_realms.add_child(row)
+	for k in RealmData.KINDS:
+		var st := realms.state(k)
+		var known: bool = st.get("found", false)
+		var done := int(st.get("boss_kills", 0)) > 0
+		var what := "主を倒した" if done else ("入口に入った" if st.get("entered", false) else ("入口を見つけた" if known else ""))
+		if not k in RealmData.ENABLED:
+			what = "まだ道が見えない"
+		elif known and not st.get("entered", false):
+			var why: String = RealmRules.can_enter(k, combat.powers, combat.studies)["reason"]
+			if why != "":
+				what = why
+		var t := label(("◆ " if done else "◇ ") + (RealmData.NAMES[k] if known else "？？？") + ("　" + what if what != "" else ""), 17,
+				GOLD if done else (INK if known else DIM_INK))
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(t)
 
 ## "◆ 欠けた石板　あと 3:20" for the player's research (at most 2), the explorers' in small
 ## words, and the route that is closest to opening (without naming what is missing).

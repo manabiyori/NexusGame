@@ -305,3 +305,12 @@ func _animate(delta: float, speed: float) -> void:
 			(wings[1] as Node3D).rotation.z = -flap
 			(parts["orbit"] as Node3D).rotation.y += delta * (3.0 if brain.phase == 2 else 1.0)
 			(parts["light"] as OmniLight3D).light_energy = 4.0 if windup else 2.0
+		&"cloud_crane":
+			body.position.y = 1.0 + sin(_t * 1.3) * 0.2
+			var beat := sin(_t * (7.0 if windup else 2.2)) * 0.35
+			var cw: Array = parts["wings"]
+			(cw[0] as Node3D).rotation.z = beat
+			(cw[1] as Node3D).rotation.z = -beat
+			if windup and kind == &"charge":
+				head.rotation.x = -0.5
+			(parts["light"] as OmniLight3D).light_energy = 3.2 if windup or roar else 1.6

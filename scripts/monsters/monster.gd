@@ -24,6 +24,9 @@ var _lunge := Vector3.ZERO
 var _appear := 0.0 ## grows in over the first moments
 var was_tamed := false ## left by tamed_away() (4-3), not killed
 var nushi_noticed := false ## 4-4: the "presence" notice was given
+## 4-5: kept on its island (centre, radius); radius < 0 = no fence.
+var fence_at := Vector3.ZERO
+var fence_r := -1.0
 
 static func create(p_spec: MonsterSpec, p_gen: TerrainGen, home: Vector3, p_player: Player) -> Monster:
 	var m := Monster.new()
@@ -139,6 +142,13 @@ func _physics_process(delta: float) -> void:
 	velocity.z = lerpf(velocity.z, want.z, clampf(8.0 * delta, 0, 1))
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
 	move_and_slide()
+	if fence_r > 0.0:
+		var off := Vector2(global_position.x - fence_at.x, global_position.z - fence_at.z)
+		if off.length() > fence_r:
+			off = off.normalized() * fence_r
+			global_position.x = fence_at.x + off.x
+			global_position.z = fence_at.z + off.y
+			_lunge = Vector3.ZERO
 	if gen and global_position.y < gen.height_at(global_position.x, global_position.z) - 2.0:
 		global_position.y = gen.height_at(global_position.x, global_position.z) + 0.5 # fell through: put back
 	_appear = minf(_appear + delta * 1.5, 1.0)
@@ -155,7 +165,7 @@ func _face(at: Vector3, k: float) -> void:
 func _strike() -> void:
 	if spec.ranged:
 		var from: Vector3 = global_position + Vector3.UP * (_vis["height"] - 0.2)
-		var shot := SporeShot.create(from, player.global_position + Vector3.UP * 1.0, spec.attack, player)
+		var shot := SporeShot.create(from, player.global_position + Vector3.UP * 1.0, spec.attack, player, spec.shot_color)
 		get_parent().add_child(shot)
 		return
 	if spec.charge:
@@ -284,6 +294,25 @@ func _animate(delta: float, speed: float) -> void:
 			var s2 := 1.0 + 0.12 * sin(_t * 9.0) + (0.25 if windup else 0.0)
 			body.scale = Vector3(s2, s2 * 1.1, s2)
 			(_vis["parts"]["light"] as OmniLight3D).light_energy = 3.0 if windup else 1.4
+		&"cloudpuff":
+			body.position.y = 1.0 + sin(_t * 1.6) * 0.15
+			body.rotation.y = sin(_t * 0.7) * 0.3
+			var puff := 1.3 if windup else 1.0
+			body.scale = body.scale.lerp(Vector3.ONE * puff, clampf(delta * 6.0, 0, 1))
+			(_vis["parts"]["heart"] as StandardMaterial3D).emission_energy_multiplier = 4.5 if windup else 2.2
+		&"galewing":
+			body.position.y = 1.6 + sin(_t * 2.0) * 0.25 - (0.55 if windup else 0.0)
+			body.rotation.x = 0.3 if windup else 0.0
+			var gb := sin(_t * (20.0 if windup else 12.0)) * 0.9
+			(_vis["parts"]["wing_l"] as Node3D).rotation.z = gb
+			(_vis["parts"]["wing_r"] as Node3D).rotation.z = -gb
+		&"isletortoise":
+			var tl: Array = _vis["parts"]["legs"]
+			for i in tl.size():
+				var ph2 := _t * speed * 3.0 + (PI if i in [1, 2] else 0.0)
+				(tl[i] as Node3D).rotation.x = sin(ph2) * 0.5 * clampf(speed / 1.5, 0.0, 1.0)
+			(_vis["parts"]["crystal_mat"] as StandardMaterial3D).emission_energy_multiplier = 4.0 if windup else 1.4
+			(_vis["parts"]["head"] as Node3D).position.z = -0.95 - (0.12 if windup else 0.0)
 		&"sporelamp":
 			body.rotation.z = sin(_t * 1.3) * 0.08
 			body.rotation.x = sin(_t * 1.1) * 0.06

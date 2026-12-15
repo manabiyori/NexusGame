@@ -2,12 +2,13 @@ extends CanvasLayer
 ## 世界図鑑 (Tab): entries by category (undiscovered ones show as ？？？), the creatures, and the
 ## world chronicle (世界年代記: who did what, and when).
 
-const TABS := [[&"plant", "植物"], [&"terrain", "地形"], [&"ruin", "遺跡"], [&"creature", "生き物"], [&"chronicle", "年代記"]]
+const TABS := [[&"plant", "植物"], [&"terrain", "地形"], [&"ruin", "遺跡"], [&"creature", "生き物"], [&"realm", "三つの地"], [&"chronicle", "年代記"]]
 const DONE := Color(0.93, 0.82, 0.52)
 const NOT_YET := Color(0.45, 0.48, 0.48)
 
 var player: Player
 var eco: EcoService ## 4-4: the 生態の地図 and the forms seen (set by the world)
+var realms: RealmRun ## 4-5: the 三つの地 tab (set by the world)
 var _tabs: TabContainer
 var _summary: Label
 var _filter := 0 ## 0 all / 1 the player / 2 the explorers
@@ -72,6 +73,12 @@ func open_creatures() -> void:
 		toggle()
 	_tabs.current_tab = TABS.map(func(t): return t[0]).find(&"creature")
 
+## Opens straight on the far realms' tab (4-5).
+func open_realms() -> void:
+	if not visible:
+		toggle()
+	_tabs.current_tab = TABS.map(func(t): return t[0]).find(&"realm")
+
 ## Opens straight on the chronicle (the lab's notice board, the record office).
 func open_chronicle() -> void:
 	if not visible:
@@ -89,6 +96,9 @@ func _rebuild() -> void:
 			continue
 		if t[0] == &"chronicle":
 			_chronicle_tab(t[1])
+			continue
+		if t[0] == &"realm":
+			_realm_tab(t[1])
 			continue
 		var scroll := ScrollContainer.new()
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -243,6 +253,49 @@ func _forms_lines(v: VBoxContainer, sp: StringName) -> void:
 	for f in seen:
 		if f != &"base":
 			v.add_child(_text("%s %s：%s" % [EcoData.FORM_MARKS[f], EcoData.form_name(sp, f), EcoData.FORM_REASONS[f]], 14, Color(0.78, 0.82, 0.8)))
+
+# --- 三つの地 (4-5〜4-7) ---------------------------------------------------------------------
+
+## Per realm: its name (once the entrance is found), the mark, and its finds (？？？ until examined).
+func _realm_tab(title: String) -> void:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 10)
+	scroll.add_child(list)
+	var found := 0
+	var total := 0
+	for k in RealmData.KINDS:
+		var st: Dictionary = realms.state(k) if realms else {}
+		var known: bool = st.get("found", false)
+		var finds := RealmFinds.of_kind(k)
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 16)
+		head.add_child(_text(RealmData.NAMES[k] if known else "？？？", 24, DONE if known else NOT_YET, false))
+		var mark := realms != null and realms.progress.has_mark(k)
+		head.add_child(_text(("◆ " + RealmData.MARK_NAMES[k]) if mark else ("入口：" + RealmData.GATE_NAMES[k] if known else "まだ見ぬ地"), 16, DONE if mark else NOT_YET, false))
+		list.add_child(head)
+		if not k in RealmData.ENABLED:
+			list.add_child(_text("（この地の記録は、まだ図鑑にない）", 15, NOT_YET))
+			continue
+		for f in finds:
+			total += 1
+			var got: bool = f["id"] in st.get("finds", [])
+			if got:
+				found += 1
+			var pv := _panel(got)
+			var v: VBoxContainer = pv[1]
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 12)
+			row.add_child(_text(f["name"] if got else "？？？", 20, Color(1, 0.95, 0.85) if got else Color(0.5, 0.55, 0.55), false))
+			if got:
+				row.add_child(_text(RealmFinds.CATEGORY_NAMES[f["category"]], 15, NOT_YET, false))
+			v.add_child(row)
+			v.add_child(_text(f["desc"] if got else "まだ調べていない。", 16, Color(0.85, 0.88, 0.86) if got else NOT_YET))
+			list.add_child(pv[0])
+	_tabs.add_child(scroll)
+	_tabs.set_tab_title(_tabs.get_tab_count() - 1, "%s（%d/%d）" % [title, found, total])
 
 # --- 世界年代記 ---------------------------------------------------------------------------
 

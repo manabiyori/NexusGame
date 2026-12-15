@@ -16,6 +16,8 @@ var interact_hub: InteractHub
 var inventory_menu: InventoryMenu
 var skill_menu: SkillMenu
 var dungeons: DungeonRun
+var realms: RealmRun ## 4-5〜4-7: the far realms
+var realm_map: RealmMapMenu
 var shop_menu: ShopMenu
 var gathering := Gathering.new()
 var build: BuildSystem
@@ -59,9 +61,15 @@ func _ready() -> void:
 	dungeons.setup(self, gen, player, walk, $Landmarks.positions.values())
 	dungeons.entered.connect(func(_s): $Minimap.visible = false)
 	dungeons.left.connect(func(_s): $Minimap.visible = true)
+	realms = RealmRun.new()
+	realms.name = "Realms"
+	add_child(realms)
+	realms.setup(self, gen, player, walk, $Landmarks.positions.values(), dungeons.sites)
+	realms.entered.connect(func(_s): $Minimap.visible = false)
+	realms.left.connect(func(_s): $Minimap.visible = true)
 	var t2 := Time.get_ticks_msec()
 	var clear_spots: Array = $Landmarks.positions.values() + [Village.CENTER]
-	for s in dungeons.sites:
+	for s in dungeons.sites + realms.enabled_sites():
 		clear_spots.append(s["pos"])
 	$Vegetation.build(gen, clear_spots)
 	print("[world] terrain %d ms, landmarks %d ms, vegetation %d ms" % [t1 - t0, t2 - t1, Time.get_ticks_msec() - t2])
@@ -183,7 +191,7 @@ func _build_adventure() -> void:
 	_build_base()
 	_build_eco()
 	$WorldMap.places = func():
-		var out := [[Village.CENTER, "風見の里", Color(1.0, 0.85, 0.5)]] + dungeons.map_places()
+		var out := [[Village.CENTER, "風見の里", Color(1.0, 0.85, 0.5)]] + dungeons.map_places() + realms.map_places()
 		if build.base_pos() != Vector3.INF:
 			out.append([build.base_pos(), "拠点", Color(1.0, 0.55, 0.3)])
 		for pc in build.of_type(&"transfer_stone"):
@@ -192,6 +200,24 @@ func _build_adventure() -> void:
 			out.append([pc["pos"], "標の石 %s" % devices.marker_name(pc), Color(1.0, 0.62, 0.35)])
 		return out + history_world.map_places()
 	$WorldMap.tower_marks = func(): return devices.tower_marks().map(func(t): return t["pos"])
+	realm_map = RealmMapMenu.new()
+	realm_map.name = "RealmMap"
+	realm_map.run = realms
+	add_child(realm_map)
+	$WorldMap.alt_toggle = func() -> bool:
+		if realm_map.closed_frame == Engine.get_process_frames():
+			return true
+		if realms.in_realm():
+			if not UiState.any_open() and player.input_enabled:
+				realm_map.open()
+			return true
+		return false
+	shop_menu.realms = realms
+	$Journal.realms = realms
+
+## On the map or not: inside a dungeon or a far realm (4-5).
+func in_area() -> bool:
+	return dungeons.in_dungeon() or realms.in_realm()
 
 ## The base devices (4-3): kept creatures, the tower, the stones, the desk and their screens.
 func _build_base() -> void:
@@ -202,7 +228,7 @@ func _build_base() -> void:
 	devices.compass = $HUD.compass()
 	devices.rig = $CameraRig
 	devices.reveal = func(p: Vector3, r: float): $Exploration.reveal_at(p, r)
-	devices.in_dungeon = dungeons.in_dungeon
+	devices.in_dungeon = in_area
 	devices.tower_targets = _spot_targets
 	devices.toast.connect(combat_hud.toast)
 	devices.save_requested.connect(save_game)
@@ -263,6 +289,7 @@ func _build_studies() -> void:
 	st.leveled_up.connect(_on_study_level)
 	$Exploration.ring_entered.connect(func(t: int): combat_hud.toast("遠くの地へ来た：第%d圏" % t))
 	dungeons.fragment_found.connect(found_fragment)
+	realms.fragment_found.connect(found_fragment)
 	tools = FieldTools.new()
 	tools.name = "FieldTools"
 	tools.studies = st
@@ -276,12 +303,16 @@ func _build_studies() -> void:
 	tools.reveal = func(p: Vector3, r: float): $Exploration.reveal_at(p, r)
 	tools.spot_targets = _spot_targets
 	tools.bearing_targets = _bearing_targets
-	tools.dungeon_found = func(id: StringName): dungeons.mark_found(id, true)
+	tools.dungeon_found = func(id: StringName):
+		if RealmData.kind_of(id) != &"":
+			realms.mark_found(id, true)
+		else:
+			dungeons.mark_found(id, true)
 	tools.toast.connect(combat_hud.toast)
 	add_child(tools)
 
 func _craft_context() -> Dictionary:
-	return {"at_safe": MonsterSpawner.in_safe_zone(player.global_position, monsters.safe_zones), "in_dungeon": dungeons.in_dungeon()}
+	return {"at_safe": MonsterSpawner.in_safe_zone(player.global_position, monsters.safe_zones), "in_dungeon": in_area()}
 
 func _study_stats() -> Dictionary:
 	var found := 0
@@ -310,6 +341,9 @@ func _spot_targets() -> Array:
 	for s in dungeons.sites:
 		if not dungeons.state(s["id"])["found"]:
 			out.append({"id": s["id"], "pos": s["pos"], "kind": &"dungeon", "name": s["name"]})
+	for s in realms.enabled_sites():
+		if not realms.state(s["kind"])["found"]:
+			out.append({"id": s["id"], "pos": s["pos"], "kind": &"dungeon", "name": s["gate"]})
 	return out
 
 func _bearing_targets() -> Array:
@@ -417,6 +451,7 @@ func _on_player_died() -> void:
 		c.inv.coins -= lost
 		c.revive()
 		dungeons.leave(true)
+		realms.leave(true)
 		player.clear_oneshot()
 		player.place_at(respawn_point())
 		$CameraRig.global_position = player.global_position
@@ -430,6 +465,7 @@ func _on_rested() -> void:
 func return_home() -> void:
 	combat_hud.show_fade("", "", func():
 		dungeons.leave(true)
+		realms.leave(true)
 		player.place_at(respawn_point())
 		$CameraRig.global_position = player.global_position, 0.2)
 
@@ -459,6 +495,7 @@ func _restore(args: PackedStringArray) -> void:
 	var dd = Discovery.extra.get("dungeons", {})
 	if dd is Dictionary:
 		dungeons.from_data(dd)
+	realms.from_data(Discovery.extra.get("realms")) # none in a save from before 4-5: all as new
 	var stud = Discovery.extra.get("studies")
 	if stud is Dictionary:
 		player.combat.studies.from_dict(stud)
@@ -486,9 +523,10 @@ func _restore(args: PackedStringArray) -> void:
 func save_game() -> void:
 	if in_title:
 		return
-	var at := dungeons.outside_pos() if dungeons.in_dungeon() else devices.save_pos(player.global_position)
+	var at := dungeons.outside_pos() if dungeons.in_dungeon() else (realms.outside_pos() if realms.in_realm() else devices.save_pos(player.global_position))
 	Discovery.extra["state"] = SaveBridge.capture(at, $Exploration.grid, env.day)
 	Discovery.extra["dungeons"] = dungeons.to_data()
+	Discovery.extra["realms"] = realms.to_data()
 	Discovery.extra["hero"] = {"stats": player.combat.stats.to_dict(), "inv": player.combat.inv.to_dict(), "skills": player.combat.skills.to_dict(), "powers": player.combat.powers.to_dict()}
 	Discovery.extra["build"] = build.to_data()
 	Discovery.extra["studies"] = player.combat.studies.to_dict()
@@ -545,9 +583,9 @@ func _build_history() -> void:
 	history_world = HistoryWorld.new()
 	history_world.name = "HistoryWorld"
 	add_child(history_world)
-	history_world.setup(gen, player, {"positions": positions, "sites": dungeons.sites})
+	history_world.setup(gen, player, {"positions": positions, "sites": dungeons.sites + realms.enabled_sites()})
 	history_world.toast = combat_hud.toast
-	history_world.in_dungeon = dungeons.in_dungeon
+	history_world.in_dungeon = in_area
 	history_world.changed.connect(_rebuild_safe_zones)
 	history_world.research_requested.connect(open_research)
 	history_world.chronicle_requested.connect(func(): if not UiState.any_open(): $Journal.open_chronicle())
@@ -609,7 +647,7 @@ func _levels() -> Dictionary:
 	return out
 
 func _research_ctx() -> Dictionary:
-	return {"levels": _levels(), "items": player.combat.inv.items, "in_dungeon": dungeons.in_dungeon()}
+	return {"levels": _levels(), "items": player.combat.inv.items, "in_dungeon": in_area()}
 
 func _explorer_ctx() -> Dictionary:
 	var positions := {}
@@ -623,8 +661,8 @@ func _explorer_ctx() -> Dictionary:
 func open_research(where: StringName, near: StringName = &"") -> void:
 	if UiState.any_open() or not player.input_enabled or player.combat.stats.is_dead():
 		return
-	if dungeons.in_dungeon():
-		combat_hud.toast("ダンジョンの中では研究できない")
+	if in_area():
+		combat_hud.toast("ここでは研究できない" if realms.in_realm() else "ダンジョンの中では研究できない")
 		return
 	research_menu.open_at(where, near)
 
@@ -647,7 +685,7 @@ func _history_process(delta: float) -> void:
 
 ## Notices wait in dungeons, boss fights, conversations and fades.
 func _history_busy() -> bool:
-	return dungeons.in_dungeon() or combat_hud.boss_shown() or combat_hud.fading() or story.dialogue.is_open()
+	return in_area() or combat_hud.boss_shown() or combat_hud.fading() or story.dialogue.is_open()
 
 func _on_history_recorded(rec: Dictionary) -> void:
 	var who: String = rec["actor"]["name"]
@@ -765,6 +803,8 @@ func spawn_horse(at: Vector3) -> void:
 func _call_horse() -> void:
 	if horse == null:
 		combat_hud.toast("まだ馬を持っていない")
+	elif realms.in_realm():
+		combat_hud.toast("ここには馬を呼べない")
 	elif dungeons.in_dungeon():
 		combat_hud.toast("ダンジョンの中には馬を呼べない")
 	elif not player.riding():
@@ -806,6 +846,18 @@ func _dev_args(args: PackedStringArray) -> void:
 		elif a.begins_with("--enter="): # dev: walk into a dungeon (site id) after a few seconds
 			var sid := StringName(a.substr(8))
 			get_tree().create_timer(4.0).timeout.connect(func(): dungeons.enter(dungeons.site(sid)))
+		elif a.begins_with("--realm="): # dev: --realm=sky: walk into a far realm after 4 s (the power is given)
+			var rk := StringName(a.substr(8))
+			if RealmData.NEEDS.get(rk, &"") != &"":
+				player.combat.powers.grant(RealmData.NEEDS[rk])
+			get_tree().create_timer(4.0).timeout.connect(func(): realms.enter(realms.site(rk)))
+		elif a.begins_with("--realm-warp="): # dev: --realm-warp=a5|b1|c1|boss after --realm
+			var isl := StringName(a.substr(13))
+			realms.entered.connect(func(_s): get_tree().create_timer(0.5).timeout.connect(func(): realms.warp(isl)), CONNECT_ONE_SHOT)
+		elif a == "--realm-boss": # dev: after --realm, stand before the guardian
+			realms.entered.connect(func(_s): get_tree().create_timer(0.5).timeout.connect(func(): realms.warp(&"boss")), CONNECT_ONE_SHOT)
+		elif a == "--realm-done": # dev: every find, shrine and the mark at once (QA)
+			realms.dev_done()
 		elif a.begins_with("--warp="): # dev: --warp=goal after --enter
 			var kind := StringName(a.substr(7))
 			get_tree().create_timer(9.0).timeout.connect(func(): dungeons.warp(kind))
@@ -837,6 +889,16 @@ func _dev_args(args: PackedStringArray) -> void:
 					$Journal.open_chronicle()
 				elif which == "journal":
 					$Journal.toggle()
+				elif which == "realm-map": # 4-5: the sketch map inside a realm (once inside)
+					if realms.in_realm() and realms.sky:
+						realm_map.open()
+					else:
+						realms.entered.connect(func(_s): get_tree().create_timer(1.0).timeout.connect(realm_map.open), CONNECT_ONE_SHOT)
+				elif which == "realms": # 4-5: the 世界図鑑's 三つの地 tab
+					$Journal.open_realms()
+				elif which == "craft": # 4-5: the smithy's 素材で作る
+					shop_menu.open_shop(&"weapons", "鍛冶屋", "素材を持ってきたなら、打ってやろう。")
+					shop_menu.show_craft()
 				elif which == "creatures": # 4-4: the 生き物 tab with the 生態の地図
 					$Journal.open_creatures()
 				elif which == "research":

@@ -87,6 +87,26 @@ func set_underground(on: bool, tint := Color(0.2, 0.22, 0.26)) -> void:
 		apply_quality(Quality.current) # restores volumetric fog per preset
 	_update()
 
+var realm := &"" ## 4-5〜4-7: the far realm being shown (&"" on the map)
+var _ground_col := Color(0.18, 0.2, 0.16)
+
+## A far realm's air (&"" puts the map's back). 浮遊大陸 keeps the sky and the clock, with a
+## clear pale-blue haze and the sky's lower half pale (no ground under the clouds).
+func set_realm(kind: StringName) -> void:
+	realm = kind
+	var env := environment
+	var sky_mat := env.sky.sky_material as PhysicalSkyMaterial
+	if kind == &"":
+		if sky_mat:
+			sky_mat.ground_color = _ground_col
+		apply_quality(Quality.current) # volumetric fog, SSAO and the fog's reach as the preset has them
+	else:
+		env.volumetric_fog_enabled = false
+		env.ssao_enabled = false
+		if sky_mat and kind == &"sky":
+			sky_mat.ground_color = Color(0.62, 0.7, 0.84)
+	_update()
+
 func _process(delta: float) -> void:
 	if not frozen:
 		day.advance(delta)
@@ -129,3 +149,8 @@ func _update() -> void:
 	env.fog_density = lerpf(0.0015, 0.012, mist)
 	env.volumetric_fog_density = lerpf(0.004, 0.012, mist)
 	env.fog_depth_begin = lerpf(150.0 if Quality.current == Quality.Level.LOW else 250.0, 20.0, mist)
+	if realm == &"sky":
+		env.fog_light_color = fog_night.lerp(Color(0.86, 0.92, 1.0).lerp(fog_dusk, low_k * day_k * 0.6), day_k)
+		env.fog_density = 0.0010
+		env.fog_depth_begin = 120.0
+		env.fog_depth_end = 1200.0

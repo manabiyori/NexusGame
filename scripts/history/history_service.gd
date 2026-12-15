@@ -240,7 +240,7 @@ func add_note(actor: Dictionary, line: int) -> Dictionary:
 	return _res(true, "", _append(&"note", &"", actor, {"line": line}))
 
 func add_milestone(what: String, id: String) -> Dictionary:
-	if not what in ["boss", "base"]:
+	if not what in ["boss", "base"] + HistoryText.REALM_WHATS:
 		return _res(false, "invalid")
 	for r in records({"kinds": [&"milestone"]}):
 		if r["data"].get("what") == what and r["data"].get("id") == id:

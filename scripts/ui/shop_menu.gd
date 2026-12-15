@@ -13,6 +13,8 @@ var _tabs: HBoxContainer
 var _list: VBoxContainer
 var _desc: Label
 var _selling := false
+var realms: RealmRun ## 4-5: the 「素材で作る」 tab appears once a realm with recipes here was entered
+var _crafting := false
 
 func _build() -> void:
 	var top := HBoxContainer.new()
@@ -44,7 +46,21 @@ func open_shop(shop: StringName, title: String, greeting: String) -> void:
 	_title.text = title
 	_greet.text = greeting
 	_selling = false
+	_crafting = false
 	open()
+
+## Opens on the 「素材で作る」 tab (when the shop has one).
+func show_craft() -> void:
+	if _craft_ids().is_empty():
+		return
+	_selling = false
+	_crafting = true
+	_refresh()
+
+## Recipes this shop shows: only those of a realm already entered.
+func _craft_ids() -> Array:
+	var st := func(k): return realms.state(k) if realms else {}
+	return RealmCraft.for_shop(_shop).filter(func(id): return st.call(RealmCraft.RECIPES[id]["kind"]).get("entered", false))
 
 func _refresh() -> void:
 	_coins.text = "%d 晶貨" % combat.inv.coins
@@ -53,14 +69,32 @@ func _refresh() -> void:
 	if _shop == &"inn":
 		_refresh_inn()
 		return
-	var buy_tab := row("買う", "", func(): _selling = false; _refresh())
-	var sell_tab := row("売る", "", func(): _selling = true; _refresh())
-	for t in [buy_tab, sell_tab]:
-		t.custom_minimum_size = Vector2(140, 36)
+	var buy_tab := row("買う", "", func(): _selling = false; _crafting = false; _refresh())
+	var sell_tab := row("売る", "", func(): _selling = true; _crafting = false; _refresh())
+	var tabs := [buy_tab, sell_tab]
+	var craft_tab: Button = null
+	var crafts := _craft_ids()
+	if crafts.is_empty():
+		_crafting = false
+	else:
+		craft_tab = row("素材で作る", "", func(): _selling = false; _crafting = true; _refresh())
+		tabs.append(craft_tab)
+	for t in tabs:
+		t.custom_minimum_size = Vector2(170 if t == craft_tab else 140, 36)
 		_tabs.add_child(t)
-	(sell_tab if _selling else buy_tab).add_theme_color_override("font_color", GOLD)
+	(craft_tab if _crafting else (sell_tab if _selling else buy_tab)).add_theme_color_override("font_color", GOLD)
 	var first: Button = null
-	if _selling:
+	if _crafting:
+		for id in crafts:
+			var it := ItemDB.get_item(id)
+			var why := RealmCraft.why_not(id, combat.inv)
+			var b := row(it.name, "%d 晶貨" % RealmCraft.RECIPES[id]["coins"], _craft.bind(id), why != "")
+			b.focus_entered.connect(_describe_craft.bind(id))
+			b.mouse_entered.connect(_describe_craft.bind(id))
+			_list.add_child(b)
+			if first == null:
+				first = b
+	elif _selling:
 		var ids := combat.inv.items.keys().filter(func(i): return ItemDB.get_item(i).sell > 0)
 		for id in ids:
 			var it := ItemDB.get_item(id)
@@ -111,6 +145,20 @@ func _describe(id: StringName) -> void:
 		&"armor":
 			stat = "守備力 %d　（いま %d → %+d）\n" % [it.defense, combat.inv.defense_bonus(), it.defense - combat.inv.defense_bonus()]
 	_desc.text = stat + it.desc
+
+func _describe_craft(id: StringName) -> void:
+	_describe(id)
+	var why := RealmCraft.why_not(id, combat.inv)
+	_desc.text = "素材：%s\n%s" % [RealmCraft.cost_text(id), why if why != "" else _desc.text]
+
+func _craft(id: StringName) -> void:
+	var it := ItemDB.get_item(id)
+	if RealmCraft.make(id, combat.inv, combat.studies):
+		combat.inv.equip(id)
+		_greet.text = "ほらよ、%s だ。遠い地の素材は手になじむな。さっそく装備しておいた。" % it.name
+	else:
+		_greet.text = "素材がそろったら、また来な。"
+	_refresh()
 
 func _buy(id: StringName) -> void:
 	match Shop.buy(combat.inv, id, combat.skills.bonus(&"shop_discount")):
