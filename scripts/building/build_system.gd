@@ -41,6 +41,7 @@ var lift := 0.0 ## 自由置き: added height (m)
 var remove_guard: Callable
 var can_build: Callable
 var _nodes := {} ## piece Dictionary (by instance key) -> Node3D
+var _flickers: Array = [] ## fire lights of placed pieces (was a walk over every piece each tick)
 var _ghost: Node3D
 var _ghost_type: String = ""
 var _ghost_ok_mat: StandardMaterial3D
@@ -137,6 +138,10 @@ func _add(pc: Dictionary) -> void:
 		pc["a"] = int(pc.get("rot", 0)) * 6
 	pieces.append(pc)
 	var node := BuildPieces.make(pc["type"])
+	BuildPieces.bake(node, pc["type"])
+	for l in node.get_children():
+		if l is OmniLight3D and l.has_meta("flicker"):
+			_flickers.append(l)
 	add_child(node)
 	node.global_position = pc["pos"]
 	node.rotation.y = pc["a"] * PI / 12.0
@@ -256,10 +261,10 @@ func toggle_free() -> void:
 
 func _physics_process(delta: float) -> void:
 	_t += delta
-	for n in _nodes.values():
-		for l in n.get_children():
-			if l is OmniLight3D and l.has_meta("flicker"):
-				l.light_energy = l.get_meta("base_e") * (0.85 + 0.15 * sin(_t * 11.0 + l.get_instance_id()) * sin(_t * 7.3))
+	if not _flickers.is_empty():
+		_flickers = _flickers.filter(func(l): return is_instance_valid(l))
+		for l in _flickers:
+			l.light_energy = l.get_meta("base_e") * (0.85 + 0.15 * sin(_t * 11.0 + l.get_instance_id()) * sin(_t * 7.3))
 	if player == null:
 		return
 	var can := player.input_enabled and not UiState.any_open() and not player.combat.stats.is_dead()

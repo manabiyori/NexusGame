@@ -12,8 +12,7 @@ func build(p_gen: TerrainGen) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/terrain.gdshader")
 	mat.set_shader_parameter("water_level", TerrainGen.WATER_LEVEL)
-	var img := Image.create_from_data(TerrainGen.RES, TerrainGen.RES, false, Image.FORMAT_RF, gen.heights().to_byte_array())
-	mat.set_shader_parameter("height_tex", ImageTexture.create_from_image(img))
+	mat.set_shader_parameter("slope_tex", ImageTexture.create_from_image(slope_image(gen.heights())))
 	mat.set_shader_parameter("half_size", TerrainGen.HALF_SIZE)
 	mat.set_shader_parameter("cell", TerrainGen.CELL)
 	for layer in [["grass", "Grass004"], ["dirt", "Ground037"], ["rock", "Rock030"], ["mud", "Ground054"]]:
@@ -33,6 +32,22 @@ func build(p_gen: TerrainGen) -> void:
 				add_child(mi)
 	_build_collision()
 	_build_water()
+
+## Per height texel (x = column, y = row): (h[x-1] - h[x+1], h[y-1] - h[y+1]), edges clamped.
+## The terrain shader filters this once per pixel instead of fetching four heights.
+static func slope_image(h: PackedFloat32Array) -> Image:
+	var n := TerrainGen.RES
+	var out := PackedFloat32Array()
+	out.resize(n * n * 2)
+	for z in n:
+		var zu := maxi(z - 1, 0) * n
+		var zd := mini(z + 1, n - 1) * n
+		var row := z * n
+		for x in n:
+			var i := (row + x) * 2
+			out[i] = h[row + maxi(x - 1, 0)] - h[row + mini(x + 1, n - 1)]
+			out[i + 1] = h[zu + x] - h[zd + x]
+	return Image.create_from_data(n, n, false, Image.FORMAT_RGF, out.to_byte_array())
 
 func _build_collision() -> void:
 	var body := StaticBody3D.new()

@@ -32,7 +32,7 @@ func _ready() -> void:
 	_update()
 
 func apply_quality(level: Quality.Level) -> void:
-	Quality.apply(level, get_viewport(), environment, sun)
+	Quality.apply(level, get_viewport(), environment, sun, moon)
 
 func _make_environment() -> Environment:
 	var sky_mat := PhysicalSkyMaterial.new()
