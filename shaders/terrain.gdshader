@@ -1,5 +1,8 @@
 shader_type spatial;
 // Blends grass / dirt / rock / mud by slope, height and noise. Two UV scales reduce visible tiling.
+// Cost notes: a layer is only sampled where its weight is above zero (textureGrad keeps the
+// mip choice identical inside the branches), and the normal comes from one fetch of a
+// pre-differenced height texture instead of four.
 
 uniform sampler2D grass_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -11,7 +14,9 @@ uniform sampler2D mud_albedo : source_color, filter_linear_mipmap_anisotropic, r
 uniform sampler2D mud_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float water_level = 8.0;
 uniform float tile = 0.25;
-uniform sampler2D height_tex : filter_linear, repeat_disable;
+// Per height texel: (h[x-1] - h[x+1], h[z-1] - h[z+1]). Bilinear filtering of these differences
+// equals the old four bilinear height fetches differenced in the shader.
+uniform sampler2D slope_tex : filter_linear, repeat_disable;
 uniform float half_size = 512.0;
 uniform float cell = 2.0;
 
@@ -21,15 +26,12 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-// Normal from the shared height texture: identical across all detail levels (no seams).
+// Normal from the shared height data: identical across all detail levels (no seams).
 vec3 height_normal(vec2 xz) {
-	vec2 ts = 1.0 / vec2(textureSize(height_tex, 0));
+	vec2 ts = 1.0 / vec2(textureSize(slope_tex, 0));
 	vec2 uv = (xz + half_size) / (2.0 * half_size) + ts * 0.5;
-	float l = texture(height_tex, uv - vec2(ts.x, 0)).r;
-	float r = texture(height_tex, uv + vec2(ts.x, 0)).r;
-	float d = texture(height_tex, uv - vec2(0, ts.y)).r;
-	float u = texture(height_tex, uv + vec2(0, ts.y)).r;
-	return normalize(vec3(l - r, 2.0 * cell, d - u));
+	vec2 g = texture(slope_tex, uv).rg;
+	return normalize(vec3(g.x, 2.0 * cell, g.y));
 }
 
 // Integer hash: exact per lattice point (sin-based hashes break into seams on GPUs).
@@ -46,14 +48,19 @@ float vnoise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 
-vec3 samp(sampler2D t, vec2 uv, float far) {
-	vec3 a = texture(t, uv).rgb;
-	vec3 b = texture(t, uv * 0.23 + 0.31).rgb;
+vec3 samp(sampler2D t, vec2 uv, vec2 dx, vec2 dy, float far) {
+	vec3 a = textureGrad(t, uv, dx, dy).rgb;
+	if (far <= 0.0) {
+		return a;
+	}
+	vec3 b = textureGrad(t, uv * 0.23 + 0.31, dx * 0.23, dy * 0.23).rgb;
 	return mix(a, (a + b) * 0.5, far);
 }
 
 void fragment() {
 	vec2 uv = world_pos.xz * tile;
+	vec2 dx = dFdx(uv);
+	vec2 dy = dFdy(uv);
 	float dist = length(world_pos - CAMERA_POSITION_WORLD);
 	float far = smoothstep(20.0, 90.0, dist);
 	vec3 world_nrm = height_normal(world_pos.xz);
@@ -67,12 +74,24 @@ void fragment() {
 	w_dirt = max(w_dirt, smoothstep(0.12, 0.22, slope) * (1.0 - w_rock) * (1.0 - w_mud));
 	float w_grass = max(0.0, 1.0 - w_rock - w_mud - w_dirt);
 
-	vec3 col = samp(grass_albedo, uv, far) * w_grass * vec3(0.92, 1.0, 0.85)
-		+ samp(dirt_albedo, uv, far) * w_dirt
-		+ samp(rock_albedo, uv * 0.5, far) * w_rock
-		+ samp(mud_albedo, uv, far) * w_mud;
-	vec3 nm = texture(grass_normal, uv).rgb * w_grass + texture(dirt_normal, uv).rgb * w_dirt
-		+ texture(rock_normal, uv * 0.5).rgb * w_rock + texture(mud_normal, uv).rgb * w_mud;
+	vec3 col = vec3(0.0);
+	vec3 nm = vec3(0.0);
+	if (w_grass > 0.0) {
+		col += samp(grass_albedo, uv, dx, dy, far) * w_grass * vec3(0.92, 1.0, 0.85);
+		nm += textureGrad(grass_normal, uv, dx, dy).rgb * w_grass;
+	}
+	if (w_dirt > 0.0) {
+		col += samp(dirt_albedo, uv, dx, dy, far) * w_dirt;
+		nm += textureGrad(dirt_normal, uv, dx, dy).rgb * w_dirt;
+	}
+	if (w_rock > 0.0) {
+		col += samp(rock_albedo, uv * 0.5, dx * 0.5, dy * 0.5, far) * w_rock;
+		nm += textureGrad(rock_normal, uv * 0.5, dx * 0.5, dy * 0.5).rgb * w_rock;
+	}
+	if (w_mud > 0.0) {
+		col += samp(mud_albedo, uv, dx, dy, far) * w_mud;
+		nm += textureGrad(mud_normal, uv, dx, dy).rgb * w_mud;
+	}
 	// Large-scale color variation breaks repetition.
 	col *= mix(0.82, 1.08, vnoise(world_pos.xz * 0.012));
 	ALBEDO = col;
