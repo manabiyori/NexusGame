@@ -29,6 +29,7 @@ func setup(p_gen: TerrainGen, p_player: Player, p_places: Dictionary) -> void:
 	History.route_opened.connect(func(_r, _v): refresh())
 	History.facility_built.connect(func(_r, _f): refresh())
 	History.stage_changed.connect(func(_s, _st, _rec): _refresh_spots())
+	History.study_started.connect(func(_s, _a, _r): _refresh_spots())
 	History.recorded.connect(func(rec):
 		if rec["kind"] == "route_walked":
 			refresh())
@@ -172,15 +173,27 @@ func _refresh_spots() -> void:
 	for s in HistoryData.SUBJECTS:
 		var id: StringName = s["id"]
 		var want: bool = s["where"] == &"site" and History.stage_of(id) == 1 and places["positions"].has(id)
+		var label := _spot_label(id)
+		if want and _spots.has(id) and _spots[id].get_meta("label", "") != label:
+			_spots[id].queue_free() # the label changed (a study started or ended): put it again
+			_spots.erase(id)
 		if want and not _spots.has(id):
 			var r := HistoryData.LANDMARK_SITE_RADIUS if HistoryData.is_landmark(id) else HistoryData.SITE_RADIUS
-			var it := Interactable.make("解明を始める：%s" % HistoryData.name_of(id), r, func(): research_requested.emit(&"site", id))
+			var it := Interactable.make(label, r, func(): research_requested.emit(&"site", id))
+			it.set_meta("label", label)
 			add_child(it)
 			it.global_position = places["positions"][id]
 			_spots[id] = it
 		elif not want and _spots.has(id):
 			_spots[id].queue_free()
 			_spots.erase(id)
+
+## "解明を始める", or "研究のようすを見る" while the player's own study of it runs.
+func _spot_label(id: StringName) -> String:
+	var st = History.subject_info(id)["studying"]
+	if st != null and st["actor"] is Dictionary and st["actor"].get("id", "") == History.me().get("id", "-"):
+		return "研究のようすを見る：%s" % HistoryData.name_of(id)
+	return "解明を始める：%s" % HistoryData.name_of(id)
 
 ## The subject whose spot the player stands in (or &"").
 func site_here() -> StringName:
