@@ -40,5 +40,6 @@ func test_guard_keeps_walking_on_floor_and_falling() -> void:
 	assert_near(Monster.keep_height(0.0, 0.3, 0.0, true, false), 0.0, 1e-5, "left the floor going up a face")
 
 func test_monsters_stop_at_slopes_the_hero_can_still_climb() -> void:
-	assert_true(Monster.MAX_SLOPE_DEG <= 45.0)
+	assert_true(Monster.MAX_SLOPE_DEG <= 50.0, "cliffs stay a refuge")
+	assert_true(Monster.MAX_SLOPE_DEG >= 47.0, "a 44° rise (its triangles a little steeper) is still walked up when chasing")
 	assert_true(Player.MAX_CLIMB_DEG - Monster.MAX_SLOPE_DEG >= 10.0, "steep faces are a refuge")

@@ -111,14 +111,24 @@ var creator: CharacterCreate
 func _maybe_create_character() -> void:
 	if not has_look():
 		creator.open()
-	else:
+	elif not dev_entry():
 		story.begin()
 
 func _on_look_chosen(l: HeroLook) -> void:
 	_look_chosen = true
 	player.apply_look(l)
 	save_game()
-	story.begin()
+	if not dev_entry():
+		story.begin()
+
+## Dev runs that go straight somewhere (a realm, a dungeon, a flow, a test): the opening lines
+## would cover the screen, so they are left for a normal start.
+static func dev_entry() -> bool:
+	for a in OS.get_cmdline_user_args():
+		for p in ["--realm=", "--enter=", "--city-flow", "--chase-test", "--sky-dungeon", "--city-dungeon", "--flow", "--boss", "--cliff-test"]:
+			if a.begins_with(p):
+				return true
+	return false
 
 ## Combat layer: monsters, combat HUD, death and respawn.
 func _build_adventure() -> void:
@@ -795,6 +805,17 @@ var _look_chosen := false
 
 ## Dev (--cliff-test): the hero on the top of the steepest cliff with a flat top, monsters at its
 ## foot; after 15 s prints how far above the foot each kind got ([cliff] lines).
+var _dev_flow_node: DevFlow
+
+## The dev runner that plays by itself (--city-flow, --city-dungeon --flow, --chase-test).
+func _dev_flow() -> DevFlow:
+	if _dev_flow_node == null:
+		_dev_flow_node = DevFlow.new()
+		_dev_flow_node.name = "DevFlow"
+		add_child(_dev_flow_node)
+		_dev_flow_node.setup(self)
+	return _dev_flow_node
+
 func _dev_cliff_test() -> void:
 	var h := gen.heights()
 	var n := TerrainGen.RES
@@ -937,7 +958,19 @@ func _dev_args(args: PackedStringArray) -> void:
 		elif a == "--boss": # dev: after --enter=big_*, go straight to the boss hall
 			get_tree().create_timer(8.0).timeout.connect(func(): dungeons.dev_boss())
 		elif a == "--flow": # dev: after --enter, clear a floor, descend and leave (prints [flow])
-			get_tree().create_timer(9.0).timeout.connect(func(): dungeons.dev_flow())
+			if args.has("--city-dungeon"): # 忘れ路の地下: lamps, stairs, keeper, guardian, reward (prints [dflow])
+				_dev_flow().city_dungeon_flow.call_deferred()
+			else:
+				get_tree().create_timer(9.0).timeout.connect(func(): dungeons.dev_flow())
+		elif a.begins_with("--city-flow"): # dev: with --realm=city, play the city through (prints [cflow]); =check reads a save back
+			var check := a == "--city-flow=check"
+			realms.entered.connect(func(_s): get_tree().create_timer(1.5).timeout.connect(func(): _dev_flow().city_flow(check)), CONNECT_ONE_SHOT)
+		elif a.begins_with("--chase-test"): # dev: monsters chase the hero up slopes, steps and bridges (prints [chase]); =land|sky|city
+			var where := a.get_slice("=", 1) if a.contains("=") else "land"
+			if where == "land":
+				get_tree().create_timer(3.0).timeout.connect(func(): _dev_flow().chase_test(where))
+			else:
+				realms.entered.connect(func(_s): get_tree().create_timer(1.5).timeout.connect(func(): _dev_flow().chase_test(where)), CONNECT_ONE_SHOT)
 		elif a.begins_with("--power="): # dev: --power=wind_ride,root_climb
 			for id in a.substr(8).split(","):
 				player.combat.powers.grant(StringName(id))

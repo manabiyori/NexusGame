@@ -26,9 +26,12 @@ static func mat(id: String) -> StandardMaterial3D:
 			m.albedo_color = Color(0.3, 0.27, 0.38)
 			m.roughness = 0.7
 		"gold":
-			m.albedo_color = Color(0.85, 0.7, 0.4)
-			m.metallic = 0.7
+			m.albedo_color = Color(0.95, 0.78, 0.42)
+			m.metallic = 0.6
 			m.roughness = 0.35
+			m.emission_enabled = true # a faint glow of its own: gold, not brown, under the dim light
+			m.emission = Color(1.0, 0.76, 0.32)
+			m.emission_energy_multiplier = 0.35
 		"weave":
 			m.albedo_color = Color(0.7, 0.85, 1.0)
 			m.emission_enabled = true

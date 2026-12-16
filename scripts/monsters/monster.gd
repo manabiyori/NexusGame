@@ -5,9 +5,10 @@ extends CharacterBody3D
 signal killed(m: Monster)
 
 const GRAVITY := 20.0
-## Steepest ground a monster walks up: well under the hero's (Player.MAX_CLIMB_DEG 60), so a steep
-## face of the terrain (whose triangles are often 50°+) is a refuge, not a ramp.
-const MAX_SLOPE_DEG := 45.0
+## Steepest ground a monster walks up: under the hero's (Player.MAX_CLIMB_DEG 60), so a steep face
+## of the terrain (whose triangles are often 50°+) is a refuge, not a ramp. 48, not 45: a rise of
+## 44° over a cell has triangles a little steeper, and at 45 monsters stopped at its foot.
+const MAX_SLOPE_DEG := 48.0
 const FLASH_WINDUP := Color(1.0, 0.45, 0.1)
 const FLASH_HIT := Color(1.0, 1.0, 1.0)
 

@@ -325,7 +325,7 @@ func _build_plaza() -> void:
 			var mid := (p + q) * 0.5 + Vector3(0, 7.7, 0)
 			_box(a, "dark", mid, Vector3(0.9, 0.9, p.distance_to(q) + 1.0), false, Basis.looking_at(q - p, Vector3.UP))
 	for d in [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)]:
-		_arch(a, d * 24.8, 8.0, atan2(d.x, d.z) + PI * 0.5)
+		_arch(a, d * 24.8, 8.0, atan2(d.x, d.z)) # its pillars either side of the street
 	# benches and planters among the columns
 	for k in 6:
 		var ang := TAU * k / 6.0 + 0.5
