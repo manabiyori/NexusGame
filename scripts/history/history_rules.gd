@@ -19,8 +19,10 @@ static func can_start(h: HistoryService, subject: StringName, ctx: Dictionary) -
 	if ctx.get("in_dungeon", false):
 		return _no("ダンジョンの中では始められない")
 	var studying = info["studying"]
-	if studying != null and studying["actor"]["kind"] == "player":
+	if studying != null and studying["actor"].get("id") == h.me()["id"]:
 		return _no("研究中（あと %s）" % HistoryData.mmss(studying["ready_t"] - h.now()))
+	if studying != null and studying["actor"]["kind"] == "player": # someone else in the shared world
+		return _no("%sさんが研究中（あと %s）" % [studying["actor"]["name"], HistoryData.about_min(studying["ready_t"] - h.now())])
 	var lv: int = ctx.get("levels", {}).get(s["study"], 1)
 	if lv < s["lv"]:
 		return _no("%s Lv%d で解明できる" % [StudyData.name_of(s["study"]), s["lv"]])
@@ -36,7 +38,7 @@ static func can_start(h: HistoryService, subject: StringName, ctx: Dictionary) -
 	if h.free_slots() <= 0:
 		var names: Array[String] = []
 		for r in h.studies_running():
-			if r["actor"]["kind"] == "player":
+			if r["actor"].get("id") == h.me()["id"]:
 				names.append(HistoryData.name_of(r["subject"]))
 		return _no("研究席がいっぱい（%sを研究中）" % "・".join(names))
 	if studying != null:
