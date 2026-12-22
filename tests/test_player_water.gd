@@ -65,3 +65,41 @@ func test_dry_start_stays_put() -> void:
 	var gen := TerrainGen.new(GameConfig.NEXUS_SEED)
 	var p := Vector3(0, 0, 0)
 	assert_true(Player.nearest_dry(gen, p).is_equal_approx(Vector3(0, gen.height_at(0, 0), 0)))
+
+# --- 4-7: the swimmer's pose (no T-pose hanging in the water) -------------------------------------
+
+func test_swim_pose_still_treads_water() -> void:
+	var p := Player.swim_pose(0.0, 0.0)
+	assert_eq(p[0], "Swim_Tread")
+	assert_near(p[2], 0.0, 0.001)
+
+func test_swim_pose_forward_lies_level() -> void:
+	var p := Player.swim_pose(5.0, 0.0)
+	assert_eq(p[0], "Swim_Fwd")
+	assert_near(p[2], 0.0, 0.001)
+
+func test_swim_pose_rising_and_diving() -> void:
+	var up := Player.swim_pose(0.0, Player.DIVE_SPEED)
+	assert_eq(up[0], "Swim_Tread")
+	assert_true(up[1] > 1.2, "kicks harder going up")
+	var up_fwd := Player.swim_pose(5.0, Player.DIVE_SPEED)
+	assert_eq(up_fwd[0], "Swim_Fwd")
+	assert_true(up_fwd[2] > 0.3, "head up while rising forward")
+	var down := Player.swim_pose(0.0, -Player.DIVE_SPEED)
+	assert_eq(down[0], "Swim_Fwd")
+	assert_true(down[2] < -0.9, "head first straight down")
+	var down_fwd := Player.swim_pose(5.0, -Player.DIVE_SPEED)
+	assert_true(down_fwd[2] < -0.3 and down_fwd[2] > down[2], "angled down while diving forward")
+
+func test_tread_animation_lowers_the_arms() -> void:
+	var lib := HeroModel._anim_library()
+	assert_true(lib.has_animation(&"Swim_Tread"))
+	var tread := lib.get_animation(&"Swim_Tread")
+	var src := lib.get_animation(&"Swim_Idle")
+	assert_eq(tread.loop_mode, Animation.LOOP_LINEAR)
+	var t := tread.find_track(NodePath("%GeneralSkeleton:LeftUpperArm"), Animation.TYPE_ROTATION_3D)
+	var s := src.find_track(NodePath("%GeneralSkeleton:LeftUpperArm"), Animation.TYPE_ROTATION_3D)
+	assert_true(t >= 0 and s >= 0)
+	var qt: Quaternion = tread.rotation_track_interpolate(t, 0.5)
+	var qs: Quaternion = src.rotation_track_interpolate(s, 0.5)
+	assert_true(qt.angle_to(qs) > 0.2, "the arms come down from the T")

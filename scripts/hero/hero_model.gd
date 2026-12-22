@@ -25,7 +25,7 @@ const REGIONS := {
 	&"feet": ["Foot", "Toes"],
 }
 
-const LOOPED := ["Driving", "Idle", "Idle_Talking", "Jog_Fwd", "Sprint", "Jump", "Walk", "Swim_Fwd", "Swim_Idle", "Push"]
+const LOOPED := ["Driving", "Idle", "Idle_Talking", "Jog_Fwd", "Sprint", "Jump", "Walk", "Swim_Fwd", "Swim_Idle", "Swim_Tread", "Push"]
 
 static var _library: AnimationLibrary
 static var _masked := {} ## "sex|regions" -> ArrayMesh
@@ -183,7 +183,30 @@ static func _anim_library() -> AnimationLibrary:
 					a.remove_track(t)
 					continue
 				a.track_set_path(t, NodePath("%GeneralSkeleton" + path.substr(colon)))
+		_add_tread(_library)
 		for n in LOOPED:
 			if _library.has_animation(n):
 				_library.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	return _library
+
+## 4-7: "Swim_Tread" — treading water with the arms low and sculling, made from Swim_Idle (whose
+## arms stand straight out, like a T) with the upper arms turned part way to Idle's hanging arms.
+const TREAD_ARMS := 0.55 ## how far the upper arms go toward Idle's
+const TREAD_FOREARMS := 0.3
+static func _add_tread(lib: AnimationLibrary) -> void:
+	if not lib.has_animation(&"Swim_Idle") or not lib.has_animation(&"Idle"):
+		return
+	var tread: Animation = lib.get_animation(&"Swim_Idle").duplicate(true)
+	var idle := lib.get_animation(&"Idle")
+	for bone in ["LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm"]:
+		var path := NodePath("%GeneralSkeleton:" + bone)
+		var t := tread.find_track(path, Animation.TYPE_ROTATION_3D)
+		var i := idle.find_track(path, Animation.TYPE_ROTATION_3D)
+		if t < 0 or i < 0:
+			continue
+		var k: float = TREAD_FOREARMS if bone.ends_with("LowerArm") else TREAD_ARMS
+		for key in tread.track_get_key_count(t):
+			var q: Quaternion = tread.track_get_key_value(t, key)
+			var to: Quaternion = idle.rotation_track_interpolate(i, fmod(tread.track_get_key_time(t, key), idle.length))
+			tread.track_set_key_value(t, key, q.slerp(to, k))
+	lib.add_animation(&"Swim_Tread", tread)

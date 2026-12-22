@@ -20,6 +20,12 @@ const SWIM_FLOAT_K := 4.0
 ## The forward stroke lies flat, lower than the upright tread: lift the model so the back
 ## breaks the surface. Visual only; the body's collision stays at SWIM_FEET_Y.
 const SWIM_STROKE_LIFT := 0.6
+const SWIM_POSE_VY := 1.0 ## m/s up or down before the swimmer's pose turns to rising / diving
+const SWIM_PITCH_UP := 0.55 ## rad: head up, rising while swimming on
+const SWIM_PITCH_DOWN := 0.6 ## rad: head down, diving while swimming on
+const SWIM_PITCH_DIVE := 1.2 ## rad: head first, diving straight down
+const SWIM_TILT_EASE := 5.0
+const SWIM_PIVOT_Y := 0.9 ## the body tilts about its middle
 const ACCEL := 12.0
 const TURN_SPEED := 10.0
 # Powers from the dungeon guardians (see Powers)
@@ -67,6 +73,7 @@ var _cloud_used := false
 var hero: HeroModel
 var _anim: AnimationPlayer
 var _anim_name := ""
+var _tilt_y := 0.0 ## the model's height offset from the last swim tilt
 var _oneshot_left := 0.0 ## seconds a one-shot animation still owns the model
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
@@ -261,7 +268,20 @@ func _physics_process(delta: float) -> void:
 		var yaw := atan2(-velocity.x, -velocity.z)
 		model.rotation.y = lerp_angle(model.rotation.y, yaw, clampf((RIDE_TURN if mount else TURN_SPEED) * delta, 0, 1))
 	var lift := RIDE_LIFT if mount else (SWIM_STROKE_LIFT if swimming and flat.length() > 0.5 else 0.0)
-	model.position.y = lift if mount else move_toward(model.position.y, lift, delta * 2.0)
+	model.position.y = lift if mount else move_toward(model.position.y - _tilt_y, lift, delta * 2.0)
+	_tilt_y = 0.0
+	if not mount and (swimming or model.rotation.x != 0.0):
+		var y0 := model.position.y
+		var pitch: float = swim_pose(flat.length(), velocity.y)[2] if swimming and not climbing and not dead else 0.0
+		_swim_tilt(pitch, delta)
+		if absf(model.rotation.x) < 0.002 and not swimming:
+			model.rotation.x = 0.0
+			model.position.x = 0.0
+			model.position.z = 0.0
+			model.position.y = y0
+		_tilt_y = model.position.y - y0
+	elif mount and model.rotation.x != 0.0:
+		model.rotation.x = 0.0
 	_update_anim(flat.length(), sprinting)
 	moved.emit(global_position)
 
@@ -319,8 +339,32 @@ func is_sprinting() -> bool:
 		return Vector2(velocity.x, velocity.z).length() > 9.0
 	return Input.is_action_pressed("sprint") and stamina.can_sprint() and Vector2(velocity.x, velocity.z).length() > 5.0
 
+## 4-7: the swimmer's pose from its level speed and its up/down speed: [animation, play speed,
+## pitch (rad, + = head up)]. Still: treading water; up: kicking harder (head up when also moving
+## on); down: head first (straight down when not moving on).
+static func swim_pose(flat_speed: float, vy: float) -> Array:
+	var moving := flat_speed > 0.5
+	if vy > SWIM_POSE_VY:
+		return ["Swim_Fwd", 1.2, SWIM_PITCH_UP] if moving else ["Swim_Tread", 1.6, 0.0]
+	if vy < -SWIM_POSE_VY:
+		return ["Swim_Fwd", 1.2, -SWIM_PITCH_DOWN] if moving else ["Swim_Fwd", 1.0, -SWIM_PITCH_DIVE]
+	return ["Swim_Fwd", 1.0, 0.0] if moving else ["Swim_Tread", 1.0, 0.0]
+
+## Tilts the body about its middle (not its feet) to `pitch`, easing.
+func _swim_tilt(pitch: float, delta: float) -> void:
+	model.rotation.x = lerp_angle(model.rotation.x, pitch, clampf(SWIM_TILT_EASE * delta, 0, 1))
+	var piv := Vector3(0, SWIM_PIVOT_Y, 0)
+	var off := piv - model.basis * piv
+	model.position.x = off.x
+	model.position.z = off.z
+	model.position.y += off.y
+
 func _update_anim(speed: float, sprinting: bool) -> void:
-	if _anim == null or _oneshot_left > 0.0:
+	if _anim == null:
+		return
+	if not swimming and _anim.speed_scale != 1.0:
+		_anim.speed_scale = 1.0
+	if _oneshot_left > 0.0:
 		return
 	var want := "Idle"
 	if mount:
@@ -328,7 +372,9 @@ func _update_anim(speed: float, sprinting: bool) -> void:
 	elif climbing:
 		want = "Push"
 	elif swimming:
-		want = "Swim_Fwd" if speed > 0.5 else "Swim_Idle"
+		var pose := swim_pose(speed, velocity.y)
+		want = pose[0]
+		_anim.speed_scale = pose[1]
 	elif not is_on_floor():
 		want = "Jump"
 	elif speed > 6.0 and sprinting:
