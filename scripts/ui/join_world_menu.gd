@@ -24,8 +24,10 @@ func build(make_item: Callable, make_label: Callable, extra: Dictionary) -> void
 	_session = d.get("session", {}) if d is Dictionary and d.get("session") is Dictionary else {}
 	var old_name := str(d["me"].get("name", "")) if d is Dictionary and d.get("me") is Dictionary else ""
 	add_theme_constant_override("separation", 8)
-	add_child(make_label.call("みんなの世界に入る　—　世界の作り手から教わった合言葉を入れてください", 15))
-	_name = _field("表示名（12文字まで）", old_name, 12, false)
+	add_child(make_label.call("みんなの世界に入る（作り手から教わった合言葉で）", 15))
+	add_child(make_label.call("名前（年代記に出る。12文字まで）", 14))
+	_name = _field("名前", old_name, 12, false)
+	add_child(make_label.call("合言葉", 14))
 	_code = _field("合言葉", "", 64, true)
 	add_child(make_item.call("参加する", _join))
 	add_child(make_item.call("もどる", func(): if not _busy: back.emit()))

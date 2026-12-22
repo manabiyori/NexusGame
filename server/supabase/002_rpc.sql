@@ -141,7 +141,7 @@ begin
     if public._studying(p_world, subj) then
       return public._res(false, 'busy');
     end if;
-    if jsonb_typeof(d->'duration') <> 'number' then
+    if coalesce(jsonb_typeof(d->'duration'), '') <> 'number' then  -- 無い（null）ときも弾く
       return public._res(false, 'invalid');
     end if;
     dur := least(greatest((d->>'duration')::float8, 0), 86400);

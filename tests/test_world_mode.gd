@@ -88,7 +88,7 @@ func test_old_build_join_stays_local() -> void:
 	r.setup(FakeSupabase.new(db))
 	var res: Dictionary = await r.join_world("ひみつ", "あお")
 	assert_eq(res["reason"], "old_build")
-	assert_true(RemoteHistoryService.join_message(res["reason"]).contains("新しい版をダウンロード"))
+	assert_true(RemoteHistoryService.join_message(res["reason"]).contains("新しい版を入れて"))
 	assert_eq(r.joined(), false)
 	var extra := {}
 	assert_eq(WorldMode.choose(extra, WorldMode.SHARED, {}), false, "nothing to switch to")

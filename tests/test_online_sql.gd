@@ -21,6 +21,7 @@ func test_files_exist_and_functions() -> void:
 	assert_true(rpc.contains("security definer"), "RPC runs as definer")
 	assert_true(rpc.contains("interval '1 minute'") and rpc.contains("tries >= 5"), "join rate limit")
 	assert_true(rpc.contains("extensions.crypt("), "code checked by hash")
+	assert_true(rpc.contains("coalesce(jsonb_typeof(d->'duration'), '') <> 'number'"), "missing duration is invalid (null would slip through)")
 
 func test_unique_rules() -> void:
 	var s := _read(SCHEMA)

@@ -711,11 +711,12 @@ func _shared_process(delta: float) -> void:
 	_offline_tick -= delta
 	if _offline_tick > 0.0:
 		return
-	_offline_tick = 0.5
+	_offline_tick = 0.2
 	var off: bool = not _sh().is_online() and not in_title
-	_offline_label.visible = off or _sh().blocked_reason() != ""
+	# hidden while a menu is open (the chronicle's counts sit in the same corner)
+	_offline_label.visible = (off or _sh().blocked_reason() != "") and not UiState.any_open()
 	if _sh().blocked_reason() != "":
-		_offline_label.text = "みんなの世界に書き込めません（新しい版が必要）"
+		_offline_label.text = "書き込めません（新しい版が必要）"
 	elif off:
 		var n: int = _sh().pending_count()
 		_offline_label.text = "オフライン" + ("（送信待ち %d）" % n if n > 0 else "")
@@ -765,7 +766,7 @@ func _on_shared_synced() -> void:
 func _on_shared_blocked(reason: String) -> void:
 	print("[online] blocked: %s" % reason)
 	if reason == "old_build":
-		_history_queue.append(["banner", "みんなの世界は新しい版で遊ばれています", "新しい版をダウンロードしてください。ひとりの世界はタイトルの「世界を選ぶ」から遊べます"])
+		_history_queue.append(["banner", "みんなの世界は新しい版で遊ばれています", "新しい版を入れてください（ひとりの世界は「世界を選ぶ」から）"])
 	else:
 		_history_queue.append(["banner", "みんなの世界に入れませんでした", "タイトルの「世界を選ぶ」から入り直せます"])
 

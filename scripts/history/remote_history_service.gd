@@ -269,6 +269,11 @@ func _confirm(rid: String, server_rec) -> void:
 	if i < 0 or rec.is_empty() or rec["rid"] != rid:
 		return
 	_log[i] = rec
+	_sort()
+
+## Confirmed records in server order, provisional ones (PENDING_SEQ + n) last.
+func _sort() -> void:
+	_log.sort_custom(func(x, y): return int(x["seq"]) < int(y["seq"]))
 	_state = null
 
 func _drop(rid: String) -> void:
@@ -311,9 +316,9 @@ func _take(recs: Array, batch: bool) -> void:
 		_log.append(rec)
 		_rids[rec["rid"]] = true
 		news.append(rec)
+	_sort()
 	if news.is_empty():
 		return
-	_state = null
 	_trim()
 	var others := news.filter(func(x): return not _mine(x))
 	if batch or others.size() >= BATCH:
@@ -405,7 +410,7 @@ static func join_message(reason: String) -> String:
 		"rate_limited":
 			return "試しすぎです。1分ほど待ってから入れてください"
 		"old_build":
-			return "この世界は新しい版で遊ばれています。新しい版をダウンロードしてください"
+			return "新しい版が要ります。新しい版を入れてください"
 		"invalid":
 			return "名前を入れてください（12文字まで）"
 		"offline", "auth":
@@ -515,7 +520,7 @@ func from_dict(d) -> bool:
 		for k in rest:
 			if not HistoryData.route(StringName(str(k))).is_empty() and (rest[k] is float or rest[k] is int):
 				rest_used[StringName(str(k))] = float(rest[k])
-	_state = null
+	_sort()
 	return true
 
 ## A checked copy of one record from the server or the save, or {}.

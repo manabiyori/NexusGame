@@ -134,3 +134,10 @@ func test_persists_to_file() -> void:
 	assert_true(d.rpc_call("submit", {"p_world": w, "p_rec": _rec("found", "moon_drop")})["data"]["ok"], "member after reload")
 	assert_eq(FakeSupabase.open_file(path).db["records"].size(), 1)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+func test_study_without_duration_is_invalid() -> void:
+	_submit(a, _rec("found", "broken_tablet"))
+	assert_eq(_submit(a, _rec("study_start", "broken_tablet"))["reason"], "invalid", "no duration")
+	assert_eq(_submit(a, _rec("study_start", "broken_tablet", {"duration": "10"}))["reason"], "invalid", "not a number")
+	assert_eq(_submit(a, _rec("study_start", "broken_tablet", {"duration": null}))["reason"], "invalid", "null")
+	assert_true(_submit(a, _rec("study_start", "broken_tablet", {"duration": 10}))["ok"])

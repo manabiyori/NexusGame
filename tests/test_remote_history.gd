@@ -212,3 +212,29 @@ func test_old_build_blocks_writes() -> void:
 	assert_eq(a.blocked_reason(), "old_build")
 	assert_eq(a.pending_count(), 1, "kept, not written")
 	assert_eq(_server_rids().size(), 0)
+
+func test_chronicle_order_after_pull_and_reload() -> void:
+	# b writes first (provisional), then takes a's earlier records: server order, mine last
+	a.record_found(&"moon_drop")
+	a.record_found(&"stone_circle")
+	await a.flush_now()
+	b.record_found(&"broken_tablet")
+	assert_eq(b.records()[0]["subject"], "broken_tablet", "provisional")
+	b.record_found(&"sporelamp") # still provisional while offline
+	b.client.online = false
+	await b.sync_now()
+	b.client.online = true
+	await b.sync_now()
+	var seqs := b.records().map(func(r): return int(r["seq"]))
+	var sorted := seqs.duplicate()
+	sorted.sort()
+	assert_eq(seqs, sorted, "seq order")
+	assert_eq(b.records().map(func(r): return r["subject"]), ["moon_drop", "stone_circle", "broken_tablet", "sporelamp"])
+	b.record_found(&"firefly_bulb") # provisional again: last
+	var saved := b.to_dict()
+	var again := RemoteHistoryService.new()
+	again.setup(FakeSupabase.new(db))
+	again.from_dict(saved)
+	assert_eq(again.records().map(func(r): return r["subject"]), ["moon_drop", "stone_circle", "broken_tablet", "sporelamp", "firefly_bulb"], "same after reload")
+	assert_eq(again.records()[-1]["seq"] > RemoteHistoryService.PENDING_SEQ, true, "provisional last")
+	again.free()
