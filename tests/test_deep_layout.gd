@@ -162,3 +162,80 @@ func test_breath_armor_keeps_share() -> void:
 	b.set_armor(&"tidewarden_mail")
 	assert_near(b.max_value, 130.0, 0.01)
 	assert_near(b.ratio(), 0.5, 0.001)
+
+# --- monsters stay out of the bubble shrines and the air domes ------------------------------------
+
+func test_keep_out_lists_every_air_dome() -> void:
+	var ko := DeepLayout.keep_out()
+	assert_eq(ko.size(), DeepLayout.SHRINES.size() + 1)
+	for s in DeepLayout.SHRINES:
+		assert_true(ko.any(func(k): return k[0] == s["at"] and float(k[1]) >= DeepLayout.DOME_R), "shrine %s" % s["id"])
+	assert_true(ko.any(func(k): return k[0] == DeepLayout.HALL and float(k[1]) >= DeepLayout.HALL_R), "the hall")
+
+func test_a_swimmer_inside_a_dome_is_put_outside() -> void:
+	var ko := DeepLayout.keep_out()
+	for k in ko:
+		var c: Vector3 = k[0]
+		for off in [Vector3(1, 0.5, 0), Vector3(0, 2, -3), Vector3(-0.5, float(k[1]) * 0.6, 0.5), Vector3.ZERO]:
+			var p := Monster.push_out(c + off, ko)
+			for k2 in ko:
+				assert_true(p.distance_to(k2[0]) >= float(k2[1]), "pushed from %s still in a dome at %s" % [c + off, p])
+	var outside := Vector3(30, -22, 0)
+	assert_eq(Monster.push_out(outside, ko), outside, "outside: left alone")
+
+func test_a_fence_never_holds_a_swimmer_inside_a_dome() -> void:
+	# whatever the fence does, the swimmer ends a frame outside every dome
+	var ko := DeepLayout.keep_out()
+	for g in DeepLayout.GROUPS:
+		for s in DeepLayout.monster_spots(g):
+			if s["sp"] == &"whorlshell":
+				continue
+			var home: Vector3 = s["at"]
+			for k in ko:
+				var c: Vector3 = k[0]
+				var p := Monster.swim_bounds(c, home, float(s["fence"]) - 1.8, ko)
+				for k2 in ko:
+					assert_true(p.distance_to(k2[0]) >= float(k2[1]) - 0.01, "group %s: held in a dome at %s" % [g[0], p])
+
+func test_monster_homes_and_walker_fences_clear_of_domes() -> void:
+	var ko := DeepLayout.keep_out()
+	for g in DeepLayout.GROUPS:
+		for s in DeepLayout.monster_spots(g):
+			var at: Vector3 = s["at"]
+			for k in ko:
+				var c: Vector3 = k[0]
+				assert_true(at.distance_to(c) > float(k[1]) + 2.0, "group %s spawns in a dome" % g[0])
+				if s["sp"] == &"whorlshell": # walkers do not swim round a dome: their fence keeps them off it
+					assert_true(Vector2(at.x - c.x, at.z - c.z).length() > float(s["fence"]) + float(k[1]), "walker %s can reach a dome" % g[0])
+
+# --- the gate of 沈み灯の塔 ------------------------------------------------------------------------
+
+## Is `p` (tower space) inside one of the tower's collision shapes (boxes and the upright cylinder)?
+func _in_tower_body(tw: Dictionary, p: Vector3) -> bool:
+	for body in (tw["root"] as Node3D).get_children():
+		if not body is StaticBody3D:
+			continue
+		for cs in body.get_children():
+			var q: Vector3 = p - (cs as CollisionShape3D).position
+			var sh: Shape3D = cs.shape
+			if sh is BoxShape3D:
+				var h: Vector3 = sh.size * 0.5
+				if absf(q.x) <= h.x and absf(q.y) <= h.y and absf(q.z) <= h.z:
+					return true
+			elif sh is CylinderShape3D:
+				if Vector2(q.x, q.z).length() <= sh.radius and absf(q.y) <= sh.height * 0.5:
+					return true
+	return false
+
+func test_the_camera_stops_in_front_of_the_tower_gate() -> void:
+	# the follow camera stops at the tower's collision: it must stop outside what is drawn there,
+	# or the dark doorway (or the wall) fills the screen
+	var tw := DeepParts.tower()
+	var door: Vector3 = tw["door"]
+	assert_true(_in_tower_body(tw, Vector3(0, 2.4, 5.0 + 0.25)), "just in front of the doorway")
+	assert_true(_in_tower_body(tw, Vector3(0, 1.0, 5.0 + 0.25)), "low in the doorway")
+	for i in 12: # the wall and its stone rings all round
+		var a := TAU * i / 12.0
+		assert_true(_in_tower_body(tw, Vector3(cos(a), 0, sin(a)) * 5.27 + Vector3(0, 4.0, 0)), "ring at %d" % i)
+	assert_true(not _in_tower_body(tw, door + Vector3(0, 0.6, 0)), "where the hero stands is clear")
+	(tw["root"] as Node3D).free()

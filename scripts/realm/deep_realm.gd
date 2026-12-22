@@ -537,8 +537,4 @@ func spawn_groups() -> Array:
 
 ## Air domes a swimmer keeps out of: [[centre (world), radius], ...].
 func keep_out() -> Array:
-	var out := []
-	for s in DeepLayout.SHRINES:
-		out.append([origin + s["at"], DeepLayout.DOME_R])
-	out.append([origin + DeepLayout.HALL, DeepLayout.HALL_R])
-	return out
+	return DeepLayout.keep_out().map(func(k): return [origin + k[0], k[1]])

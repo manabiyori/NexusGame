@@ -198,6 +198,27 @@ static func keep_height(y_before: float, y_after: float, vy: float, was_on_floor
 		return y_before
 	return y_after
 
+## 4-7: `p` moved out of every air dome in `ko` ([[centre, radius], ...]) to just past its edge.
+static func push_out(p: Vector3, ko: Array) -> Vector3:
+	for k in ko:
+		var c: Vector3 = k[0]
+		var r: float = float(k[1]) + 0.8
+		var off := p - c
+		if off.length() < r:
+			p = c + (off.normalized() if off.length() > 0.01 else Vector3.UP) * r
+	return p
+
+## 4-7: a swimmer's place kept inside its fence (`fence_r` 0: none), then out of the air domes:
+## the domes come last, so a fence that reaches into one can never hold it there.
+static func swim_bounds(p: Vector3, fence_at: Vector3, fence_r: float, ko: Array) -> Vector3:
+	if fence_r > 0.0:
+		var off := Vector2(p.x - fence_at.x, p.z - fence_at.z)
+		if off.length() > fence_r:
+			off = off.normalized() * fence_r
+			p.x = fence_at.x + off.x
+			p.z = fence_at.z + off.y
+	return push_out(p, ko)
+
 ## 4-7: through the water in 3D toward the hero's chest (or home), hovering when idle; never above
 ## the surface, never into an air dome, kept inside its fence.
 func _swim(delta: float) -> void:
@@ -219,20 +240,10 @@ func _swim(delta: float) -> void:
 	velocity = velocity.lerp(want, clampf(6.0 * delta, 0, 1))
 	move_and_slide()
 	global_position.y = minf(global_position.y, water_top - 1.0)
-	for k in keep_out:
-		var c: Vector3 = k[0]
-		var r: float = float(k[1]) + 0.8
-		var off := global_position - c
-		if off.length() < r:
-			global_position = c + (off.normalized() if off.length() > 0.01 else Vector3.UP) * r
-			_lunge = Vector3.ZERO
-	if fence_r > 0.0:
-		var off2 := Vector2(global_position.x - fence_at.x, global_position.z - fence_at.z)
-		if off2.length() > fence_r:
-			off2 = off2.normalized() * fence_r
-			global_position.x = fence_at.x + off2.x
-			global_position.z = fence_at.z + off2.y
-			_lunge = Vector3.ZERO
+	var bounded := swim_bounds(global_position, fence_at, fence_r, keep_out)
+	if not bounded.is_equal_approx(global_position):
+		global_position = bounded
+		_lunge = Vector3.ZERO
 	_appear = minf(_appear + delta * 1.5, 1.0)
 	_vis["root"].scale = Vector3.ONE * ease(_appear, 0.4) * spec.scale
 	_animate(delta, velocity.length())

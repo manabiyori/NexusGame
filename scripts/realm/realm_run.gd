@@ -397,6 +397,8 @@ func _deep_warp(id: StringName) -> void:
 	if spots.has(id):
 		var at: Vector3 = spots[id][0]
 		var to := DeepLayout.HALL if id == &"boss" else (DeepLayout.DOOR if id == &"door" else Vector3.INF)
+		if id == &"gate": # face the tower: with its back to it the camera ended up in the wall
+			to = DeepLayout.TOWER
 		var yaw: float = spots[id][1]
 		if to != Vector3.INF:
 			var d := to - at

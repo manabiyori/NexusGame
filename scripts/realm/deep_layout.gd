@@ -290,5 +290,13 @@ static func monster_spots(g: Array) -> Array:
 		out.append({"sp": sp, "guard": false, "at": at, "fence": SWIM_FENCE if swim else WALK_FENCE})
 	return out
 
+## Air domes a swimmer keeps out of (the bubble shrines and 記憶の間): [[centre (local), radius], ...].
+static func keep_out() -> Array:
+	var out := []
+	for s in SHRINES:
+		out.append([s["at"], DOME_R])
+	out.append([HALL, HALL_R])
+	return out
+
 ## Monsters that may be alive at once in the deep (of RealmData.MAX_ALIVE).
 const MAX_SWIMMERS := 8

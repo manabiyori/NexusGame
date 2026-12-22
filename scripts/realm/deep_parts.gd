@@ -378,7 +378,7 @@ static func tower() -> Dictionary:
 				_mi(root, box(Vector3(0.9, 1.6, 0.3)), mat("glow_soft"), Vector3(cos(a) * (rr + 0.02), y + 2.2, sin(a) * (rr + 0.02)), Vector3.ONE, Vector3(0, -rad_to_deg(a) + 90, 0))
 	var cs := CollisionShape3D.new()
 	var shape := CylinderShape3D.new()
-	shape.radius = r
+	shape.radius = r + 0.35 # past the wall and its stone rings: the camera stops outside them
 	shape.height = 24.0
 	cs.shape = shape
 	cs.position = Vector3(0, 12.0, 0)
@@ -397,6 +397,13 @@ static func tower() -> Dictionary:
 	dark.emission = Color(0.1, 0.4, 0.6)
 	dark.emission_energy_multiplier = 0.6
 	_mi(root, box(Vector3(2.8, 4.6, 0.1)), dark, Vector3(0, 2.4, r + 0.15))
+	# the doorway is shut to the camera too: stopped behind the dark panel, it filled the screen blue
+	var dcs := CollisionShape3D.new()
+	var dsh := BoxShape3D.new()
+	dsh.size = Vector3(3.0, 5.0, 0.8)
+	dcs.shape = dsh
+	dcs.position = Vector3(0, 2.4, r + 0.1)
+	body.add_child(dcs)
 	_mi(root, box(Vector3(3.6, 0.15, 0.15)), mat("glow"), Vector3(0, 4.95, r + 1.15))
 	return {"root": root, "door": Vector3(0, 0, r + 2.4)}
 
