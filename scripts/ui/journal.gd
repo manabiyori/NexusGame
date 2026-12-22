@@ -178,11 +178,13 @@ func _history_lines(v: VBoxContainer, id: StringName) -> void:
 	if info["studying"] != null:
 		var who: Dictionary = info["studying"]["actor"]
 		var left: float = info["studying"]["ready_t"] - History.now()
-		row.add_child(_text("（%s研究中 あと %s）" % ["" if who["kind"] == "player" else who["name"] + "が", HistoryData.mmss(left) if who["kind"] == "player" else HistoryData.about_min(left)], 15, DONE, false))
+		row.add_child(_text("（%s研究中 あと %s）" % ["" if HistoryText.is_me(who) else HistoryText.who(who) + "が", HistoryData.mmss(left) if HistoryText.is_me(who) else HistoryData.about_min(left)], 15, DONE, false))
 	v.add_child(row)
 	if listed:
 		v.add_child(_text(HistoryData.subject(id)["learned"], 16, Color(0.95, 0.9, 0.7)))
-		var who := "あなた" if str(info["solver"]).begins_with("p-") else str(info["solver_name"])
+		var who := str(info["solver_name"])
+		if str(info["solver"]).begins_with("p-"):
+			who = HistoryText.who({"id": info["solver"], "name": info["solver_name"], "kind": "player"}) if HistoryText.shared else "あなた"
 		v.add_child(_text("解明：%s（%s）" % [who, HistoryText.day_label(info["listed_t"])], 14, NOT_YET.lightened(0.2), false))
 	for r in HistoryData.routes_with(id):
 		v.add_child(_text(_route_line(r), 15, Color(0.75, 0.9, 0.95)))
@@ -338,7 +340,7 @@ func _chronicle_tab(title: String) -> void:
 	var group := ButtonGroup.new()
 	for i in 3:
 		var b := Button.new()
-		b.text = ["　すべて　", "　あなた　", "　探検家　"][i]
+		b.text = ["　すべて　", "　あなた　", "　みんな　" if HistoryText.shared else "　探検家　"][i]
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = i == _filter
@@ -396,7 +398,9 @@ func _fill_chronicle() -> void:
 	var shown := 0
 	for rec in recs:
 		var k: String = rec["actor"]["kind"]
-		if (_filter == 1 and k != "player") or (_filter == 2 and k != "npc"):
+		var mine := HistoryText.is_me(rec["actor"])
+		var others: bool = (k == "player" and not mine) if HistoryText.shared else k == "npc" # 4-8: みんな = other players
+		if (_filter == 1 and not mine) or (_filter == 2 and not others):
 			continue
 		_chron_list.add_child(_chron_row(rec))
 		shown += 1

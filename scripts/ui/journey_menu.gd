@@ -140,10 +140,10 @@ static func research_lines() -> String:
 	var npcs: Array[String] = []
 	for r in History.studies_running():
 		var left: float = r["ready_t"] - History.now()
-		if r["actor"]["kind"] == "player":
+		if HistoryText.is_me(r["actor"]):
 			lines.append("◆ %s　あと %s" % [HistoryData.name_of(r["subject"]), HistoryData.mmss(left)])
 		else:
-			npcs.append("%s：%s（あと %s）" % [r["actor"]["name"], HistoryData.name_of(r["subject"]), HistoryData.about_min(left)])
+			npcs.append("%s：%s（あと %s）" % [HistoryText.who(r["actor"]), HistoryData.name_of(r["subject"]), HistoryData.about_min(left)])
 	if lines.is_empty():
 		lines.append("◇ 研究はしていない（里の記録所、または現地で）")
 	if not npcs.is_empty():

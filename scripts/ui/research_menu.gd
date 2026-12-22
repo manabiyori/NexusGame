@@ -95,7 +95,7 @@ func _refresh() -> void:
 		var info := History.subject_info(id)
 		var right := ""
 		if info["studying"] != null:
-			right = "研究中" if info["studying"]["actor"]["kind"] == "player" else "%sが研究中" % info["studying"]["actor"]["name"]
+			right = "研究中" if HistoryText.is_me(info["studying"]["actor"]) else "%sが研究中" % HistoryText.who(info["studying"]["actor"])
 		var ok: bool = HistoryRules.can_start(History, id, ctx)["ok"]
 		var b := row(HistoryData.name_of(id), right, func(): _pick(id), not ok and info["studying"] == null)
 		b.focus_entered.connect(func(): _pick(id, false))
@@ -151,10 +151,10 @@ func _show_seats() -> void:
 	var others := []
 	for r in History.studies_running():
 		var left := HistoryData.mmss(r["ready_t"] - History.now())
-		if r["actor"]["kind"] == "player":
+		if HistoryText.is_me(r["actor"]):
 			mine.append("%s あと %s" % [HistoryData.name_of(r["subject"]), left])
 		else:
-			others.append("%s：%s（あと %s）" % [r["actor"]["name"], HistoryData.name_of(r["subject"]), HistoryData.about_min(r["ready_t"] - History.now())])
+			others.append("%s：%s（あと %s）" % [HistoryText.who(r["actor"]), HistoryData.name_of(r["subject"]), HistoryData.about_min(r["ready_t"] - History.now())])
 	var used := mine.size()
 	var text := "研究席 %d/%d　%s" % [used, History.slots(), "　".join(mine) if not mine.is_empty() else "（空き）"]
 	if not others.is_empty():

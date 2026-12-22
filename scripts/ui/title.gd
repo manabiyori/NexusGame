@@ -2,7 +2,7 @@ class_name TitleScreen
 extends CanvasLayer
 ## Title shown over the live world: the camera circles the forest at dawn while the menu waits.
 ## Continue / new game descend into play without reloading; a new game over an existing save
-## wipes it and rebuilds the world. Dev: --skip-title, --title-action=continue|new.
+## wipes it and rebuilds the world. Dev: --skip-title, --title-action=continue|new|worlds|join|pick-local|pick-shared.
 
 signal play_started
 
@@ -30,6 +30,9 @@ var _loading: Label
 var _fade: ColorRect
 var _quality_btn: Button
 var _busy := false
+var _world_label: Label
+var _worlds: WorldSelectMenu
+var _join: JoinWorldMenu
 
 static func should_show(args: PackedStringArray) -> bool:
 	for a in args:
@@ -81,6 +84,12 @@ func open(p_world: Node3D, at_boot := false) -> void:
 			_continue.call_deferred()
 		elif a == "--title-action=new":
 			_new_game.call_deferred()
+		elif a == "--title-action=worlds": # dev: the world choice (4-8)
+			_open_worlds.call_deferred()
+		elif a == "--title-action=join":
+			_open_join.call_deferred()
+		elif a == "--title-action=pick-local" or a == "--title-action=pick-shared":
+			_pick_world.call_deferred(WorldMode.LOCAL if a.ends_with("local") else WorldMode.SHARED)
 
 func _process(delta: float) -> void:
 	if _cam and not _busy:
@@ -172,6 +181,58 @@ func _toggle_quality() -> void:
 	world.call("_on_quality_changed", next)
 	_quality_btn.text = MenuStyle.quality_label(next)
 
+# --- 4-8: which world's history ----------------------------------------------
+
+func _small(text: String, size: int) -> Label:
+	var l := _label(text, size, Color(INK, 0.85), 1, 0.0)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(480, 0)
+	return l
+
+func _open_worlds() -> void:
+	if _busy:
+		return
+	_menu.visible = false
+	_join.visible = false
+	_worlds.build(_item, _small, Discovery.extra)
+	_worlds.visible = true
+
+func _open_join() -> void:
+	_menu.visible = false
+	_worlds.visible = false
+	_join.build(_item, _small, Discovery.extra)
+	_join.visible = true
+
+func _pick_world(mode: int) -> void:
+	if mode == WorldMode.mode_of(Discovery.extra):
+		_show_menu()
+	elif mode == WorldMode.SHARED and not WorldMode.joined(Discovery.extra):
+		_open_join()
+	else:
+		_switch_world(mode, {})
+
+## Saves the history being played into its own place, chooses the other world, and rebuilds
+## the world with it (the title shows again).
+func _switch_world(mode: int, shared: Dictionary) -> void:
+	if _busy:
+		return
+	_busy = true
+	var env: EnvironmentController = world.env
+	var title_time := env.day.time_of_day
+	env.day.time_of_day = _saved_time
+	world.in_title = false
+	world.save_game()
+	world.in_title = true
+	env.day.time_of_day = title_time
+	WorldMode.choose(Discovery.extra, mode, shared)
+	Discovery.save_state()
+	_worlds.visible = false
+	_join.visible = false
+	_loading.visible = true
+	UiState.set_overlay(self, false)
+	await get_tree().create_timer(0.6).timeout
+	get_tree().reload_current_scene()
+
 # --- look -----------------------------------------------------------------
 
 func _show_menu() -> void:
@@ -181,12 +242,16 @@ func _show_menu() -> void:
 	if Discovery.has_save():
 		_menu.add_child(_item("続きから", _continue))
 	_menu.add_child(_item("はじめから", _new_game_pressed))
+	_menu.add_child(_item("世界を選ぶ", _open_worlds))
 	_quality_btn = _item(MenuStyle.quality_label(Quality.current), _toggle_quality)
 	_menu.add_child(_quality_btn)
 	_menu.add_child(_item("終了", func(): get_tree().quit()))
 	_menu.visible = true
 	_confirm.visible = false
 	_loading.visible = false
+	_worlds.visible = false
+	_join.visible = false
+	_world_label.text = WorldMode.label(Discovery.extra)
 	_menu.get_child(0).grab_focus.call_deferred()
 
 func _build_ui() -> void:
@@ -227,7 +292,10 @@ func _build_ui() -> void:
 	column.add_child(rule)
 	column.add_child(_gap(16))
 	column.add_child(_label("まだ誰も知らない世界を、発見しよう。", 19, Color(INK, 0.82), 2, 0.0))
-	column.add_child(_gap(48))
+	column.add_child(_gap(10))
+	_world_label = _label("", 15, Color(GOLD, 0.8), 1, 0.0)
+	column.add_child(_world_label)
+	column.add_child(_gap(30))
 
 	_menu = VBoxContainer.new()
 	_menu.add_theme_constant_override("separation", 6)
@@ -240,6 +308,18 @@ func _build_ui() -> void:
 	_confirm.add_child(_item("はじめから始める", _new_game))
 	_confirm.add_child(_item("もどる", _show_menu))
 	column.add_child(_confirm)
+
+	_worlds = WorldSelectMenu.new()
+	_worlds.visible = false
+	_worlds.picked.connect(_pick_world)
+	_worlds.join_requested.connect(_open_join)
+	_worlds.back.connect(_show_menu)
+	column.add_child(_worlds)
+	_join = JoinWorldMenu.new()
+	_join.visible = false
+	_join.joined.connect(func(d: Dictionary): _switch_world(WorldMode.SHARED, d))
+	_join.back.connect(_open_worlds)
+	column.add_child(_join)
 
 	_loading = _label("世界を生成しています…", 20, Color(INK, 0.9), 2, 0.0)
 	_loading.visible = false

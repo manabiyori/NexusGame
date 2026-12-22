@@ -47,6 +47,7 @@ var _flushing := false
 var _first_sync := true
 var _quiet := false
 var _timer := 0.0
+var _session_saved := {} ## the login as loaded (kept if this connection can't use it)
 
 func _init() -> void:
 	super()
@@ -445,6 +446,7 @@ func reset() -> void:
 	_me_id = ""
 	my_name = "あなた"
 	need_backfill = false
+	_session_saved = {}
 	_set_time(0.0)
 
 func last_seq() -> int:
@@ -456,7 +458,7 @@ func to_dict() -> Dictionary:
 		rest[String(k)] = rest_used[k]
 	var confirmed := _log.filter(func(r): return not _pending.has(r["rid"]))
 	return {"v": HistoryData.SAVE_VERSION, "world": world_seed(), "world_id": world_id, "world_name": world_name,
-		"me": {"id": _me_id, "name": my_name}, "session": client.session() if client != null else {},
+		"me": {"id": _me_id, "name": my_name}, "session": client.session() if client != null and client.is_signed_in() else _session_saved,
 		"seq": _server_seq, "t": now(), "counter": int(_counters.get(_me_id, 0)), "log": confirmed.duplicate(true),
 		"outbox": _outbox.map(func(x): return {"rec": x["rec"].duplicate(true), "quiet": x["quiet"]}),
 		"rest": rest, "need_backfill": need_backfill}
@@ -475,8 +477,9 @@ func from_dict(d) -> bool:
 	_me_id = str(m["id"])
 	my_name = str(m.get("name", "あなた")).left(12)
 	need_backfill = bool(d.get("need_backfill", false))
+	_session_saved = d.get("session") if d.get("session") is Dictionary else {}
 	if client != null:
-		client.restore(d.get("session", {}))
+		client.restore(_session_saved)
 	var t := 0.0
 	var raw = d.get("log", [])
 	if raw is Array:

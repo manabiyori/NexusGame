@@ -50,6 +50,7 @@ func _ready() -> void:
 	if args.has("--reset-save"):
 		Discovery.reset()
 	Discovery.load_state()
+	_install_history(args)
 	var t0 := Time.get_ticks_msec()
 	$Terrain.build(gen)
 	var t1 := Time.get_ticks_msec()
@@ -541,7 +542,7 @@ func save_game() -> void:
 	Discovery.extra["hero"] = {"stats": player.combat.stats.to_dict(), "inv": player.combat.inv.to_dict(), "skills": player.combat.skills.to_dict(), "powers": player.combat.powers.to_dict()}
 	Discovery.extra["build"] = build.to_data()
 	Discovery.extra["studies"] = player.combat.studies.to_dict()
-	Discovery.extra["history"] = History.to_dict()
+	WorldMode.store(History, Discovery.extra)
 	Discovery.extra["base"] = devices.state.to_dict()
 	Discovery.extra["eco"] = eco.state.to_dict()
 	Discovery.extra["story"] = story.to_dict()
@@ -627,14 +628,16 @@ func _build_history() -> void:
 func _restore_history(args: PackedStringArray) -> void:
 	var hd = Discovery.extra.get("history")
 	var used := false
-	if hd != null:
+	if _sh() is RemoteHistoryService:
+		pass # loaded by _install_history; the finds of the save are sent after the first sync
+	elif hd != null:
 		used = History.from_dict(hd)
 		if not used and hd is Dictionary and not hd.is_empty():
 			Discovery.extra["history_unused"] = hd # another world's history: kept, not used
 	else:
 		History.from_dict({"world": GameConfig.NEXUS_SEED})
 	var added := 0
-	if History.records().is_empty():
+	if _sh() is LocalHistoryService and History.records().is_empty():
 		var found := []
 		for id in Discovery.discovered_ids():
 			found.append([id, Discovery.found_at(id)])
@@ -650,7 +653,121 @@ func _restore_history(args: PackedStringArray) -> void:
 	History.stage_changed.connect(_on_history_stage)
 	History.route_opened.connect(_on_route_opened)
 	History.facility_built.connect(_on_facility_built)
+	if _sh() is RemoteHistoryService:
+		_connect_shared()
 	_history_dev_args(args)
+
+# --- the shared world (4-8: みんなの世界) ------------------------------------------------
+
+var _offline_label: Label
+
+## History without its static type (it is the local or the shared service; see WorldMode).
+func _sh():
+	return History
+
+var _offline_tick := 0.0
+
+## Puts one's own history or the shared world's on History before anything uses it.
+## Dev: --shared=fake (the stand-in server, joined on first use), --shared-name=<name>.
+func _install_history(args: PackedStringArray) -> void:
+	var fake := false
+	var name := "テスト"
+	for a in args:
+		if a == "--shared=fake":
+			fake = true
+		elif a.begins_with("--shared-name="):
+			name = a.substr(14).left(12)
+	if fake:
+		WorldMode.dev_fake_join(Discovery.extra, name)
+	var mode := WorldMode.install(History, Discovery.extra, WorldMode.make_client(fake) if WorldMode.mode_of(Discovery.extra) == WorldMode.SHARED else null)
+	print("[online] history: %s" % WorldMode.label(Discovery.extra))
+	if mode == WorldMode.SHARED:
+		var layer := CanvasLayer.new()
+		layer.layer = 30
+		add_child(layer)
+		_offline_label = Label.new()
+		_offline_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		_offline_label.offset_left = -360
+		_offline_label.offset_right = -16
+		_offline_label.offset_top = 50 # under the 図鑑 count
+		_offline_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_offline_label.add_theme_font_size_override("font_size", 14)
+		_offline_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.6, 0.85))
+		_offline_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+		_offline_label.visible = false
+		layer.add_child(_offline_label)
+
+func _connect_shared() -> void:
+	_sh().rejected.connect(_on_shared_rejected)
+	_sh().caught_up.connect(_on_shared_caught_up)
+	_sh().synced.connect(_on_shared_synced)
+	_sh().blocked.connect(_on_shared_blocked)
+	_sh().sync_now.call_deferred()
+
+## The small "offline" note in the corner (the game goes on; writes wait).
+func _shared_process(delta: float) -> void:
+	if _offline_label == null:
+		return
+	_offline_tick -= delta
+	if _offline_tick > 0.0:
+		return
+	_offline_tick = 0.5
+	var off: bool = not _sh().is_online() and not in_title
+	_offline_label.visible = off or _sh().blocked_reason() != ""
+	if _sh().blocked_reason() != "":
+		_offline_label.text = "みんなの世界に書き込めません（新しい版が必要）"
+	elif off:
+		var n: int = _sh().pending_count()
+		_offline_label.text = "オフライン" + ("（送信待ち %d）" % n if n > 0 else "")
+
+## Someone else was first: the provisional record is gone; research materials come back.
+func _on_shared_rejected(rec: Dictionary, reason: String, text: String) -> void:
+	print("[online] rejected %s %s (%s): %s" % [rec["kind"], rec["subject"], reason, text])
+	if rec["kind"] == "study_start":
+		var s := HistoryData.subject(StringName(rec["subject"]))
+		for id in s.get("cost", {}):
+			player.combat.inv.add(id, s["cost"][id])
+		text += "（素材は戻った）"
+	_history_queue.append(["toast", text, ""])
+	history_world.refresh()
+	save_game()
+
+## Many records at once (coming back after a while): one notice; reading others' solves still teaches.
+func _on_shared_caught_up(recs: Array) -> void:
+	print("[online] caught up: %d records by others" % recs.size())
+	for rec in recs:
+		if rec["kind"] == "listed":
+			var s := HistoryData.subject(StringName(rec["subject"]))
+			if not s.is_empty():
+				player.combat.studies.add_xp(s["study"], HistoryData.READ_XP)
+		elif rec["kind"] == "facility_built" and str(rec["data"].get("facility", "")) == "lab":
+			player.combat.studies.add_xp(&"tech", HistoryData.LAB_XP)
+	history_world.refresh(true)
+	_rebuild_safe_zones()
+	_history_queue.append(["banner", WorldMode.caught_up_text(recs.size()), "年代記で読める"])
+	save_game()
+
+func _on_shared_synced() -> void:
+	if _sh().need_backfill and _sh().is_online():
+		var found := []
+		for id in Discovery.discovered_ids():
+			found.append([id, Discovery.found_at(id)])
+		for sp in StudyData.SPECIES:
+			if player.combat.studies.species_stars(sp) >= 1:
+				found.append([sp, 0])
+		var n: int = _sh().send_backfill(found)
+		print("[online] backfill: %d finds sent" % n)
+		if n > 0:
+			_history_queue.append(["toast", WorldMode.backfill_text(n), ""])
+		history_world.refresh(true)
+		save_game()
+
+func _on_shared_blocked(reason: String) -> void:
+	print("[online] blocked: %s" % reason)
+	if reason == "old_build":
+		_history_queue.append(["banner", "みんなの世界は新しい版で遊ばれています", "新しい版をダウンロードしてください。ひとりの世界はタイトルの「世界を選ぶ」から遊べます"])
+	else:
+		_history_queue.append(["banner", "みんなの世界に入れませんでした", "タイトルの「世界を選ぶ」から入り直せます"])
 
 func _levels() -> Dictionary:
 	var st := player.combat.studies
@@ -681,7 +798,8 @@ func open_research(where: StringName, near: StringName = &"") -> void:
 
 func _history_process(delta: float) -> void:
 	History.advance(delta)
-	if History.now() >= float(History.npc["next_tick"]):
+	_shared_process(delta)
+	if History.simulates_npcs() and History.now() >= float(History.npc["next_tick"]):
 		explorers.tick(History, _explorer_ctx())
 	_history_toast_gap -= delta
 	if _history_queue.is_empty() or _history_busy():
@@ -705,14 +823,19 @@ func _on_history_recorded(rec: Dictionary) -> void:
 	var subject := StringName(rec["subject"])
 	match rec["kind"]:
 		"study_start":
-			if rec["actor"]["kind"] == "npc":
-				_history_queue.append(["toast", "%sが%sの解明に取りかかった（あと %s）" % [who, HistoryData.name_of(subject), HistoryData.about_min(rec["data"]["ready_t"] - History.now())], ""])
+			if rec["actor"]["kind"] == "npc" or not HistoryText.is_me(rec["actor"]): # 4-8: or another player
+				_history_queue.append(["toast", "%sが%sの解明に取りかかった（あと %s）" % [HistoryText.who(rec["actor"]), HistoryData.name_of(subject), HistoryData.about_min(rec["data"]["ready_t"] - History.now())], ""])
 		"study_yield":
 			_history_queue.append(["toast", "%sは%sの研究をあなたに譲った" % [who, HistoryData.name_of(subject)], ""])
+		"found":
+			if rec["actor"]["kind"] == "player" and not HistoryText.is_me(rec["actor"]):
+				_history_queue.append(["toast", "%sが%sを見つけた" % [HistoryText.who(rec["actor"]), HistoryData.name_of(subject)], ""])
 		"route_walked":
-			if rec["actor"]["kind"] == "player":
+			if HistoryText.is_me(rec["actor"]):
 				player.combat.studies.add_xp(&"explore", HistoryData.WALK_XP)
 				_history_queue.append(["toast", "%sを通り抜けた。まもなく何かができる" % HistoryData.name_of(subject), ""])
+	if rec["kind"] == "study_start" and _sh() is RemoteHistoryService and HistoryText.is_me(rec["actor"]) and not _sh().is_online():
+		_history_queue.append(["toast", "いまはオフライン。つながったら研究を始める（先に誰かが始めていたら素材は戻る）", ""])
 	if rec["actor"]["kind"] == "player" and not in_title:
 		save_game()
 
@@ -726,7 +849,8 @@ func _on_history_stage(subject: StringName, stage: int, _rec: Dictionary) -> voi
 		_history_queue.append(["banner", "%sを解明した" % HistoryData.name_of(subject), s["learned"] + "\n世界図鑑に登録された"])
 	else:
 		player.combat.studies.add_xp(s["study"], HistoryData.READ_XP)
-		_history_queue.append(["toast", "%sが%sを解明した。世界図鑑に登録された" % [info["solver_name"], HistoryData.name_of(subject)], ""])
+		var solver := {"id": info["solver"], "name": info["solver_name"], "kind": "player" if str(info["solver"]).begins_with("p-") else "npc"}
+		_history_queue.append(["toast", "%sが%sを解明した。世界図鑑に登録された" % [HistoryText.who(solver), HistoryData.name_of(subject)], ""])
 
 func _on_route_opened(route: StringName, variant: String) -> void:
 	var r := HistoryData.route(route)
@@ -764,7 +888,7 @@ func _history_dev_args(args: PackedStringArray) -> void:
 			story.story.talked_elder = true
 		elif a == "--npc-off":
 			explorers.enabled = false
-		elif a == "--npc-fast":
+		elif a == "--npc-fast" and History.simulates_npcs():
 			explorers.period = 5.0
 			explorers.chance_override = 1.0
 			explorers.ignore_start = true
@@ -783,7 +907,7 @@ func _history_dev_args(args: PackedStringArray) -> void:
 				History.record_found(sid)
 				if History.start_study(sid, {}, 0.0)["ok"]:
 					History.advance(0.01)
-		elif a.begins_with("--history-skip="):
+		elif a.begins_with("--history-skip=") and History.simulates_npcs():
 			var left := a.substr(15).to_float()
 			while left > 0.0:
 				History.advance(minf(left, 5.0))

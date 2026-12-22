@@ -1,0 +1,78 @@
+class_name JoinWorldMenu
+extends VBoxContainer
+## 4-8: entering the shared world: a display name and the pass phrase the world's maker told you.
+## On success `joined` carries the shared world's save (RemoteHistoryService.to_dict).
+
+signal joined(shared: Dictionary)
+signal back
+
+var _name: LineEdit
+var _code: LineEdit
+var _msg: Label
+var _busy := false
+var _fake := false
+var _session := {}
+
+## make_item: (text, callback) -> Button; make_label: (text, size) -> Label.
+func build(make_item: Callable, make_label: Callable, extra: Dictionary) -> void:
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	_busy = false
+	_fake = OS.get_cmdline_user_args().has("--shared=fake")
+	var d = extra.get("shared_history")
+	_session = d.get("session", {}) if d is Dictionary and d.get("session") is Dictionary else {}
+	var old_name := str(d["me"].get("name", "")) if d is Dictionary and d.get("me") is Dictionary else ""
+	add_theme_constant_override("separation", 8)
+	add_child(make_label.call("みんなの世界に入る　—　世界の作り手から教わった合言葉を入れてください", 15))
+	_name = _field("表示名（12文字まで）", old_name, 12, false)
+	_code = _field("合言葉", "", 64, true)
+	add_child(make_item.call("参加する", _join))
+	add_child(make_item.call("もどる", func(): if not _busy: back.emit()))
+	_msg = make_label.call("", 15)
+	add_child(_msg)
+	_name.grab_focus.call_deferred()
+
+func _field(hint: String, text: String, max_len: int, secret: bool) -> LineEdit:
+	var e := LineEdit.new()
+	e.placeholder_text = hint
+	e.text = text
+	e.max_length = max_len
+	e.secret = secret
+	e.custom_minimum_size = Vector2(380, 38)
+	e.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	e.add_theme_font_size_override("font_size", 20)
+	e.text_submitted.connect(func(_t): _join())
+	add_child(e)
+	return e
+
+func _join() -> void:
+	if _busy:
+		return
+	var nm := _name.text.strip_edges()
+	if nm == "":
+		_msg.text = RemoteHistoryService.join_message("invalid")
+		return
+	if _code.text.strip_edges() == "":
+		_msg.text = "合言葉を入れてください"
+		return
+	var client = WorldMode.make_client(_fake)
+	if not client.configured():
+		_msg.text = "サーバーの設定がありません（server/supabase/config.cfg）"
+		return
+	_busy = true
+	_msg.text = "つないでいます…"
+	var svc := RemoteHistoryService.new()
+	add_child(svc)
+	svc.setup(client)
+	client.restore(_session) # the same person as before on this PC
+	var r: Dictionary = await svc.join_world(_code.text.strip_edges(), nm)
+	if r["ok"]:
+		var d := svc.to_dict()
+		svc.queue_free()
+		_msg.text = "「%s」に入りました" % r["world_name"]
+		joined.emit(d)
+		return
+	svc.queue_free()
+	_busy = false
+	_msg.text = RemoteHistoryService.join_message(r["reason"])

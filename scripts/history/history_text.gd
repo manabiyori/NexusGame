@@ -34,6 +34,8 @@ static func body(rec: Dictionary) -> String:
 		&"listed":
 			var s := HistoryData.subject(subject)
 			var who := str(data.get("solver_name", ""))
+			if who != "" and str(data.get("solver", "")).begins_with("p-"):
+				who = who_of(str(data["solver"]), who)
 			return "世界図鑑に『%s』が登録された（%s）" % [n, ("解明：" + who) if who != "" else s.get("learned", "").left(12) + "…"]
 		&"route_open":
 			if str(data.get("variant", "trail")) == "bridge":
@@ -89,7 +91,24 @@ static func _ecology(sp: StringName, data: Dictionary) -> String:
 
 static func actor_name(rec: Dictionary) -> String:
 	var a = rec.get("actor", {})
-	return str(a.get("name", "?")) if a is Dictionary else "?"
+	return who(a) if a is Dictionary else "?"
+
+## 4-8: in the shared world (みんなの世界) other players read 「〇〇さん」 and only my own
+## records are mine. The world sets these when it loads the history.
+static var shared := false
+static var my_id := ""
+
+static func is_me(actor: Dictionary) -> bool:
+	return str(actor.get("kind", "")) == "player" and (not shared or str(actor.get("id", "")) == my_id)
+
+static func who_of(id: String, name: String) -> String:
+	return who({"id": id, "name": name, "kind": "player"})
+
+static func who(actor: Dictionary) -> String:
+	var n := str(actor.get("name", "?"))
+	if shared and str(actor.get("kind", "")) == "player" and str(actor.get("id", "")) != my_id:
+		return n + "さん"
+	return n
 
 ## 4-5〜4-7: the far realms' milestones (Appendix B-5).
 const REALM_WHATS := ["realm_enter", "realm_boss", "realm_name", "realm_marks", "realm_land"]
