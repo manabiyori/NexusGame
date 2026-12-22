@@ -28,4 +28,4 @@ mkdir -p build
 $G --headless --path . --import >/dev/null 2>&1
 $G --headless --path . --export-release "Windows Desktop" build/NexusGame.exe
 ls -la build/
-echo "できました: build/NexusGame.exe（と NexusGame.console.exe）。確かめる: build/NexusGame.exe -- --save=rel_test --shared=fake"
+echo "できました: build/NexusGame.exe。確かめる: build/NexusGame.exe -- --save=rel_test --shared=fake"
