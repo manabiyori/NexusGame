@@ -3,3 +3,5 @@
 /screens/
 /.superpowers/
 tests/_tmp_*
+/build/
+/server/supabase/config.cfg
