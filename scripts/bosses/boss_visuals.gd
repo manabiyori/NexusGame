@@ -19,6 +19,10 @@ static func build(id: StringName) -> Dictionary:
 			return _nameless_warden()
 		&"thread_binder":
 			return _thread_binder()
+		&"abyss_whorl":
+			return _abyss_whorl()
+		&"tide_ray":
+			return _tide_ray()
 	return _root_beast()
 
 static func _mat(c: Color, rough := 0.85, emit := Color(0, 0, 0), e := 0.0) -> StandardMaterial3D:
@@ -420,3 +424,89 @@ static func _thread_binder() -> Dictionary:
 	light.position = Vector3(0, 3.0, 0)
 	body.add_child(light)
 	return {"root": root, "parts": {"body": body, "head": head, "legs": legs, "spool": spool, "light": light}, "tint": [stone]}
+
+## 深淵の渦殻 — a huge spiral shell of six pearly whorls, a soft body spilling from its mouth, two
+## eye stalks and eight long jointed tentacles; a blue core glows in the shell's mouth.
+static func _abyss_whorl() -> Dictionary:
+	var root := Node3D.new()
+	var body := _pivot(root, Vector3.ZERO)
+	var pearl := _mat(Color(0.75, 0.65, 0.7), 0.25)
+	pearl.metallic = 0.3
+	var soft := _mat(Color(0.35, 0.4, 0.55), 0.6)
+	var core_m := _mat(Color(0.3, 0.6, 0.8), 0.2, Color(0.5, 0.9, 1.0), 2.4)
+	var shell := _pivot(body, Vector3(0, 2.0, 0.7))
+	for i in 6:
+		var a := i * 1.2
+		var r := lerpf(2.0, 0.7, i / 5.0)
+		var spread := lerpf(0.9, 0.25, i / 5.0)
+		_mesh(shell, _sph(r, 20), pearl, Vector3(cos(a) * spread, i * 0.42, sin(a) * spread * 0.8 + 0.15 * i), Vector3(1.0, 0.82, 1.0))
+	# ridges of the spiral
+	for i in 10:
+		var a2 := i * 0.62
+		_mesh(shell, _cyl(0.06, 0.06, 1.2, 6), soft, Vector3(cos(a2) * 1.6, 0.4 + i * 0.16, sin(a2) * 1.3), Vector3.ONE, Vector3(0, -rad_to_deg(a2), 80))
+	_mesh(body, _sph(1.2, 18), soft, Vector3(0, 0.9, -1.2), Vector3(1.4, 0.7, 1.3)) # the soft body
+	var core := _mesh(body, _sph(0.55, 14), core_m, Vector3(0, 1.4, -0.9))
+	var head := _pivot(body, Vector3(0, 1.6, -2.0))
+	_mesh(head, _sph(0.6, 14), soft, Vector3.ZERO, Vector3(1.2, 0.8, 1.0))
+	for sx in [-1.0, 1.0]:
+		_mesh(head, _cyl(0.08, 0.12, 1.2, 8), soft, Vector3(sx * 0.4, 0.6, 0), Vector3.ONE, Vector3(-15, 0, sx * -20))
+		_eye_glow(head, Vector3(sx * 0.6, 1.2, -0.15), 0.0, 0.16, Color(0.6, 0.95, 1.0))
+	var legs := []
+	for i in 8:
+		var a3 := PI + lerpf(-1.4, 1.4, i / 7.0)
+		var leg := _pivot(body, Vector3(sin(a3) * 1.3, 0.55, -1.2 + cos(a3) * 1.0))
+		leg.rotation.y = a3
+		var seg := leg
+		for k in 3:
+			var ln := 1.0 - k * 0.2
+			_mesh(seg, _cyl(0.16 - k * 0.04, 0.2 - k * 0.04, ln, 8), soft, Vector3(0, -0.1, ln * 0.5), Vector3.ONE, Vector3(90, 0, 0))
+			var nxt := _pivot(seg, Vector3(0, -0.1, ln))
+			nxt.rotation.x = 0.25
+			seg = nxt
+		_mesh(seg, _sph(0.1, 8), core_m, Vector3(0, -0.1, 0.05))
+		legs.append(leg)
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.5, 0.9, 1.0)
+	light.light_energy = 2.0
+	light.omni_range = 12.0
+	light.shadow_enabled = false
+	light.position = Vector3(0, 2.0, -1.4)
+	body.add_child(light)
+	return {"root": root, "parts": {"body": body, "head": head, "legs": legs, "core": core_m, "shell": shell, "light": light}, "tint": [pearl, soft]}
+
+## 潮翼の大鱏 — a great ray of the drowned tower: a wide flat body with wing fins that beat slowly,
+## pale glowing spots along its back, a long whip of a tail ending in a blue light.
+static func _tide_ray() -> Dictionary:
+	var root := Node3D.new()
+	var body := _pivot(root, Vector3(0, 1.4, 0))
+	var hide := _mat(Color(0.22, 0.32, 0.42), 0.55)
+	var belly := _mat(Color(0.78, 0.86, 0.9), 0.6)
+	var spot := _mat(Color(0.5, 0.9, 1.0), 0.3, Color(0.5, 0.9, 1.0), 2.0)
+	_mesh(body, _sph(1.2, 20), hide, Vector3.ZERO, Vector3(1.3, 0.38, 1.7))
+	_mesh(body, _sph(1.15, 18), belly, Vector3(0, -0.08, 0), Vector3(1.25, 0.3, 1.6))
+	var head := _pivot(body, Vector3(0, 0.05, -1.8))
+	for sx in [-1.0, 1.0]: # the horn-like head fins
+		_mesh(head, _sph(0.35, 10), hide, Vector3(sx * 0.55, 0.0, -0.2), Vector3(0.5, 0.35, 1.3), Vector3(0, sx * 18, 0))
+	_eye_glow(head, Vector3(0, 0.25, 0.2), 0.45, 0.09, Color(0.6, 0.95, 1.0))
+	var wings := []
+	for sx in [-1.0, 1.0]:
+		var w := _pivot(body, Vector3(sx * 1.2, 0, 0))
+		_mesh(w, _sph(1.0, 16), hide, Vector3(sx * 1.3, 0, 0.1), Vector3(1.6, 0.16, 1.15))
+		_mesh(w, _sph(0.9, 14), belly, Vector3(sx * 1.2, -0.06, 0.1), Vector3(1.5, 0.12, 1.0))
+		for k in 3:
+			_mesh(w, _sph(0.09, 8), spot, Vector3(sx * (0.6 + k * 0.6), 0.14, -0.1 + k * 0.15))
+		wings.append(w)
+	for k in 4:
+		_mesh(body, _sph(0.11, 8), spot, Vector3((k % 2 - 0.5) * 0.5, 0.42, -0.6 + k * 0.4))
+	var tail := _pivot(body, Vector3(0, 0, 1.9))
+	_mesh(tail, _cyl(0.04, 0.14, 3.2, 8), hide, Vector3(0, 0, 1.6), Vector3.ONE, Vector3(90, 0, 0))
+	_mesh(tail, _sph(0.2, 10), spot, Vector3(0, 0, 3.25))
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.5, 0.88, 1.0)
+	light.light_energy = 1.6
+	light.omni_range = 10.0
+	light.shadow_enabled = false
+	light.position = Vector3(0, 1.0, 0)
+	body.add_child(light)
+	return {"root": root, "parts": {"body": body, "head": head, "wing_l": wings[0], "wing_r": wings[1], "tail": tail, "spot": spot, "light": light},
+		"tint": [hide, belly]}

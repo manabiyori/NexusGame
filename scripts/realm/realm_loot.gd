@@ -4,8 +4,10 @@ extends RefCounted
 ## the deepest chest (behind the guardian) adds an elixir, maybe a feather and maybe smithy gear.
 ## Deterministic per chest.
 
-const MATERIALS := {&"sky": [&"cloud_cotton", &"gale_feather", &"sky_crystal"], &"city": [&"lore_thread", &"old_gear"]}
-const GEAR := {&"sky": [&"galefeather_blade", &"cloudcotton_cloak"], &"city": [&"weaver_needle", &"mended_mail"]}
+const MATERIALS := {&"sky": [&"cloud_cotton", &"gale_feather", &"sky_crystal"], &"deep": [&"thin_fin", &"lure_pearl", &"whorl_shell"],
+	&"city": [&"lore_thread", &"old_gear"]}
+const GEAR := {&"sky": [&"galefeather_blade", &"cloudcotton_cloak"], &"deep": [&"tidebone_sword", &"abyssscale_mail"],
+	&"city": [&"weaver_needle", &"mended_mail"]}
 const GEAR_COINS := 300 ## instead of gear already owned
 
 ## `owned`: Callable(id) -> bool (gear the player has), or an empty Callable.

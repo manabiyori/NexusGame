@@ -145,6 +145,9 @@ func _realm_gate(base: float, kind: StringName) -> void:
 	if kind == &"city":
 		_nameless_gate(base)
 		return
+	if kind == &"deep":
+		_whirl_gate(base)
+		return
 	var stone := BuildPieces.mat(&"stone")
 	var body := StaticBody3D.new()
 	add_child(body)
@@ -234,6 +237,89 @@ func _realm_gate(base: float, kind: StringName) -> void:
 	add_child(beam)
 	_door_at = Vector3(0, base, 0)
 
+## 水底の渦 (4-7): on the riverbed, five flat rings of blue-green light stacked and shrinking,
+## turning; bubbles rising from the middle (seen from 60 m).
+var _whirl: Array[Node3D] = []
+
+func _whirl_gate(base: float) -> void:
+	var col: Color = RealmData.MAP_COLORS[&"deep"]
+	var stone := BuildPieces.mat(&"stone")
+	var body := StaticBody3D.new()
+	add_child(body)
+	_block(body, Vector3(7.0, 0.4, 7.0), stone, Vector3(0, base - 0.1, 0), PI * 0.25)
+	for i in 5:
+		var n := Node3D.new()
+		n.position = Vector3(0, base + 0.25 + i * 0.32, 0)
+		add_child(n)
+		var r := 3.2 - i * 0.55
+		var tm := TorusMesh.new()
+		tm.inner_radius = r - 0.16
+		tm.outer_radius = r
+		tm.rings = 40
+		tm.ring_segments = 6
+		var mi := MeshInstance3D.new()
+		mi.mesh = tm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = col.darkened(0.2)
+		m.emission_enabled = true
+		m.emission = col
+		m.emission_energy_multiplier = 1.2 + i * 0.35
+		mi.material_override = m
+		mi.scale = Vector3(1.0, 0.5, 1.0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(mi)
+		for k in 3: # a notch on each ring so the turning shows
+			var b := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.5, 0.12, 0.2)
+			b.mesh = bm
+			b.material_override = m
+			var a := TAU * k / 3.0 + i
+			b.position = Vector3(cos(a) * (r - 0.08), 0.06, sin(a) * (r - 0.08))
+			b.rotation.y = -a
+			n.add_child(b)
+		_whirl.append(n)
+	var core := MeshInstance3D.new()
+	var cm := SphereMesh.new()
+	cm.radius = 0.45
+	cm.height = 0.5
+	core.mesh = cm
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.albedo_color = col.lightened(0.5)
+	core.material_override = glow
+	core.position = Vector3(0, base + 0.4, 0)
+	add_child(core)
+	var bubbles := GPUParticles3D.new()
+	bubbles.amount = 40
+	bubbles.lifetime = 3.0
+	bubbles.visibility_range_end = 60.0
+	bubbles.position = Vector3(0, base + 0.5, 0)
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 1.2
+	pm.direction = Vector3.UP
+	pm.spread = 12.0
+	pm.initial_velocity_min = 0.8
+	pm.initial_velocity_max = 1.6
+	pm.gravity = Vector3(0, 0.6, 0)
+	pm.scale_min = 0.5
+	pm.scale_max = 1.2
+	bubbles.process_material = pm
+	var bmesh := SphereMesh.new()
+	bmesh.radius = 0.07
+	bmesh.height = 0.14
+	bmesh.radial_segments = 6
+	bmesh.rings = 3
+	var bmat := StandardMaterial3D.new()
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.albedo_color = Color(0.85, 1.0, 1.0, 0.6)
+	bmesh.material = bmat
+	bubbles.draw_pass_1 = bmesh
+	add_child(bubbles)
+	_door_at = Vector3(0, base, 0)
+
 ## 名のない門 (4-6): a big plain grey gate with no carving at all, thin mist at its foot and a very
 ## faint white beam over it.
 func _nameless_gate(base: float) -> void:
@@ -286,6 +372,8 @@ func _nameless_gate(base: float) -> void:
 func _process(delta: float) -> void:
 	if _swirl and _swirl.is_visible_in_tree():
 		_swirl.rotation.z += delta * 0.8
+	for i in _whirl.size():
+		_whirl[i].rotation.y += delta * (0.4 + i * 0.25) * (1.0 if i % 2 == 0 else -1.0)
 
 ## A sheer rock with the door on top. `sheer` = too steep to climb without 根渡り.
 ## (lowest, highest) ground around a pillar of radius `r`, relative to the site height.

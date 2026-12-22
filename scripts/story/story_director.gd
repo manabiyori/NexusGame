@@ -110,10 +110,13 @@ func _on_elder() -> void:
 		if n > 0:
 			lines.append("授かった力は［J］で確かめられる。力があれば、前は行けなかった場所にも行けるはずじゃ。")
 		var sky := _sky_lines(lines)
+		var deep := _deep_lines(lines)
 		dialogue.say(Village.ELDER_NAME, lines, func():
 			world.dungeons.state(next)["found"] = true
 			if sky:
 				_mark_sky_gate()
+			if deep:
+				_mark_deep_gate()
 			world.save_game())
 	elif not story.finale_seen:
 		var fl: Array = ELDER_FINALE.duplicate()
@@ -128,16 +131,21 @@ func _on_elder() -> void:
 			for i in 6:
 				Burst.spawn(world, world.village.elder_position() + Vector3(randf_range(-4, 4), 3.0 + i, randf_range(-4, 4) - 3.0), Color(0.75, 0.9, 1.0), 30)
 			world.save_game())
+	elif _marks_due():
+		dialogue.say(Village.ELDER_NAME, ELDER_MARKS, _give_marks_thanks)
 	else:
 		var lines := ["風が気持ちよいのう。おぬしのおかげじゃ。", "島のどこかには、まだ見ぬ場所が眠っておるはずじゃよ。"]
 		var sky := _sky_lines(lines)
+		var deep := _deep_lines(lines)
 		var city := story.finale_seen and _city_lines(lines)
 		dialogue.say(Village.ELDER_NAME, lines, func():
 			if sky:
 				_mark_sky_gate()
+			if deep:
+				_mark_deep_gate()
 			if city:
 				_mark_city_gate()
-			if sky or city:
+			if sky or deep or city:
 				world.save_game())
 
 ## 4-6 (B-1): after the four powers, the elder tells of the city in the mist, once.
@@ -157,6 +165,47 @@ func _mark_city_gate() -> void:
 	if not rr.state(&"city")["found"]:
 		rr.mark_found(rr.site(&"city").get("id", &""), true)
 		world.combat_hud.toast("地図に「%s」が記された（［M］で地図）" % RealmData.GATE_NAMES[&"city"])
+
+## 4-7 (B-1): once the hero breathes under water, the elder tells of the whirl in the river, once.
+const ELDER_DEEP := ["水の息を得たなら、川の深みに、渦の巻く所を探すがよい。底には、鍵のない扉があると聞く。",
+	"深くなるほど、息は長くもたぬ。泡の立つ所を見つけたら、そこでひと息つくのじゃぞ。"]
+
+func _deep_lines(lines: Array) -> bool:
+	var rr: RealmRun = world.realms
+	if rr == null or not &"deep" in RealmData.ENABLED or not player.combat.powers.has(&"water_breath") or &"elder_deep" in rr.progress.seen:
+		return false
+	lines.append_array(ELDER_DEEP)
+	return true
+
+func _mark_deep_gate() -> void:
+	var rr: RealmRun = world.realms
+	rr.progress.first(&"elder_deep")
+	if not rr.state(&"deep")["found"]:
+		rr.mark_found(rr.site(&"deep").get("id", &""), true)
+		world.combat_hud.toast("地図に「%s」が記された（［M］で地図）" % RealmData.GATE_NAMES[&"deep"])
+
+## 4章 (B-1): the three marks held, the elder's thanks and 2000 晶貨, once.
+const ELDER_MARKS := ["……おお。三つの灯が、柱のまわりを回っておる。",
+	"雲の上の子らも、水の底の記憶も、名のない都も、みな帰ってきたのじゃな。ありがとう、旅の人。",
+	"これは、わしからの礼じゃ。島はこれからも、おぬしの旅を待っておるよ。"]
+const MARKS_GIFT := 2000
+
+func _marks_due() -> bool:
+	var rr: RealmRun = world.realms
+	return rr != null and not rr.progress.gifted and rr.progress.marks.size() == RealmProgress.MARKS.size()
+
+func _give_marks_thanks() -> void:
+	var rr: RealmRun = world.realms
+	if not _marks_due():
+		return
+	rr.progress.gifted = true
+	rr.progress.first(&"elder_marks")
+	player.combat.inv.coins += MARKS_GIFT
+	player.combat.inv.changed.emit()
+	world.combat_hud.banner("長老からのお礼", "三つの印の灯が、風見の柱を回っている\n%d 晶貨を受け取った" % MARKS_GIFT, Color(1.0, 0.9, 0.6), 5.5)
+	for i in 6:
+		Burst.spawn(world, world.village.elder_position() + Vector3(randf_range(-4, 4), 3.0 + i, randf_range(-4, 4) - 3.0), Color(1.0, 0.92, 0.6), 30)
+	world.save_game()
 
 ## 4-5 (B-1): once the hero rides the wind, the elder tells of the ring to the sky, once.
 const ELDER_SKY := ["風に乗る力を授かったか。……そういえば、昔話に聞いたことがある。風の強い高みに、空へ続く環が立っておる、とな。",
@@ -180,6 +229,8 @@ func _mark_sky_gate() -> void:
 func _process(delta: float) -> void:
 	if world == null or world.in_title:
 		return
+	if world.realms and world.village:
+		world.village.set_marks(world.realms.progress.marks.size())
 	var hud: CombatHud = world.combat_hud
 	hud.set_objective(story.objective(player.combat.powers.count(), world.realms.left_count() if world.realms else 0))
 	_tick_tutorial(delta)

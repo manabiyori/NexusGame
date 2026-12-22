@@ -124,6 +124,37 @@ const BOSSES := {
 			{"kind": &"summon", "range": 30.0, "windup": 0.8, "recover": 0.8, "count": 2, "minion": &"gearwarden"},
 		],
 	},
+	# 4-7 深海領域: the guardian of 記憶の間, an air dome at the bottom (RealmRun; gear, no power).
+	# Its minions are called into the dome's air, so they walk (Monster.water_top stays INF).
+	&"realm_deep": {
+		"id": &"abyss_whorl", "name": "深淵の渦殻", "hp": 4600, "attack": 74, "defense": 24,
+		"xp": 7500, "coins": Vector2i(900, 1060), "speed": 3.0, "radius": 2.2, "height": 3.6, "box": Vector3(4.4, 3.4, 5.6), "box_z": -0.2,
+		"power": &"", "gear": &"tidewarden_mail", "color": Color(0.45, 0.9, 1.0),
+		"p1": [
+			{"kind": &"slam", "range": 5.8, "windup": 1.0, "recover": 1.2, "radius": 6.5, "mult": 1.3},
+			{"kind": &"volley", "range": 18.0, "windup": 1.0, "recover": 1.1, "count": 4, "mult": 0.8},
+		],
+		"p2": [
+			{"kind": &"spikes", "range": 18.0, "windup": 1.0, "recover": 0.9, "count": 6, "radius": 2.4, "mult": 1.1},
+			{"kind": &"wave", "range": 8.0, "windup": 1.0, "recover": 1.0, "radius": 14.0, "mult": 1.0},
+			{"kind": &"summon", "range": 30.0, "windup": 0.9, "recover": 0.8, "count": 3, "minion": &"needlefin"},
+		],
+	},
+	# 4-7 深海領域: the guardian at the top of 沈み灯の塔, the sunken tower of 青の回廊 (gear, no power)
+	&"big_deep": {
+		"id": &"tide_ray", "name": "潮翼の大鱏", "hp": 4400, "attack": 72, "defense": 22,
+		"xp": 6800, "coins": Vector2i(860, 1000), "speed": 4.0, "radius": 2.4, "height": 2.8, "box": Vector3(5.0, 2.4, 4.4), "box_z": 0.0,
+		"power": &"", "gear": &"mioakari_blade", "color": Color(0.5, 0.85, 1.0),
+		"p1": [
+			{"kind": &"charge", "range": 16.0, "windup": 0.9, "act": 0.9, "recover": 1.2, "mult": 1.1},
+			{"kind": &"volley", "range": 18.0, "windup": 0.9, "recover": 1.1, "count": 5, "mult": 0.8},
+		],
+		"p2": [
+			{"kind": &"wave", "range": 8.0, "windup": 0.9, "recover": 1.0, "radius": 13.0, "mult": 1.05},
+			{"kind": &"spikes", "range": 18.0, "windup": 1.0, "recover": 0.9, "count": 5, "radius": 2.4, "mult": 1.1},
+			{"kind": &"summon", "range": 30.0, "windup": 0.8, "recover": 0.8, "count": 2, "minion": &"whorlshell"},
+		],
+	},
 }
 
 static func get_boss(site_id: StringName) -> Dictionary:

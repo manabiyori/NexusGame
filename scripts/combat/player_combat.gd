@@ -161,7 +161,8 @@ static func mounted_can_use(kind: StringName) -> bool:
 	return kind == &"ranged"
 
 func _can_act() -> bool:
-	return player.input_enabled and not player.building and not player.swimming and player.is_on_floor() and not stats.is_dead() and not UiState.any_open()
+	var in_sea := player.swimming and player.sea_neutral # 4-7: the sword swings in deep water too
+	return player.input_enabled and not player.building and (not player.swimming or in_sea) and (player.is_on_floor() or in_sea) and not stats.is_dead() and not UiState.any_open()
 
 func _physics_process(delta: float) -> void:
 	if player == null or stats.is_dead():
@@ -188,7 +189,7 @@ func _physics_process(delta: float) -> void:
 				reward.emit("馬の上では剣を振れない（降りるには［E］）")
 		elif Input.is_action_just_pressed("attack"):
 			_start_attack()
-		elif Input.is_action_just_pressed("dodge") and not riding and player.stamina.value >= ROLL_COST:
+		elif Input.is_action_just_pressed("dodge") and not riding and not player.swimming and player.stamina.value >= ROLL_COST:
 			_start_roll()
 		elif Input.is_action_just_pressed("quick_heal"):
 			use_best_heal()
@@ -279,7 +280,10 @@ func _to_target(m: Node) -> Vector3:
 
 ## How far `m`'s body is beyond the player's reach origin.
 func _gap(m: Node, d: Vector3) -> float:
-	return d.length() - (0.0 if m.has_method("closest_point") else m.radius())
+	var g: float = d.length() - (0.0 if m.has_method("closest_point") else m.radius())
+	if player.sea_neutral: # 4-7: swimming, a foe far above or below is out of reach
+		g += maxf(absf((m as Node3D).global_position.y - player.global_position.y) - 1.8, 0.0)
+	return g
 
 func _area_strike(reach: float, mult: float, arc: float) -> void:
 	var fwd := player.facing()

@@ -21,6 +21,10 @@ var current: Dictionary = {}
 var kind := &""
 var sky: SkyRealm
 var city: CityRealm
+var deep: DeepRealm
+var breath := Breath.new() ## 深海領域: the breath gauge (full again on every way in)
+var _deep_hurt_t := 0.0
+var _last_dome := &""
 var name_menu: NameMenu
 var spawner: RealmSpawner
 var boss: Boss
@@ -173,6 +177,8 @@ func _build_inside() -> void:
 			_build_sky()
 		&"city":
 			_build_city()
+		&"deep":
+			_build_deep()
 
 func _origin() -> Vector3:
 	return RealmData.origin(kind)
@@ -226,6 +232,8 @@ func place(local: Vector3, yaw: float) -> void:
 	rig.yaw = yaw
 	if city:
 		city.update(player.global_position, 0.0)
+	if deep:
+		deep.update(player.global_position, 0.0)
 	if spawner:
 		spawner.update(player.global_position)
 
@@ -249,6 +257,152 @@ func _on_named(id: String) -> void:
 		world.save_game()
 	if city:
 		city.on_named(id if progress.named == id else "")
+
+# --- 深海領域 ----------------------------------------------------------------------------------------
+
+func _build_deep() -> void:
+	deep = DeepRealm.new()
+	deep.name = "DeepRealm"
+	_content.add_child(deep)
+	deep.build(_origin(), self)
+	breath = Breath.new()
+	breath.set_armor(player.combat.inv.armor)
+	breath.fill()
+	var st := state(&"deep")
+	for c in DeepLayout.CHESTS:
+		var at := DeepLayout.chest_at(c)
+		add_chest(c["id"], deep._section_of(at.x), at, c.get("big", false))
+	if _chests.has(&"boss") and not &"boss" in st["chests"]: # the deepest chest shows when the guardian falls
+		_chests[&"boss"].visible = false
+	for fid in DeepLayout.find_ids():
+		var n := DeepParts.find(fid)
+		var at2 := DeepLayout.find_at(fid)
+		n.position = at2
+		n.rotation.y = float(hash(fid) % 628) / 100.0
+		deep._section_of(at2.x).add_child(n)
+		if fid in st["finds"]:
+			continue
+		var inter := Interactable.make("調べる", 3.4, func(): _examine(fid))
+		inter.position = Vector3(0, 1.2, 0)
+		n.add_child(inter)
+	spawner = RealmSpawner.new()
+	spawner.name = "RealmMonsters"
+	spawner.max_alive = DeepLayout.MAX_SWIMMERS + 2
+	var top := _origin().y + DeepLayout.SURFACE
+	var domes := deep.keep_out()
+	spawner.prepare = func(m: Monster):
+		m.water_top = top
+		m.keep_out = domes
+	_content.add_child(spawner)
+	spawner.setup(player, [] if _no_monsters else deep.spawn_groups())
+	boss = Boss.create(&"realm_deep", _origin() + DeepLayout.BOSS_AT + Vector3(0, 0.3, 0), player)
+	_content.add_child(boss)
+	var to_door: Vector3 = DeepLayout.DOOR - DeepLayout.BOSS_AT
+	boss.rotation.y = atan2(-to_door.x, -to_door.z)
+	boss.awakened.connect(func(b: Boss):
+		world.combat_hud.show_boss(b)
+		world.combat_hud.banner(b.display_name(), "記憶の間の底で、渦を巻く殻が目を覚ました", RealmData.MAP_COLORS[&"deep"], 1.6))
+	boss.enraged.connect(func(b): _toast("%sが怒り狂った！" % b.display_name()))
+	boss.killed.connect(_on_boss_killed)
+	_last_dome = &""
+
+## [E] at the water valve: 考古学 Lv9 reads it; more bubble pillars rise along the way.
+func _deep_valve() -> void:
+	if not player.combat.studies.unlocked(&"ancient_devices"):
+		_toast("読めない古い文字（考古学 Lv9）")
+		return
+	if progress.add_to(&"deep", "devices", &"valve"):
+		if deep:
+			deep.valve_turned()
+		player.combat.studies.add_xp(&"archaeo", 30.0)
+		player.play_oneshot("Interact", 0.8)
+		world.combat_hud.banner("水の弁が開いた", "道に沿って、泡の柱が増えた", RealmData.MAP_COLORS[&"deep"], 5.0)
+		world.save_game()
+
+## Every frame in the deep: water or air, the breath, the currents, the parts' names, hints.
+func _deep_tick(p: Vector3, delta: float) -> void:
+	var lp := p - _origin()
+	var dome := DeepLayout.dome_at(lp)
+	var top := _origin().y + DeepLayout.SURFACE
+	player.sea_surface = INF if dome != &"" else top
+	player.sea_neutral = dome == &""
+	deep.update(p, delta)
+	var zone := DeepLayout.zone_at(lp)
+	var pillar := DeepLayout.in_pillar(lp, deep.pillars)
+	breath.set_armor(player.combat.inv.armor)
+	var st := player.combat.stats
+	var was_out := breath.out
+	var dmg := breath.tick(delta, zone, pillar, dome != &"", st.hp, st.max_hp())
+	if dmg > 0 and not st.is_dead():
+		st.hp -= dmg
+		st.changed.emit()
+	if breath.out and not was_out:
+		_toast("息が苦しい……泡の柱へ")
+	player.swim_mult = breath.speed_mult()
+	player.sea_push = DeepLayout.current_push(lp) if player.swimming else Vector3.ZERO
+	hud.set_depth(-lp.y)
+	hud.set_breath(breath.ratio(), USE_DRAINS.has(zone) and dome == &"" and not pillar)
+	if dome != _last_dome:
+		_last_dome = dome
+		if dome == &"hall":
+			hud.announce(DeepLayout.zone_name(&"H"))
+	var named := zone if dome != &"hall" else &"H"
+	if named != _last_zone:
+		_last_zone = named
+		hud.announce(DeepLayout.zone_name(named))
+	# hints (once each)
+	if zone == &"B" and progress.first(&"deep_breath"):
+		_toast("青の回廊では息が減っていく。泡の柱に入ると息が戻る")
+	if pillar and progress.first(&"deep_pillar"):
+		_toast("泡の柱：中にいるあいだ、息が戻る")
+	if player.sea_push != Vector3.ZERO and progress.first(&"deep_current"):
+		_toast("潮の流れ：流れに乗ると速く進める。逆らうと押し戻される")
+	if zone == &"C" and progress.first(&"deep_dark"):
+		_toast("闇の底：灯の珊瑚の光をたどろう。息は早く減る")
+	if lp.distance_to(DeepLayout.DOOR) < 16.0 and not deep.door_open and progress.first(&"deep_door"):
+		_toast("鍵穴のない丸い扉。押してみよう")
+	if lp.distance_to(DeepLayout.TOWER) < 18.0 and progress.first(&"deep_dungeon"):
+		_toast("沈んだ塔の根元に門がある：%s" % DungeonSites.DEEP_NAME)
+	# the kill plane (never below the floor of the valley)
+	if lp.y < -110.0 and _fall_cool <= 0.0:
+		_fall_cool = 0.5
+		place(_deep_start_at(state(&"deep")["start"]), 0.0)
+
+const USE_DRAINS := {&"B": true, &"C": true}
+
+## Where the hero stands at shrine `id`: inside its dome, a step toward the way on.
+func _deep_start_at(id: StringName) -> Vector3:
+	var s := DeepLayout.shrine(id)
+	if s.is_empty():
+		s = DeepLayout.shrine(&"dome_a")
+	var dir := deep._way_on(s["id"]) if deep else Vector3.RIGHT
+	return (s["at"] as Vector3) + dir * 3.0 + Vector3(0, 0.4, 0)
+
+## The point `h` m over the sea floor under `lp` (realm space).
+static func _deep_above(lp: Vector3, h: float) -> Vector3:
+	return Vector3(lp.x, DeepLayout.floor_y(lp.x, lp.z) + h, lp.z)
+
+## Dev: 深海領域 — A / B / C (a part's way in), dome_b, valve, door, boss (inside 記憶の間), gate.
+func _deep_warp(id: StringName) -> void:
+	var spots := {
+		&"A": [_deep_above(Vector3(40, 0, 5), 5.0), -PI * 0.5], &"B": [_deep_above(Vector3(125, 0, 15), 5.0), -PI * 0.75],
+		&"C": [_deep_above(Vector3(212, 0, 136), 6.0), -PI * 0.8], &"dome_a": [_deep_start_at(&"dome_a"), -PI * 0.5],
+		&"dome_b": [_deep_start_at(&"dome_b"), -PI * 0.8],
+		&"valve": [_deep_above(DeepLayout.VALVE + Vector3(-3, 0, -2), 2.0), -PI * 0.75],
+		&"door": [_deep_above(DeepLayout.DOOR + Vector3(-6, 0, -5), 1.5), -PI * 0.8],
+		&"boss": [DeepLayout.HALL + Vector3(-18, 0.6, -12), -PI * 0.8],
+		&"gate": [deep.tower_gate + Vector3(0, 1.0, 0), PI * 0.5] if deep else [Vector3.ZERO, 0.0],
+		&"clock": [_deep_above(DeepLayout.find_at(&"deep_waterclock") + Vector3(-3, 0, -2), 1.5), -PI * 0.75],
+	}
+	if spots.has(id):
+		var at: Vector3 = spots[id][0]
+		var to := DeepLayout.HALL if id == &"boss" else (DeepLayout.DOOR if id == &"door" else Vector3.INF)
+		var yaw: float = spots[id][1]
+		if to != Vector3.INF:
+			var d := to - at
+			yaw = atan2(-d.x, -d.z)
+		place(at, yaw)
+		breath.fill()
 
 # --- the floating land -----------------------------------------------------------------------------
 
@@ -341,19 +495,27 @@ func _place_at_start() -> void:
 				spawner.update(player.global_position)
 		&"city":
 			place(CityLayout.START, 0.0)
+		&"deep":
+			var sid: StringName = state(&"deep")["start"]
+			var d2 := deep._way_on(sid)
+			place(_deep_start_at(sid), atan2(-d2.x, -d2.z))
+			breath.fill()
 
 func _rest(id: StringName) -> void:
 	var st := state(kind)
 	if float(_rest_t.get(id, 0.0)) > 0.0:
-		_toast("%sがまだ戻らない（あと %d 秒）" % ["祠の風" if kind == &"sky" else "篝火の火", ceili(_rest_t[id])])
+		_toast("%sがまだ戻らない（あと %d 秒）" % [{&"sky": "祠の風", &"deep": "祠の泡"}.get(kind, "篝火の火"), ceili(_rest_t[id])])
 	else:
 		_rest_t[id] = RealmData.SHRINE_COOL
 		player.combat.stats.heal(player.combat.stats.max_hp())
 		player.play_oneshot("Interact", 0.8)
 		Burst.spawn(world, player.global_position + Vector3.UP, Color(0.75, 0.92, 1.0), 26)
-		_toast("風の祠：休んだ（HP 全回復）。次はここから始まる" if kind == &"sky" else "篝火：休んだ（HP 全回復）")
+		var msg := {&"sky": "風の祠：休んだ（HP 全回復）。次はここから始まる", &"deep": "泡の祠：息が整った（HP 全回復）。次はここから始まる"}
+		_toast(msg.get(kind, "篝火：休んだ（HP 全回復）"))
+	if kind == &"deep":
+		breath.fill()
 	st["start"] = id
-	if kind == &"sky":
+	if kind == &"sky" or kind == &"deep":
 		progress.add_to(kind, "shrines", id)
 	world.save_game()
 
@@ -476,13 +638,14 @@ func _on_boss_killed(b: Node) -> void:
 		c.inv.add(d["gear"])
 		if not _boss_ring.is_empty():
 			SkyParts.light_lamp(_boss_ring)
-		world.combat_hud.banner("空の灯をともした", "雲居の大鶴が守っていた灯が、ふたたび空に灯った\n%s を手に入れた" % ItemDB.get_item(d["gear"]).name, Color(0.8, 0.94, 1.0), 6.0)
+		var gear_name := ItemDB.get_item(d["gear"]).name
+		if kind == &"deep":
+			world.combat_hud.banner("水底の記憶を持ち帰った", "深淵の渦殻が抱えていた殻が、静かに開いた\n%s を手に入れた" % gear_name, RealmData.MAP_COLORS[&"deep"], 6.0)
+		else:
+			world.combat_hud.banner("空の灯をともした", "雲居の大鶴が守っていた灯が、ふたたび空に灯った\n%s を手に入れた" % gear_name, Color(0.8, 0.94, 1.0), 6.0)
 		History.add_milestone("realm_boss", String(kind))
 		mark_gained.emit(kind)
-		if progress.marks.size() == RealmProgress.MARKS.size() and progress.first(&"marks_banner"):
-			get_tree().create_timer(7.0).timeout.connect(func():
-				world.combat_hud.banner("三つの印がそろった", "風見の柱のまわりに、三つの灯が回りはじめた", Color(1.0, 0.9, 0.6), 5.5)
-				History.add_milestone("realm_marks", ""))
+		_marks_banner()
 	else:
 		_toast("%sを再び倒した" % b.display_name())
 	boss_defeated.emit(kind)
@@ -501,12 +664,16 @@ func _city_boss_killed(c: PlayerCombat, d: Dictionary) -> void:
 		world.combat_hud.banner("都の柱が、止まった", "名なしの守衛が倒れた\n%s と %s を手に入れた" % [ItemDB.get_item(d["gear"]).name, ItemDB.get_item(d["gear2"]).name], RealmData.MAP_COLORS[&"city"], 6.0)
 		History.add_milestone("realm_boss", String(kind))
 		mark_gained.emit(kind)
-		if progress.marks.size() == RealmProgress.MARKS.size() and progress.first(&"marks_banner"):
-			get_tree().create_timer(7.0).timeout.connect(func():
-				world.combat_hud.banner("三つの印がそろった", "風見の柱のまわりに、三つの灯が回りはじめた", Color(1.0, 0.9, 0.6), 5.5)
-				History.add_milestone("realm_marks", ""))
+		_marks_banner()
 	else:
 		_toast("名なしの守衛を再び倒した")
+
+## All three marks held (the first time): the banner, 7 s after the guardian's own.
+func _marks_banner() -> void:
+	if progress.marks.size() == RealmProgress.MARKS.size() and progress.first(&"marks_banner"):
+		get_tree().create_timer(7.0).timeout.connect(func():
+			world.combat_hud.banner("三つの印がそろった", "風見の柱のまわりに、三つの灯が回りはじめた\n長老に話してみよう", Color(1.0, 0.9, 0.6), 5.5)
+			History.add_milestone("realm_marks", ""))
 
 func _on_group_cleared(island: StringName) -> void:
 	if city:
@@ -549,6 +716,8 @@ func _open_chest(chest: Node3D, id: StringName, big: bool) -> void:
 	var tier := SkyLayout.tier(id) if kind == &"sky" else 5
 	if kind == &"city":
 		tier = CityLayout.tier(CityLayout.area_at(CityLayout.chest(id).get("at", Vector3.ZERO)))
+	elif kind == &"deep":
+		tier = DeepLayout.tier(DeepLayout.zone_at(DeepLayout.chest_at(DeepLayout.chest(id))) if id != &"boss" else &"H")
 	var owned := func(g): return c.inv.count(g) > 0 or c.inv.weapon == g or c.inv.armor == g
 	var loot := RealmLoot.roll(kind, big, tier, hash(String(kind) + String(id)) + int(state(kind)["boss_kills"]), owned)
 	if kind == &"city" and id in CityLayout.ARCHIVE_CHESTS:
@@ -606,6 +775,9 @@ func _tick_inside(delta: float) -> void:
 	_fall_cool -= delta
 	if city:
 		_city_tick(p, delta)
+		return
+	if deep:
+		_deep_tick(p, delta)
 		return
 	if p.y < _origin().y - RealmData.FALL_DEPTH and _fall_cool <= 0.0 and not player.combat.stats.is_dead():
 		fall_back()
@@ -729,6 +901,8 @@ func _teardown() -> void:
 	_gate = null
 	sky = null
 	city = null
+	deep = null
+	_last_dome = &""
 	spawner = null
 	_boss_ring = {}
 	_chests.clear()
@@ -743,6 +917,8 @@ func _teardown() -> void:
 	player.glide_boost_t = 0.0
 	player.sea_surface = INF
 	player.sea_neutral = false
+	player.sea_push = Vector3.ZERO
+	player.swim_mult = 1.0
 	player.input_enabled = true
 	world.env.set_realm(&"")
 	world.monsters.process_mode = Node.PROCESS_MODE_INHERIT
@@ -755,6 +931,9 @@ func _teardown() -> void:
 func warp(id: StringName) -> void:
 	if kind == &"city":
 		_city_warp(id)
+		return
+	if kind == &"deep":
+		_deep_warp(id)
 		return
 	if kind != &"sky":
 		return
@@ -848,6 +1027,11 @@ func dev_done() -> void:
 				progress.add_to(k, "seals", id)
 			for id in CityLayout.find_ids():
 				progress.add_to(k, "finds", id)
+		if k == &"deep":
+			for id in DeepLayout.find_ids():
+				progress.add_to(k, "finds", id)
+			for id in DeepLayout.shrines():
+				progress.add_to(k, "shrines", id)
 		progress.add_mark(k)
 		st["boss_kills"] = maxi(1, int(st["boss_kills"]))
 		st["cleared"] = true
@@ -971,6 +1155,10 @@ func suspend(on: bool) -> void:
 		_content.visible = not on
 		_content.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
 	player.wind_lift = 0.0
+	player.sea_surface = INF
+	player.sea_neutral = false
+	player.sea_push = Vector3.ZERO
+	player.swim_mult = 1.0
 	if on:
 		hud.hide_realm()
 		world.combat_hud.hide_boss()
@@ -981,3 +1169,5 @@ func suspend(on: bool) -> void:
 			sky.update(player.global_position, 0.0)
 		if city:
 			city.update(player.global_position, 0.0)
+		if deep:
+			deep.update(player.global_position, 0.0)

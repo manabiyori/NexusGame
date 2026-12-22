@@ -283,6 +283,8 @@ func _realm_tab(title: String) -> void:
 			list.add_child(_text(_sky_dungeon_line(), 16, Color(0.8, 0.9, 1.0)))
 		if k == &"city" and realms != null and known:
 			list.add_child(_text(_city_line(), 16, RealmData.MAP_COLORS[&"city"]))
+		if k == &"deep" and realms != null and known:
+			list.add_child(_text(_deep_line(), 16, RealmData.MAP_COLORS[&"deep"]))
 		for f in finds:
 			total += 1
 			var got: bool = f["id"] in st.get("finds", [])
@@ -316,6 +318,14 @@ func _city_line() -> String:
 	var dg: Dictionary = realms.world.dungeons.progress.get(DungeonSites.CITY_ID, {}) if realms.world and realms.world.dungeons else {}
 	var dline := "大ダンジョン「%s」：%s" % [DungeonSites.CITY_NAME, "主を倒した" if int(dg.get("boss_kills", 0)) > 0 else "入った"] if dg.get("found", false) else "大ダンジョン：？？？"
 	return "%s　　%s" % [name_line, dline]
+
+## 4-7: the hall reached and the deep's dungeon, in one line under 深海領域.
+func _deep_line() -> String:
+	var st := realms.state(&"deep")
+	var hall := "記憶の間：%s" % ("扉が開いた" if &"door" in st.get("devices", []) else "？？？")
+	var dg: Dictionary = realms.world.dungeons.progress.get(DungeonSites.DEEP_ID, {}) if realms.world and realms.world.dungeons else {}
+	var dline := "大ダンジョン「%s」：%s" % [DungeonSites.DEEP_NAME, "主を倒した" if int(dg.get("boss_kills", 0)) > 0 else "入った"] if dg.get("found", false) else "大ダンジョン：？？？"
+	return "%s　　%s" % [hall, dline]
 
 # --- 世界年代記 ---------------------------------------------------------------------------
 

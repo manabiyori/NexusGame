@@ -19,6 +19,8 @@ const OUTFITS := {
 	&"windward_garb": [_FULL + ["Ranger_Head_Hood"], Color(1.0, 0.86, 0.56)],
 	&"cloudcotton_cloak": [_FULL + ["Ranger_Head_Hood"], Color(0.92, 0.95, 1.0)],
 	&"wyrmstone_mantle": [_FULL + ["Ranger_Head_Hood"], Color(0.7, 0.84, 0.95)],
+	&"tidewarden_mail": [_FULL, Color(0.6, 0.82, 0.9)],
+	&"abyssscale_mail": [_FULL, Color(0.42, 0.55, 0.72)],
 	&"weaver_robe": [_FULL + ["Ranger_Head_Hood"], Color(0.78, 0.74, 0.96)],
 	&"mended_mail": [_FULL, Color(0.72, 0.68, 0.82)],
 	&"threadbound_mail": [_FULL, Color(0.9, 0.78, 0.55)],

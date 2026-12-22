@@ -113,7 +113,16 @@ func set_realm(kind: StringName) -> void:
 			env.background_mode = Environment.BG_COLOR
 			env.background_color = Color(0.07, 0.07, 0.12)
 			env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		if kind == &"deep": # 深海領域: water all round (one colour), light from above fading with depth
+			env.background_mode = Environment.BG_COLOR
+			env.background_color = Color(0.01, 0.05, 0.09)
+			env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_update()
+
+## 深海領域: the water's look (DeepRealm.water_look, eased by depth) and whether the hero stands
+## in 記憶の間 (an air dome: the fog thins).
+var deep_look: Array = []
+var deep_hall := false
 
 ## 忘却都市: how far the hero sees (the fog of forgetting), set by RealmRun from the steles read.
 var city_fog := 0.018
@@ -125,6 +134,9 @@ func _process(delta: float) -> void:
 	_update()
 
 func _update() -> void:
+	if realm == &"deep" and not underground:
+		_deep()
+		return
 	if realm == &"city" and not underground:
 		sun.visible = false
 		moon.visible = true
@@ -180,3 +192,21 @@ func _update() -> void:
 		env.fog_density = 0.0010
 		env.fog_depth_begin = 120.0
 		env.fog_depth_end = 1200.0
+
+func _deep() -> void:
+	var w: Array = deep_look if deep_look.size() >= 8 else DeepRealm.water_look(0.0)
+	var e := environment
+	moon.visible = false
+	sun.visible = float(w[5]) > 0.01
+	sun.rotation_degrees = Vector3(-72.0, 30.0, 0) # from above, through the surface
+	sun.light_color = Color(0.7, 0.92, 1.0)
+	sun.light_energy = float(w[5])
+	e.background_color = w[4]
+	e.ambient_light_color = w[1]
+	e.ambient_light_energy = float(w[2]) * (1.8 if deep_hall else 1.0)
+	e.fog_light_color = w[3]
+	# 記憶の間 is full of air: the hall is seen clearly, the water beyond its glass stays dark
+	e.fog_density = 0.6 if deep_hall else float(w[0])
+	e.fog_depth_begin = 14.0 if deep_hall else float(w[6])
+	e.fog_depth_end = 120.0 if deep_hall else float(w[7])
+	e.fog_sky_affect = 1.0

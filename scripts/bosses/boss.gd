@@ -330,6 +330,24 @@ func _animate(delta: float, speed: float) -> void:
 				(aw[i] as Node3D).rotation.x = lerpf((aw[i] as Node3D).rotation.x, raise, clampf(delta * 6.0, 0, 1))
 			(parts["weave"] as StandardMaterial3D).emission_energy_multiplier = 4.0 if windup or roar else (2.4 if brain.phase == 2 else 1.6)
 			(parts["light"] as OmniLight3D).light_energy = 3.4 if windup or roar else 1.6
+		&"abyss_whorl":
+			body.position.y = sin(_t * 0.9) * 0.05
+			(parts["shell"] as Node3D).rotation.y += delta * (0.5 if brain.phase == 2 else 0.18)
+			var tl: Array = parts["legs"]
+			for i in tl.size():
+				(tl[i] as Node3D).rotation.x = sin(_t * 1.6 + i) * 0.5 - (0.6 if windup else 0.0)
+				(tl[i] as Node3D).rotation.z = sin(_t * 1.1 + i * 0.7) * 0.25
+			head.rotation.y = sin(_t * 0.7) * 0.2
+			(parts["core"] as StandardMaterial3D).emission_energy_multiplier = 6.0 if windup or roar else 2.4 + 0.5 * sin(_t * 2.4)
+			(parts["light"] as OmniLight3D).light_energy = 4.0 if windup or roar else 2.0
+		&"tide_ray":
+			body.position.y = 1.4 + sin(_t * 1.2) * 0.25 + (0.5 if windup and kind == &"slam" else 0.0)
+			var fl := sin(_t * (5.0 if windup else 1.8)) * (0.55 if windup else 0.3)
+			(parts["wing_l"] as Node3D).rotation.z = fl
+			(parts["wing_r"] as Node3D).rotation.z = -fl
+			(parts["tail"] as Node3D).rotation.y = sin(_t * 2.3) * 0.35
+			(parts["spot"] as StandardMaterial3D).emission_energy_multiplier = 4.5 if windup or roar else 2.0
+			(parts["light"] as OmniLight3D).light_energy = 3.2 if windup or roar else 1.6
 		&"thread_binder":
 			(parts["spool"] as Node3D).rotation.x += delta * (4.0 if windup else 1.2)
 			(parts["light"] as OmniLight3D).light_energy = 3.4 if windup or roar else 1.8

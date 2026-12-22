@@ -12,6 +12,8 @@ var timer := 0.0
 var jitter := 0.0
 ## How far it notices the hero, as a share of spec.notice (気配を消す: 0.9 / 0.8). Set by Monster.
 var notice_scale := 1.0
+## 4-7: a swimmer measures in 3D (the hero above or below counts as far).
+var three_d := false
 
 func _init(p_spec: MonsterSpec, p_home: Vector3) -> void:
 	spec = p_spec
@@ -24,7 +26,7 @@ static func _flat(a: Vector3, b: Vector3) -> float:
 func update(delta: float, me: Vector3, player: Vector3, player_alive: bool) -> StringName:
 	if state == State.DEAD:
 		return &""
-	var to_player := _flat(me, player)
+	var to_player := me.distance_to(player) if three_d else _flat(me, player)
 	var from_home := _flat(me, home)
 	match state:
 		State.IDLE:

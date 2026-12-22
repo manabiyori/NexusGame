@@ -87,7 +87,8 @@ const TOOLS := {
 
 ## Species (biology) in the order shown in the study book.
 const SPECIES := [&"mossling", &"thornback", &"sporelamp", &"evemoth", &"duskwing", &"shellcrab", &"wisp",
-	&"cloudpuff", &"galewing", &"isletortoise", &"nameless", &"gearwarden"]
+	&"cloudpuff", &"galewing", &"isletortoise", &"nameless", &"gearwarden",
+	&"needlefin", &"lanternjaw", &"whorlshell"]
 ## Kills for each star, and the experience each star gives (once per species).
 const STAR_KILLS := [1, 10, 30]
 const STAR_XP := [10.0, 15.0, 25.0]

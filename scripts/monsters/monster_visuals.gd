@@ -38,6 +38,12 @@ static func _build_other(id: StringName, tier: int, traits: Dictionary) -> Dicti
 			return _nameless(tier)
 		&"gearwarden":
 			return _gearwarden(tier)
+		&"needlefin":
+			return _needlefin(tier)
+		&"lanternjaw":
+			return _lanternjaw(tier)
+		&"whorlshell":
+			return _whorlshell(tier)
 	return _mossling(tier, traits)
 
 # --- 4-4 forms --------------------------------------------------------------------------------
@@ -474,3 +480,107 @@ static func _gearwarden(tier: int) -> Dictionary:
 		_mesh(gear, BoxMesh.new(), brass, Vector3(cos(a2) * 0.62, sin(a2) * 0.62, 0), Vector3(0.14, 0.14, 0.1), Vector3(0, 0, rad_to_deg(a2)))
 	return {"root": root, "parts": {"body": body, "arm_l": arms[0], "arm_r": arms[1], "legs": legs, "gear": gear, "eye": eye},
 		"tint": [stone], "height": 2.4, "radius": 0.8}
+
+# --- 4-7 深海領域 --------------------------------------------------------------------------------
+
+## 潮針魚 — a thin silver fish with a needle for a nose, fins like blades and a small pale-yellow
+## eye. They come in threes and dart in all at once.
+static func _needlefin(tier: int) -> Dictionary:
+	var root := Node3D.new()
+	var body := Node3D.new()
+	body.position.y = 0.4
+	root.add_child(body)
+	var silver := _mat(_tier_tint(Color(0.7, 0.8, 0.9), tier), 0.25)
+	silver.metallic = 0.55
+	var back := _mat(_tier_tint(Color(0.32, 0.42, 0.58), tier), 0.4)
+	var fin := _mat(Color(0.75, 0.88, 1.0, 0.75), 0.3, Color(0.35, 0.65, 0.95), 0.4)
+	fin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mesh(body, _sphere(0.22, 14), silver, Vector3.ZERO, Vector3(1.0, 1.0, 2.6))
+	_mesh(body, _sphere(0.2, 12), back, Vector3(0, 0.06, 0.05), Vector3(0.8, 0.7, 2.3))
+	_mesh(body, _cyl(0.0, 0.05, 0.55, 6), silver, Vector3(0, 0.0, -0.78), Vector3.ONE, Vector3(-90, 0, 0)) # the needle
+	var dorsal := PrismMesh.new()
+	dorsal.size = Vector3(0.04, 0.3, 0.5)
+	_mesh(body, dorsal, fin, Vector3(0, 0.3, 0.05))
+	for sx in [-1.0, 1.0]:
+		_mesh(body, BoxMesh.new(), fin, Vector3(sx * 0.2, -0.08, -0.12), Vector3(0.22, 0.02, 0.12), Vector3(0, 0, sx * -25))
+	_eyes(body, 0.06, -0.38, 0.13, 0.04, Color(1.0, 0.92, 0.55))
+	var tail := Node3D.new()
+	tail.position = Vector3(0, 0, 0.55)
+	body.add_child(tail)
+	_mesh(tail, _sphere(0.18, 10), fin, Vector3(0, 0, 0.16), Vector3(0.15, 1.3, 1.0))
+	return {"root": root, "parts": {"body": body, "tail": tail}, "tint": [silver, back], "height": 0.8, "radius": 0.35}
+
+## 灯もらい — a dark, big-headed fish of the deep: a wide mouth lined with glassy teeth and a rod
+## curving over its head with a glowing bait (emission only, no light). The bait goes out when it falls.
+static func _lanternjaw(tier: int) -> Dictionary:
+	var root := Node3D.new()
+	var body := Node3D.new()
+	body.position.y = 0.7
+	root.add_child(body)
+	var skin := _mat(_tier_tint(Color(0.15, 0.17, 0.25), tier), 0.7)
+	var belly := _mat(Color(0.28, 0.3, 0.4), 0.8)
+	var tooth := _mat(Color(0.9, 0.95, 1.0), 0.15, Color(0.5, 0.7, 0.8), 0.3)
+	var bait := _mat(Color(0.6, 1.0, 0.9), 0.2, Color(0.6, 1.0, 0.9), 2.5)
+	_mesh(body, _sphere(0.55, 16), skin, Vector3.ZERO, Vector3(1.2, 1.0, 1.3))
+	_mesh(body, _sphere(0.4, 12), skin, Vector3(0, 0.02, 0.62), Vector3(0.8, 0.8, 1.2)) # the back half
+	var jaw := Node3D.new()
+	jaw.position = Vector3(0, -0.18, -0.35)
+	body.add_child(jaw)
+	_mesh(jaw, _sphere(0.5, 14), belly, Vector3(0, -0.08, -0.15), Vector3(1.15, 0.38, 0.95))
+	for i in 8:
+		var a := lerpf(-1.1, 1.1, i / 7.0)
+		var pm := PrismMesh.new()
+		pm.size = Vector3(0.08, 0.2, 0.06)
+		_mesh(jaw, pm, tooth, Vector3(sin(a) * 0.48, 0.1, -0.15 - cos(a) * 0.42))
+	for i in 6: # the upper teeth
+		var a2 := lerpf(-0.9, 0.9, i / 5.0)
+		var pm2 := PrismMesh.new()
+		pm2.size = Vector3(0.07, 0.16, 0.05)
+		_mesh(body, pm2, tooth, Vector3(sin(a2) * 0.5, -0.2, -0.55 - cos(a2) * 0.18), Vector3.ONE, Vector3(180, 0, 0))
+	var lure := Node3D.new()
+	lure.position = Vector3(0, 0.5, -0.2)
+	body.add_child(lure)
+	var rod := _mat(Color(0.2, 0.22, 0.3), 0.6)
+	var at := Vector3.ZERO
+	for k in 4: # a curving rod, each piece bending forward a little more
+		var ang := deg_to_rad(15.0 + k * 22.0)
+		var dir := Vector3(0, cos(ang), -sin(ang))
+		_mesh(lure, _cyl(0.025, 0.035, 0.28, 6), rod, at + dir * 0.14, Vector3.ONE, Vector3(-rad_to_deg(ang), 0, 0))
+		at += dir * 0.28
+	_mesh(lure, _sphere(0.1, 10), bait, at + Vector3(0, -0.05, -0.02))
+	_eyes(body, 0.22, -0.55, 0.26, 0.06, Color(0.7, 0.9, 0.6))
+	var tail := Node3D.new()
+	tail.position = Vector3(0, 0, 1.1)
+	body.add_child(tail)
+	_mesh(tail, _sphere(0.3, 10), skin, Vector3(0, 0, 0.2), Vector3(0.15, 1.2, 1.0))
+	return {"root": root, "parts": {"body": body, "jaw": jaw, "lure": lure, "bait": bait, "tail": tail}, "tint": [skin, belly],
+		"height": 1.4, "radius": 0.7}
+
+## 渦殻 — a shell creature of the sea floor: a spiral of five pearly whorls on a soft blue body,
+## two eye stalks; the mouth of its shell glows blue just before it spits a bubble.
+static func _whorlshell(tier: int) -> Dictionary:
+	var root := Node3D.new()
+	var body := Node3D.new()
+	root.add_child(body)
+	var soft := _mat(_tier_tint(Color(0.4, 0.45, 0.6), tier), 0.6)
+	var pearl := _mat(_tier_tint(Color(0.78, 0.68, 0.72), tier), 0.25)
+	pearl.metallic = 0.25
+	var mouth := _mat(Color(0.1, 0.2, 0.3), 0.3, Color(0.4, 0.85, 1.0), 0.3)
+	_mesh(body, _sphere(0.5, 14), soft, Vector3(0, 0.22, 0), Vector3(1.3, 0.45, 1.6))
+	var shell := Node3D.new()
+	shell.position = Vector3(0, 0.75, 0.1)
+	body.add_child(shell)
+	for i in 5: # the whorls: each smaller, turning round the shell's axis and rising
+		var a := i * 1.35
+		var r := 0.48 - i * 0.075
+		_mesh(shell, _sphere(r, 14), pearl, Vector3(cos(a) * (0.22 - i * 0.03), i * 0.13, sin(a) * (0.22 - i * 0.03)), Vector3(1.0, 0.85, 1.0))
+	_mesh(shell, TorusMesh.new(), mouth, Vector3(0, -0.05, -0.42), Vector3(0.3, 0.3, 0.3), Vector3(90, 0, 0))
+	var eyes := Node3D.new()
+	eyes.position = Vector3(0, 0.35, -0.55)
+	body.add_child(eyes)
+	var eye := _mat(Color(0.02, 0.02, 0.04), 0.2, Color(0.6, 0.95, 1.0), 1.6)
+	for sx in [-1.0, 1.0]:
+		_mesh(eyes, _cyl(0.035, 0.05, 0.4, 6), soft, Vector3(sx * 0.16, 0.2, 0), Vector3.ONE, Vector3(-15, 0, sx * -15))
+		_mesh(eyes, _sphere(0.07, 8), eye, Vector3(sx * 0.21, 0.4, -0.05))
+	return {"root": root, "parts": {"body": body, "shell": shell, "eyes": eyes, "mouth": mouth}, "tint": [soft, pearl],
+		"height": 1.2, "radius": 0.8}

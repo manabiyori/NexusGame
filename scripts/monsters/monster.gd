@@ -31,6 +31,14 @@ var nushi_noticed := false ## 4-4: the "presence" notice was given
 ## 4-5: kept on its island (centre, radius); radius < 0 = no fence.
 var fence_at := Vector3.ZERO
 var fence_r := -1.0
+## 4-7: the water's surface (world y) for a swimming species; INF = no water (it walks).
+var water_top := INF
+## 4-7: air domes it may not swim into [[centre, radius], ...] (world).
+var keep_out: Array = []
+
+## True while this one moves through water in 3D (no gravity).
+func swimming() -> bool:
+	return spec.swim and water_top != INF and global_position.y < water_top
 
 static func create(p_spec: MonsterSpec, p_gen: TerrainGen, home: Vector3, p_player: Player) -> Monster:
 	var m := Monster.new()
@@ -121,9 +129,13 @@ func _physics_process(delta: float) -> void:
 	var p_alive: bool = player != null and not player.combat.stats.is_dead()
 	if player:
 		brain.notice_scale = player.combat.studies.notice_mult()
+	brain.three_d = swimming()
 	var event := brain.update(delta, global_position, player.global_position, p_alive)
 	if event == &"strike":
 		_strike()
+	if brain.three_d:
+		_swim(delta)
+		return
 	var target := brain.move_target(global_position, player.global_position)
 	var want := Vector3.ZERO
 	if target != Vector3.INF:
@@ -186,6 +198,46 @@ static func keep_height(y_before: float, y_after: float, vy: float, was_on_floor
 		return y_before
 	return y_after
 
+## 4-7: through the water in 3D toward the hero's chest (or home), hovering when idle; never above
+## the surface, never into an air dome, kept inside its fence.
+func _swim(delta: float) -> void:
+	var target := brain.move_target(global_position, player.global_position + Vector3.UP * 0.6)
+	var want := Vector3.ZERO
+	if target != Vector3.INF:
+		var d := target - global_position
+		if d.length() > 0.4:
+			want = d.normalized() * spec.speed * (0.6 if brain.state == MonsterBrain.State.RETURN else 1.0)
+	else:
+		want.y = sin(_t * 0.9) * 0.25 # idle: a slow bob in place
+	if brain.state == MonsterBrain.State.WINDUP:
+		want = Vector3.ZERO
+		_face(player.global_position, delta * 8.0)
+	elif Vector2(want.x, want.z).length() > 0.1:
+		_face(global_position + want, delta * 6.0)
+	want += _lunge
+	_lunge = _lunge.move_toward(Vector3.ZERO, delta * 30.0)
+	velocity = velocity.lerp(want, clampf(6.0 * delta, 0, 1))
+	move_and_slide()
+	global_position.y = minf(global_position.y, water_top - 1.0)
+	for k in keep_out:
+		var c: Vector3 = k[0]
+		var r: float = float(k[1]) + 0.8
+		var off := global_position - c
+		if off.length() < r:
+			global_position = c + (off.normalized() if off.length() > 0.01 else Vector3.UP) * r
+			_lunge = Vector3.ZERO
+	if fence_r > 0.0:
+		var off2 := Vector2(global_position.x - fence_at.x, global_position.z - fence_at.z)
+		if off2.length() > fence_r:
+			off2 = off2.normalized() * fence_r
+			global_position.x = fence_at.x + off2.x
+			global_position.z = fence_at.z + off2.y
+			_lunge = Vector3.ZERO
+	_appear = minf(_appear + delta * 1.5, 1.0)
+	_vis["root"].scale = Vector3.ONE * ease(_appear, 0.4) * spec.scale
+	_animate(delta, velocity.length())
+	_update_bar(delta)
+
 func _face(at: Vector3, k: float) -> void:
 	var d := at - global_position
 	if Vector2(d.x, d.z).length() < 0.05:
@@ -199,8 +251,9 @@ func _strike() -> void:
 		get_parent().add_child(shot)
 		return
 	if spec.charge:
-		var d := player.global_position - global_position
-		d.y = 0.0
+		var d := player.global_position + Vector3.UP * 0.6 - global_position
+		if not brain.three_d:
+			d.y = 0.0
 		_lunge = d.normalized() * 14.0
 	var reach := spec.attack_range + 0.9 + (1.5 if spec.charge else 0.0)
 	if global_position.distance_to(player.global_position) <= reach:
@@ -222,6 +275,8 @@ func take_hit(dmg: int, from: Vector3) -> void:
 
 func _die() -> void:
 	brain.die()
+	if _vis["parts"].has("bait"): # 灯もらい: its bait goes out
+		(_vis["parts"]["bait"] as StandardMaterial3D).emission_energy_multiplier = 0.0
 	_dying = 0.6
 	_bar_root.visible = false
 	collision_layer = 0
@@ -359,6 +414,23 @@ func _animate(delta: float, speed: float) -> void:
 				(tl[i] as Node3D).rotation.x = sin(ph2) * 0.5 * clampf(speed / 1.5, 0.0, 1.0)
 			(_vis["parts"]["crystal_mat"] as StandardMaterial3D).emission_energy_multiplier = 4.0 if windup else 1.4
 			(_vis["parts"]["head"] as Node3D).position.z = -0.95 - (0.12 if windup else 0.0)
+		&"needlefin":
+			(_vis["parts"]["tail"] as Node3D).rotation.y = sin(_t * (20.0 if speed > 2.0 else 14.0)) * 0.5
+			body.position.z = 0.25 if windup else lerpf(body.position.z, 0.0, clampf(delta * 8.0, 0, 1))
+			body.position.y = 0.4 + sin(_t * 2.1) * 0.05
+		&"lanternjaw":
+			body.position.y = 0.7 + sin(_t * 1.3) * 0.08
+			(_vis["parts"]["lure"] as Node3D).rotation.x = sin(_t * 1.7) * 0.2
+			(_vis["parts"]["lure"] as Node3D).rotation.z = sin(_t * 1.1) * 0.12
+			var jaw: Node3D = _vis["parts"]["jaw"]
+			jaw.rotation.x = lerpf(jaw.rotation.x, 0.75 if windup else 0.08 + sin(_t * 2.0) * 0.05, clampf(delta * 8.0, 0, 1))
+			(_vis["parts"]["tail"] as Node3D).rotation.y = sin(_t * 5.0) * 0.4
+			(_vis["parts"]["bait"] as StandardMaterial3D).emission_energy_multiplier = 0.0 if not alive() else (4.0 if windup else 2.5 + 0.4 * sin(_t * 3.0))
+		&"whorlshell":
+			(_vis["parts"]["shell"] as Node3D).rotation.y += delta * 0.35
+			(_vis["parts"]["eyes"] as Node3D).rotation.x = sin(_t * 1.6) * 0.15
+			(_vis["parts"]["mouth"] as StandardMaterial3D).emission_energy_multiplier = 4.5 if windup else 0.3
+			body.position.y = absf(sin(_t * speed * 2.0)) * 0.04
 		&"sporelamp":
 			body.rotation.z = sin(_t * 1.3) * 0.08
 			body.rotation.x = sin(_t * 1.1) * 0.06

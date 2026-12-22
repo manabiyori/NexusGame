@@ -31,9 +31,16 @@ const BASE := {
 		"drop": &"lore_thread", "drop_chance": 0.45, "speed": 3.6, "notice": 15.0, "attack_range": 2.2, "windup": 0.7, "recover": 1.2},
 	&"gearwarden": {"name": "歯車番", "hp": 150, "attack": 26, "defense": 16, "xp": 52, "coins": Vector2i(20, 30),
 		"drop": &"old_gear", "drop_chance": 0.4, "speed": 2.0, "notice": 12.0, "attack_range": 2.6, "windup": 1.2, "recover": 1.8},
+	# 4-7 深海領域 only (swim: 3D in the water, no gravity; on dry ground they walk)
+	&"needlefin": {"name": "潮針魚", "hp": 30, "attack": 14, "defense": 2, "xp": 18, "coins": Vector2i(8, 12),
+		"drop": &"thin_fin", "drop_chance": 0.5, "speed": 5.2, "notice": 16.0, "attack_range": 2.2, "windup": 0.55, "recover": 1.0, "charge": true, "swim": true},
+	&"lanternjaw": {"name": "灯もらい", "hp": 90, "attack": 22, "defense": 6, "xp": 40, "coins": Vector2i(16, 24),
+		"drop": &"lure_pearl", "drop_chance": 0.4, "speed": 3.0, "notice": 20.0, "attack_range": 3.0, "windup": 1.0, "recover": 1.6, "charge": true, "swim": true},
+	&"whorlshell": {"name": "渦殻", "hp": 130, "attack": 20, "defense": 14, "xp": 44, "coins": Vector2i(18, 26),
+		"drop": &"whorl_shell", "drop_chance": 0.45, "speed": 1.6, "notice": 14.0, "attack_range": 10.0, "windup": 1.2, "recover": 2.4, "ranged": true},
 }
 ## Species of the realms (4-5〜4-7): fixed numbers, no ecosystem, no taming.
-const REALM := [&"cloudpuff", &"galewing", &"isletortoise", &"nameless", &"gearwarden"]
+const REALM := [&"cloudpuff", &"galewing", &"isletortoise", &"nameless", &"gearwarden", &"needlefin", &"lanternjaw", &"whorlshell"]
 ## Species that live in the open world (the rest appear only in dungeons).
 const OVERWORLD := [&"mossling", &"thornback", &"sporelamp"]
 const TIER_STEP := 180.0 ## m from the village per strength tier
@@ -68,7 +75,10 @@ static func spec(id: StringName, tier: int) -> MonsterSpec:
 	s.recover = b["recover"]
 	s.ranged = b.get("ranged", false)
 	s.charge = b.get("charge", false)
+	s.swim = b.get("swim", false)
 	s.tameable = not id in REALM
 	if id == &"isletortoise":
 		s.shot_color = Color(0.7, 0.9, 1.0)
+	elif id == &"whorlshell": # a pale-blue bubble
+		s.shot_color = Color(0.55, 0.92, 1.0)
 	return s

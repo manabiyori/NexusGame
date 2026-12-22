@@ -10,7 +10,8 @@ const MARKS := [&"sky", &"deep", &"city"]
 const NAMES := [&"yunagi", &"kazemusubi", &"kaeribi"]
 const SEEN := [&"elder_sky", &"elder_deep", &"elder_city", &"elder_marks", &"enter_sky", &"enter_deep", &"enter_city",
 	&"wind_hint", &"fall_hint", &"marks_banner", &"land_first", &"cloud_hint",
-	&"city_ghost", &"city_turret", &"city_water", &"city_door", &"city_dungeon"]
+	&"city_ghost", &"city_turret", &"city_water", &"city_door", &"city_dungeon",
+	&"deep_breath", &"deep_current", &"deep_dark", &"deep_door", &"deep_dungeon", &"deep_pillar"]
 
 var r := {} ## kind -> state
 var marks: Array = []
@@ -56,8 +57,19 @@ static func allowed(kind: StringName, key: String) -> Array:
 			"devices":
 				return []
 		return []
+	if kind == &"deep":
+		match key:
+			"shrines":
+				return DeepLayout.shrines()
+			"chests":
+				return DeepLayout.chest_ids()
+			"finds":
+				return DeepLayout.find_ids()
+			"devices":
+				return [&"valve", &"door"]
+		return []
 	if kind != &"sky":
-		return [] # 4-7 fills these; until then anything string-like is kept
+		return []
 	match key:
 		"shrines":
 			return SkyLayout.shrines()
@@ -146,5 +158,5 @@ func _load_one(kind: StringName, v: Dictionary) -> void:
 			st[key] = Studies._ids(got, allowed(kind, key))
 		elif cur is StringName:
 			var sid := StringName(got) if got is String else &""
-			var ok: bool = sid in SkyLayout.shrines() if kind == &"sky" else (sid == START[kind] if kind == &"city" else sid != &"")
+			var ok: bool = sid in SkyLayout.shrines() if kind == &"sky" else (sid == START[kind] if kind == &"city" else sid in DeepLayout.shrines())
 			st[key] = sid if ok else START[kind]

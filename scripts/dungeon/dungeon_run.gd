@@ -25,6 +25,9 @@ const REALM_DUNGEON := {
 	&"city": {"keeper": &"gearwarden", "keeper_name": "地下の番人", "act": "糸の灯をともす", "thing": "糸の灯",
 		"wait": "消えている", "done_one": "糸の灯がともった", "done_all": "すべての糸の灯がともった。どこかで綴じ糸がほどける音がする",
 		"col": Color(1.0, 0.85, 0.55)},
+	&"deep": {"keeper": &"lanternjaw", "keeper_name": "塔の番人", "act": "水の弁を開く", "thing": "水の弁",
+		"wait": "閉じている", "done_one": "水の弁が開き、泡が噴き出した", "done_all": "すべての弁が開いた。上の階から、水の引く音がする",
+		"col": Color(0.55, 0.92, 1.0)},
 }
 ## The guardian's hall in the sky dungeon is open: the camera stands this much further back.
 const BOSS_CAM_EXTRA := 4.0
@@ -36,6 +39,7 @@ const SPECIES := {
 	&"highland": [&"wisp", &"shellcrab", &"duskwing", &"wisp"],
 	&"sky": [&"galewing", &"cloudpuff", &"isletortoise", &"galewing"],
 	&"city": [&"nameless", &"gearwarden", &"nameless", &"nameless"],
+	&"deep": [&"needlefin", &"whorlshell", &"lanternjaw", &"needlefin"],
 }
 
 var world: Node3D
@@ -169,6 +173,15 @@ func enter_city(back: Vector3) -> void:
 	_return_pos = back
 	_fade(s["name"], "（1階）", func(): _go_in(s, 0))
 
+## 4-7: through the gate at the foot of the sunken tower in 青の回廊; `back` is where to stand in
+## the realm after.
+func enter_deep(back: Vector3) -> void:
+	if in_dungeon():
+		return
+	var s := DungeonSites.deep_site()
+	_return_pos = back
+	_fade(s["name"], "（1階）", func(): _go_in(s, 0))
+
 func enter(s: Dictionary, f := 0) -> void:
 	var e: DungeonEntrance = _entrances.get(s["id"])
 	if e:
@@ -299,7 +312,8 @@ func _stone_rooms(f: int) -> Array:
 func _wind_stone(at: Vector3) -> void:
 	var rd: Dictionary = REALM_DUNGEON[realm_of()]
 	var city := realm_of() == &"city"
-	var d := CityParts.thread_lamp() if city else SkyParts.wind_stone()
+	var deep := realm_of() == &"deep"
+	var d := CityParts.thread_lamp() if city else (DeepParts.valve() if deep else SkyParts.wind_stone())
 	var n: Node3D = d["root"]
 	n.position = at
 	_content.add_child(n)
@@ -309,6 +323,8 @@ func _wind_stone(at: Vector3) -> void:
 			return
 		if city:
 			CityParts.light_lamp(d)
+		elif deep:
+			DeepParts.open_valve(d)
 		else:
 			SkyParts.ring_stone(d)
 		inter.queue_free()
@@ -358,7 +374,7 @@ func _on_boss_killed(b: Boss, prize: Node3D) -> void:
 	var c2: PlayerCombat = player.combat
 	var d := b.data
 	var pw: StringName = d["power"]
-	if pw == &"": # 忘れ路の地下: no power, its gear the first time
+	if pw == &"": # 忘れ路の地下・沈み灯の塔: no power, its gear the first time
 		if int(st["boss_kills"]) == 1:
 			c2.studies.on_boss_first(current["id"])
 			c2.inv.add(d["gear"])

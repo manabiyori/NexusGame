@@ -7,8 +7,8 @@ const KINDS := [&"sky", &"deep", &"city"]
 ## Built here in the same scene (past the camera's far plane from the map). Only the deep realm is
 ## raised (its floor stays above PlayerSafety.KILL_HEIGHT).
 const ORIGIN := {&"sky": Vector3(0, 0, 3000), &"deep": Vector3(0, 150, 4000), &"city": Vector3(0, 0, 5000)}
-## Realms that have an entrance in this version (4-6 adds city, 4-7 deep).
-const ENABLED := [&"sky", &"city"]
+## Realms that have an entrance (4-5 sky, 4-6 city, 4-7 deep).
+const ENABLED := [&"sky", &"deep", &"city"]
 const SITE_IDS := {&"sky": &"realm_sky", &"deep": &"realm_deep", &"city": &"realm_city"}
 const NAMES := {&"sky": "浮遊大陸", &"deep": "深海領域", &"city": "忘却都市"}
 const GATE_NAMES := {&"sky": "風の環", &"deep": "水底の渦", &"city": "名のない門"}

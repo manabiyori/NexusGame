@@ -111,10 +111,21 @@ static func city_site() -> Dictionary:
 	return {"id": CITY_ID, "big": true, "name": CITY_NAME, "biome": &"city", "pos": Vector3.ZERO, "needs": &"",
 		"tier": 6, "seed": 46077, "realm": &"city", "origin": Vector3(3000.0 + 400.0 * 13.0, 0.0, 0.0)}
 
+## 4-7: the big dungeon of 深海領域, the sunken tower in 青の回廊. Inside, the tower still holds
+## its air; like the others, its gate stands inside the realm.
+const DEEP_ID := &"big_deep"
+const DEEP_NAME := "沈み灯の塔"
+
+static func deep_site() -> Dictionary:
+	return {"id": DEEP_ID, "big": true, "name": DEEP_NAME, "biome": &"deep", "pos": Vector3.ZERO, "needs": &"",
+		"tier": 6, "seed": 47077, "realm": &"deep", "origin": Vector3(3000.0 + 400.0 * 14.0, 0.0, 0.0)}
+
 ## The big dungeon whose gate stands inside a realm (`id`), or {}.
 static func realm_site(id: StringName) -> Dictionary:
 	if id == SKY_ID:
 		return sky_site()
 	if id == CITY_ID:
 		return city_site()
+	if id == DEEP_ID:
+		return deep_site()
 	return {}

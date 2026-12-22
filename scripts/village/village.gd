@@ -37,6 +37,8 @@ const HOUSES := [
 var gen: TerrainGen
 var _vane: Node3D
 var _vane_speed := 0.9
+var _marks_ring: Node3D ## 4章: a small glowing orb per realm mark, circling the pillar
+var _marks := -1
 var elder: HeroModel
 var _keepers: Array[AnimationPlayer] = []
 var _wood: StandardMaterial3D
@@ -121,6 +123,10 @@ func _pillar(at: Vector3) -> void:
 	_vane = Node3D.new()
 	_vane.position = Vector3(0, 6.6, 0)
 	root.add_child(_vane)
+	_marks_ring = Node3D.new()
+	_marks_ring.name = "MarkLights"
+	_marks_ring.position = Vector3(0, 4.6, 0)
+	root.add_child(_marks_ring)
 	var sail := _mat(Color(0.88, 0.84, 0.72), 0.7)
 	sail.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for i in 4:
@@ -380,6 +386,37 @@ func records_position() -> Vector3:
 func set_wind(k: float) -> void:
 	_vane_speed = lerpf(0.25, 1.8, clampf(k, 0.0, 1.0))
 
+## The realm marks held (0..3): that many small lights circle the pillar (no light sources).
+func set_marks(n: int) -> void:
+	if n == _marks or _marks_ring == null:
+		return
+	_marks = n
+	for k in _marks_ring.get_children():
+		k.queue_free()
+	var cols := [Color(0.75, 0.92, 1.0), Color(0.45, 0.95, 0.95), Color(0.85, 0.78, 1.0)]
+	for i in clampi(n, 0, 3):
+		var a := TAU * i / 3.0
+		var m := StandardMaterial3D.new()
+		m.albedo_color = cols[i]
+		m.emission_enabled = true
+		m.emission = cols[i]
+		m.emission_energy_multiplier = 3.0
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var orb := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.16
+		sm.height = 0.32
+		sm.radial_segments = 12
+		sm.rings = 6
+		orb.mesh = sm
+		orb.material_override = m
+		orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		orb.position = Vector3(cos(a) * 1.1, sin(i * 2.1) * 0.25, sin(a) * 1.1)
+		_marks_ring.add_child(orb)
+
+func marks_shown() -> int:
+	return _marks_ring.get_child_count() if _marks_ring else 0
+
 ## Where the elder's horse waits when it is first given (beside the pillar square).
 func horse_spot() -> Vector3:
 	return _ground(CENTER + ELDER_AT + Vector3(3.0, 0, 1.5)) + Vector3.UP * 0.2
@@ -390,3 +427,5 @@ func elder_position() -> Vector3:
 func _process(delta: float) -> void:
 	if _vane:
 		_vane.rotation.z += delta * _vane_speed
+	if _marks_ring and _marks > 0:
+		_marks_ring.rotation.y += delta * 0.7

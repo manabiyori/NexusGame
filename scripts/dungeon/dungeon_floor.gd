@@ -20,6 +20,7 @@ const THEMES := {
 	&"stone": [Color(0.4, 0.39, 0.37), Color(0.27, 0.26, 0.25), Color(0.35, 0.85, 0.75), Color(1.0, 0.68, 0.38), &"moss"],
 	&"sky": [Color(0.9, 0.9, 0.92), Color(0.8, 0.82, 0.86), Color(0.6, 0.88, 1.0), Color(0.72, 0.9, 1.0), &"cloud"],
 	&"city": [Color(0.46, 0.44, 0.54), Color(0.32, 0.31, 0.4), Color(0.95, 0.78, 0.45), Color(0.78, 0.82, 1.0), &"loom"],
+	&"deep": [Color(0.3, 0.42, 0.46), Color(0.2, 0.3, 0.36), Color(0.45, 0.92, 1.0), Color(0.55, 0.9, 1.0), &"coral"],
 }
 
 var layout: DungeonLayout
@@ -162,6 +163,16 @@ func _decorate(c: Vector3, i: int) -> void:
 				if _rng.randf() < 0.5:
 					_box(_walls, p + Vector3(1.2, 0.9, 0), Vector3(0.5, 1.8, 2.2), true, yaw)
 				_box(_accent, p + Vector3(0.6, 2.25, 0), Vector3(1.4, 0.03, 0.03), false, yaw)
+			&"coral": # the drowned tower: a branching coral, a cluster of shells, a glowing sea pearl
+				var yaw2 := _rng.randf() * PI
+				var hc2 := _rng.randf_range(0.8, 1.6)
+				_box(_walls, p + Vector3(0, 0.2, 0), Vector3(1.1, 0.4, 0.9), false, yaw2)
+				_box(_accent, p + Vector3(0, 0.4 + hc2 * 0.5, 0), Vector3(0.16, hc2, 0.16), false, yaw2)
+				for k3 in 3:
+					var a3 := yaw2 + k3 * 2.1
+					_box(_accent, p + Vector3(cos(a3) * 0.3, 0.5 + hc2 * (0.45 + k3 * 0.12), sin(a3) * 0.3), Vector3(0.1, hc2 * 0.55, 0.1), false, a3)
+				if _rng.randf() < 0.45:
+					_spike(_accent, p + Vector3(0.9, 0.0, 0.4), 0.3, 0.5)
 			&"roots":
 				# a gnarled root: thick at the wall end, thinning and bending as it creeps out
 				var r := _rng.randf_range(0.22, 0.4)
@@ -290,7 +301,7 @@ func _accent_mat() -> StandardMaterial3D:
 	m.albedo_color = a
 	m.roughness = 0.6
 	match theme[4]:
-		&"crystal", &"moss", &"cloud", &"loom":
+		&"crystal", &"moss", &"cloud", &"loom", &"coral":
 			m.emission_enabled = true
 			m.emission = a
 			m.emission_energy_multiplier = 1.8 if theme[4] == &"moss" else 1.4

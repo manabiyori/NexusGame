@@ -4,6 +4,9 @@ extends Node
 ## --realm=city --city-flow   忘却都市 from the first stele to the archive, the chronicle and the save ([cflow])
 ## --realm=city --city-flow=check   after a flow, on the same save: is everything still there ([cflow])
 ## --realm=city --city-dungeon --flow   忘れ路の地下: lamps, stairs, keeper, guardian, reward ([dflow])
+## --realm=deep --deep-flow   深海領域 from the first dome to 記憶の間, the chronicle, the save and the
+##     elder's thanks for the three marks ([deepflow])
+## --realm=deep --deep-dungeon --flow   沈み灯の塔: valves, stairs, keeper, guardian, reward ([dflow])
 ## --chase-test[=land|sky|city]   monsters chase the hero up slopes, steps and bridges ([chase])
 ## The hero walks (the move keys, steered by the camera) where walking is the point; far hops are
 ## warps. Fights are short: the foe is struck down in a few blows once the hero stands by it.
@@ -150,7 +153,7 @@ func _rr() -> RealmRun:
 	return world.realms
 
 func _o() -> Vector3:
-	return RealmData.origin(&"city")
+	return RealmData.origin(_rr().kind if _rr().kind != &"" else &"city")
 
 func city_flow(check := false) -> void:
 	tag = "[cflow]"
@@ -484,14 +487,21 @@ func _city_check() -> bool:
 # --- 忘れ路の地下 -----------------------------------------------------------------------------------
 
 func city_dungeon_flow() -> void:
+	await realm_dungeon_flow(&"city")
+
+var _dkind := &"city"
+
+## A realm's big dungeon (忘れ路の地下 / 沈み灯の塔) played through ([dflow]).
+func realm_dungeon_flow(kind: StringName) -> void:
 	tag = "[dflow]"
+	_dkind = kind
 	var dr: DungeonRun = world.dungeons
 	var t := 0.0
-	while not (dr.in_dungeon() and dr.realm_of() == &"city"):
+	while not (dr.in_dungeon() and dr.realm_of() == kind):
 		await wait(0.5)
 		t += 0.5
 		if t > 30.0:
-			fail("entering 忘れ路の地下")
+			fail("entering the dungeon of %s" % kind)
 			return
 	await wait(1.5)
 	clear_r = 0.0
@@ -512,7 +522,7 @@ func city_dungeon_flow() -> void:
 	_finish(0)
 
 func _dungeon_lamps(dr: DungeonRun) -> bool:
-	var act: String = DungeonRun.REALM_DUNGEON[&"city"]["act"]
+	var act: String = DungeonRun.REALM_DUNGEON[_dkind]["act"]
 	var lamps := dr._content.find_children("*", "Interactable", true, false).filter(func(n): return (n as Interactable).action == act)
 	say("  lamps: %d (left %d)" % [lamps.size(), dr._stones_left])
 	if lamps.size() != DungeonRun.STONES_PER_FLOOR:
@@ -586,8 +596,9 @@ func _dungeon_boss(dr: DungeonRun) -> bool:
 		return false
 	await wait(2.0)
 	clear_r = 0.0
-	var gear: StringName = BossDB.get_boss(DungeonSites.CITY_ID)["gear"]
-	var st := dr.state(DungeonSites.CITY_ID)
+	var sid: StringName = DungeonSites.CITY_ID if _dkind == &"city" else DungeonSites.DEEP_ID
+	var gear: StringName = BossDB.get_boss(sid)["gear"]
+	var st := dr.state(sid)
 	say("  guardian down: boss_kills=%d cleared=%s %s(%s)=%d" % [st["boss_kills"], st["cleared"], gear, ItemDB.get_item(gear).name, player.combat.inv.count(gear)])
 	if player.combat.inv.count(gear) < 1:
 		return false
@@ -606,7 +617,7 @@ func _dungeon_boss(dr: DungeonRun) -> bool:
 	world.save_game()
 	var data = JSON.parse_string(FileAccess.get_file_as_string(Discovery.save_path))
 	var ex: Dictionary = data.get("extra", {}) if data is Dictionary else {}
-	var dg: Dictionary = ex.get("dungeons", {}).get(String(DungeonSites.CITY_ID), {})
+	var dg: Dictionary = ex.get("dungeons", {}).get(String(sid), {})
 	var items: Dictionary = ex.get("hero", {}).get("inv", {}).get("items", {})
 	say("  save read back: boss_kills=%s cleared=%s chests=%s %s=%s" % [dg.get("boss_kills"), dg.get("cleared"), dg.get("chests"), gear, items.get(String(gear), 0)])
 	if int(items.get(String(gear), 0)) < 1 or int(dg.get("boss_kills", 0)) < 1:
@@ -615,6 +626,375 @@ func _dungeon_boss(dr: DungeonRun) -> bool:
 	await wait(1.0)
 	say("  out: in_dungeon=%s in_realm=%s hero %s" % [dr.in_dungeon(), _rr().in_realm(), _v(player.global_position - _o())])
 	return not dr.in_dungeon() and _rr().in_realm()
+
+# --- 深海領域 ---------------------------------------------------------------------------------------
+
+## Swims to `to` (world): forward toward it, [Space] up / [roll] down as the height asks. False
+## when stuck.
+func swim_to(to: Vector3, r := 1.2, limit := 40.0) -> bool:
+	var rig: Node3D = world.get_node("CameraRig")
+	var t := 0.0
+	var mark := player.global_position
+	var mark_t := 0.0
+	var ok := false
+	Input.action_press("move_forward")
+	while t < limit:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		var p := player.global_position
+		var d := to - p
+		if d.length() < r or (Vector2(d.x, d.z).length() < r and absf(d.y) < r * 2.0 and not player.swimming):
+			ok = true
+			break
+		rig.yaw = atan2(-d.x, -d.z)
+		player.camera_yaw = rig.yaw
+		if Vector2(d.x, d.z).length() < 0.6:
+			Input.action_release("move_forward")
+		else:
+			Input.action_press("move_forward")
+		if d.y > 0.6:
+			Input.action_press("jump")
+			Input.action_release("dodge")
+		elif d.y < -0.6 and player.swimming:
+			Input.action_press("dodge")
+			Input.action_release("jump")
+		else:
+			Input.action_release("jump")
+			Input.action_release("dodge")
+		if t - mark_t > 2.5:
+			if p.distance_to(mark) < 0.6:
+				break
+			mark = p
+			mark_t = t
+	for a in ["move_forward", "jump", "dodge"]:
+		Input.action_release(a)
+	for i in 10:
+		await get_tree().physics_frame
+	return ok
+
+func deep_flow(check := false) -> void:
+	tag = "[deepflow]"
+	var rr := _rr()
+	if rr.deep == null:
+		fail("entering 深海領域 (no deep)")
+		return
+	if check:
+		await _deep_check()
+		return
+	var steps := [_deep_dome, _deep_shallows, _deep_corridor, _deep_dark, _deep_guardian, _deep_records]
+	var names := ["1 泡の祠と泳ぎ", "2 光の浅瀬", "3 青の回廊（息・泡の柱・潮の流れ・水の弁）", "4 闇の底と鍵のない扉", "5 深淵の渦殻", "6 年代記・図鑑・保存・長老のお礼"]
+	for i in steps.size():
+		say("== %s ==" % names[i])
+		var ok: bool = await steps[i].call()
+		if not ok or failed:
+			if not failed:
+				fail(names[i])
+			return
+		say("-- %s: ok" % names[i])
+	say("ALL OK")
+	_finish(0)
+
+## 1: inside the dome the hero walks (no water); out of it, swims; [Space] stops under the surface.
+func _deep_dome() -> bool:
+	var rr := _rr()
+	var o := _o()
+	await wait(1.0)
+	var lp := player.global_position - o
+	say("  start %s dome=%s swimming=%s on_floor=%s sea=%s breath=%.0f" % [_v(lp), DeepLayout.dome_at(lp), player.swimming, player.is_on_floor(), player.sea_surface, rr.breath.value])
+	if DeepLayout.dome_at(lp) != &"dome_a" or player.swimming:
+		return false
+	var out: Vector3 = o + DeepLayout.shrine(&"dome_a")["at"] + Vector3(14, 3, 2)
+	if not await swim_to(out, 1.5, 20.0):
+		say("  could not swim out of the dome")
+		return false
+	say("  out: swimming=%s neutral=%s y=%.1f" % [player.swimming, player.sea_neutral, player.global_position.y - o.y])
+	if not player.swimming:
+		return false
+	Input.action_press("jump")
+	await wait(5.0)
+	Input.action_release("jump")
+	var top := player.global_position.y - o.y
+	say("  holding [Space] 5 s: feet at y=%.2f (ceiling %.1f)" % [top, DeepLayout.CEIL_FEET])
+	if top > DeepLayout.CEIL_FEET + 0.05:
+		return false
+	await wait(1.0)
+	var still := player.global_position.y - o.y
+	say("  let go 1 s: y=%.2f (no sinking or floating: %s)" % [still, absf(still - top) < 0.5])
+	Input.action_press("dodge")
+	await wait(1.0)
+	Input.action_release("dodge")
+	var down := player.global_position.y - o.y
+	say("  [roll] 1 s: y=%.2f" % down)
+	return down < top - 1.5 and absf(still - top) < 0.5
+
+## 2: the shallows: breath stays full; two finds, a chest.
+func _deep_shallows() -> bool:
+	var rr := _rr()
+	var o := _o()
+	clear_r = 12.0
+	await wait(3.0)
+	say("  breath in A after 3 s: %.0f/%.0f (bar shown=%s)" % [rr.breath.value, rr.breath.max_value, rr.hud._breath.visible])
+	if rr.breath.ratio() < 0.999:
+		return false
+	for fid in [&"deep_lampcoral", &"deep_kelp"]:
+		var at: Vector3 = o + DeepLayout.find_at(fid)
+		rr.place(at - o + Vector3(-4, 2.0, -3), 0.0)
+		await wait(0.4)
+		if not await swim_to(at + Vector3(0, 1.0, 0), 1.6, 15.0):
+			say("  could not reach %s" % fid)
+			return false
+		if not await use("調べる"):
+			return false
+		await wait(1.2)
+		_close_popup()
+		say("  find %s: %s" % [fid, fid in rr.state(&"deep")["finds"]])
+	var ca: Vector3 = o + DeepLayout.chest_at(DeepLayout.chest(&"ch_a1"))
+	rr.place(ca - o + Vector3(-3, 2.0, -3), 0.0)
+	await wait(0.4)
+	if not await swim_to(ca + Vector3(0, 0.8, 1.6), 1.2, 12.0):
+		return false
+	if not await use("宝箱を開ける"):
+		return false
+	await wait(0.4)
+	say("  chest ch_a1 opened=%s" % (&"ch_a1" in rr.state(&"deep")["chests"]))
+	return &"ch_a1" in rr.state(&"deep")["chests"] and rr.state(&"deep")["finds"].size() == 2
+
+func _close_popup() -> void:
+	var pop = world.get_node("Discoveries").popup
+	if pop and pop.has_method("close") and pop.visible:
+		pop.close()
+	for i in 3:
+		await get_tree().process_frame
+
+## 3: the corridor: the breath runs down, a pillar gives it back, a current carries the hero,
+## the water clock (第13片), the valve (考古学 Lv9), the dome of B (a rest: the next start).
+func _deep_corridor() -> bool:
+	var rr := _rr()
+	var o := _o()
+	var deep := rr.deep
+	clear_r = 14.0
+	rr.place(Vector3(128, -26, 6), -PI * 0.6)
+	await wait(0.3)
+	var b0 := rr.breath.value
+	await wait(5.0)
+	var b1 := rr.breath.value
+	say("  breath in B: %.1f -> %.1f in 5 s (zone %s, bar shown=%s)" % [b0, b1, DeepLayout.zone_at(player.global_position - o), rr.hud._breath.visible])
+	if not (b1 < b0 - 3.0 and b1 > b0 - 5.0):
+		return false
+	var pl: Vector3 = deep.pillars[1]
+	rr.place(Vector3(pl.x, DeepLayout.floor_y(pl.x, pl.z) + 4.0, pl.z), 0.0)
+	await wait(2.0)
+	say("  in the pillar 2 s: breath %.1f (in_pillar=%s)" % [rr.breath.value, DeepLayout.in_pillar(player.global_position - o, deep.pillars)])
+	if rr.breath.value < b1 + 20.0 and rr.breath.ratio() < 0.999:
+		return false
+	var cur := DeepLayout.current_at(0)
+	rr.place(cur - DeepLayout.current_dir() * 8.0, 0.0)
+	await wait(0.2)
+	var c0 := player.global_position
+	await wait(2.0)
+	var moved := (player.global_position - c0).dot(DeepLayout.current_dir())
+	say("  in the current 2 s (no input): carried %.1f m along it" % moved)
+	if moved < 3.0:
+		return false
+	# the water clock: 第13片
+	var frags := player.combat.studies.frags
+	var clock: Vector3 = o + DeepLayout.find_at(&"deep_waterclock")
+	rr.warp(&"clock")
+	await wait(0.4)
+	if not await swim_to(clock + Vector3(0, 1.2, 0), 1.8, 12.0):
+		return false
+	if not await use("調べる"):
+		return false
+	await wait(1.2)
+	_close_popup()
+	say("  water clock: found=%s frag_13=%s" % [&"deep_waterclock" in rr.state(&"deep")["finds"], &"frag_13" in frags])
+	if not &"frag_13" in player.combat.studies.frags:
+		return false
+	# the water valve: refused under Lv9, turned at Lv9
+	var st := player.combat.studies
+	st.set_level(&"archaeo", 5)
+	rr.warp(&"valve")
+	await wait(0.4)
+	if not await swim_to(o + RealmRun._deep_above(DeepLayout.VALVE, 1.6), 1.4, 10.0):
+		return false
+	var n0: int = deep.pillars.size()
+	if not await use("回す（水の弁）"):
+		return false
+	say("  at Lv5: valve=%s" % (&"valve" in rr.state(&"deep")["devices"]))
+	if &"valve" in rr.state(&"deep")["devices"]:
+		return false
+	st.set_level(&"archaeo", 9)
+	if not await use("回す（水の弁）"):
+		return false
+	await wait(0.5)
+	say("  at Lv9: valve=%s pillars %d -> %d" % [&"valve" in rr.state(&"deep")["devices"], n0, deep.pillars.size()])
+	if deep.pillars.size() <= n0:
+		return false
+	# the dome of B: rest, the next start
+	var db: Vector3 = DeepLayout.shrine(&"dome_b")["at"]
+	rr.place(db + Vector3(0, 0.4, 0) + deep._way_on(&"dome_b") * 3.0, 0.0)
+	await wait(0.5)
+	var side := Vector3(deep._way_on(&"dome_b").z, 0, -deep._way_on(&"dome_b").x)
+	if not await walk_to(o + db + side * 2.2, 0.8, 6.0):
+		say("  could not walk to the shrine stone")
+	if not await use("休む（泡の祠）"):
+		return false
+	say("  rested at dome_b: start=%s shrines=%s" % [rr.state(&"deep")["start"], rr.state(&"deep")["shrines"]])
+	if rr.state(&"deep")["start"] != &"dome_b":
+		return false
+	# the tower's gate is there
+	rr.warp(&"gate")
+	await wait(0.5)
+	var gate_ok := await use("入る：" + DungeonSites.DEEP_NAME, 2.0)
+	if gate_ok:
+		await wait(4.5)
+		say("  into the tower: in_dungeon=%s" % world.dungeons.in_dungeon())
+		world.dungeons.leave(true)
+		await wait(1.0)
+		say("  back: in_realm=%s hero %s swimming=%s" % [rr.in_realm(), _v(player.global_position - o), player.swimming])
+	return gate_ok and rr.in_realm()
+
+## 4: the dark: the hero's light, the altar (a find), the door that rolls aside, through to the hall.
+func _deep_dark() -> bool:
+	var rr := _rr()
+	var o := _o()
+	var deep := rr.deep
+	clear_r = 14.0
+	rr.warp(&"C")
+	await wait(1.0)
+	say("  in C: zone=%s lamp=%s fog end=%.0f" % [DeepLayout.zone_at(player.global_position - o), deep.lamp.visible, world.env.environment.fog_depth_end])
+	if not deep.lamp.visible:
+		return false
+	var alt: Vector3 = o + DeepLayout.find_at(&"deep_altar")
+	rr.place(alt - o + Vector3(-4, 2.0, -3), 0.0)
+	await wait(0.3)
+	if not await swim_to(alt + Vector3(0, 1.2, 0), 1.8, 12.0):
+		return false
+	if not await use("調べる"):
+		return false
+	await wait(1.2)
+	_close_popup()
+	rr.warp(&"door")
+	await wait(0.5)
+	var to_hall := (DeepLayout.HALL - DeepLayout.DOOR) * Vector3(1, 0, 1)
+	var before := o + DeepLayout.DOOR - to_hall.normalized() * 3.0 + Vector3(0, 1.2, 0)
+	say("  at the door: hero %s, going to %s" % [_v(player.global_position - o), _v(before - o)])
+	if not await swim_to(before, 1.2, 10.0):
+		say("  could not swim up to the door (hero %s)" % _v(player.global_position - o))
+	if not await use("押す（鍵のない扉）"):
+		return false
+	await wait(DeepLayout.DOOR_OPEN_TIME + 0.5)
+	say("  door open=%s saved=%s" % [deep.door_open, &"door" in rr.state(&"deep")["devices"]])
+	if not deep.door_open:
+		return false
+	var into: Vector3 = o + DeepLayout.HALL + (DeepLayout.DOOR - DeepLayout.HALL).normalized() * (DeepLayout.HALL_R - 4.0) + Vector3(0, 1.0, 0)
+	if not await swim_to(into, 2.0, 20.0):
+		say("  could not swim through the door")
+		return false
+	await wait(1.0)
+	var lp := player.global_position - o
+	say("  in the hall: dome=%s swimming=%s breath=%.0f" % [DeepLayout.dome_at(lp), player.swimming, rr.breath.value])
+	return DeepLayout.dome_at(lp) == &"hall" and not player.swimming
+
+## 5: the guardian: the mark 「水底の記憶」, 潮守りの鎧, the deepest chest and 第14片.
+func _deep_guardian() -> bool:
+	var rr := _rr()
+	var b: Boss = rr.boss
+	if b == null or not b.alive():
+		say("  no guardian")
+		return false
+	clear_r = 0.0
+	await walk_to(b.global_position, 4.0, 10.0)
+	await wait(0.5)
+	say("  guardian %s awake=%s hp=%d" % [b.display_name(), b.brain.state != BossBrain.State.SLEEP, b.hp])
+	clear_r = 8.0
+	if not await fell(b, 6):
+		return false
+	await wait(2.0)
+	var d: Dictionary = BossDB.get_boss(&"realm_deep")
+	var inv := player.combat.inv
+	say("  guardian down: mark=%s cleared=%s %s=%d" % [rr.progress.has_mark(&"deep"), rr.state(&"deep")["cleared"], d["gear"], inv.count(d["gear"])])
+	if not rr.progress.has_mark(&"deep") or inv.count(d["gear"]) < 1:
+		return false
+	var chest: Node3D = rr._chests.get(&"boss")
+	if chest == null or not chest.visible:
+		say("  the deepest chest is not shown")
+		return false
+	if not await walk_to(chest.global_position + (player.global_position - chest.global_position).normalized() * 1.6, 0.8, 10.0):
+		return false
+	if not await use("宝箱を開ける"):
+		return false
+	await wait(0.6)
+	say("  deepest chest opened=%s frag_14=%s" % [&"boss" in rr.state(&"deep")["chests"], &"frag_14" in player.combat.studies.frags])
+	return &"frag_14" in player.combat.studies.frags
+
+## 6: the chronicle, the 図鑑 line, the save read back; then out, and the elder's thanks once the
+## three marks are held (2000 晶貨, once) and the lights round the pillar.
+func _deep_records() -> bool:
+	var rr := _rr()
+	var want := {"realm_enter": "deep", "realm_boss": "deep"}
+	var got := {}
+	for r in History.records({"kinds": [&"milestone"]}):
+		var w: String = r["data"].get("what", "")
+		if want.has(w) and r["data"].get("id", "") == want[w]:
+			got[w] = HistoryText.line(r)
+	for w in want:
+		say("  chronicle %s: %s" % [w, got.get(w, "MISSING")])
+	if got.size() < want.size():
+		return false
+	say("  図鑑: %s" % world.get_node("Journal")._deep_line())
+	world.realm_map.open()
+	await wait(0.6)
+	world.realm_map.close()
+	await wait(0.3)
+	world.save_game()
+	var data = JSON.parse_string(FileAccess.get_file_as_string(Discovery.save_path))
+	var ex: Dictionary = data.get("extra", {}) if data is Dictionary else {}
+	var p := RealmProgress.new()
+	p.from_data(ex.get("realms"))
+	var st := p.state(&"deep")
+	say("  save read back: mark=%s start=%s shrines=%s chests=%d finds=%d devices=%s cleared=%s" % [p.has_mark(&"deep"), st["start"], st["shrines"], st["chests"].size(), st["finds"].size(), st["devices"], st["cleared"]])
+	if not (p.has_mark(&"deep") and st["start"] == &"dome_b" and &"valve" in st["devices"] and &"door" in st["devices"] and st["finds"].size() == 4):
+		return false
+	# out, the other two marks given, to the elder
+	rr.leave(true)
+	await wait(1.0)
+	rr.progress.add_mark(&"sky")
+	rr.progress.add_mark(&"city")
+	var sd: Story = world.story.story
+	sd.talked_elder = true
+	sd.horse_given = true
+	sd.finale_seen = true
+	for pw in [&"root_climb", &"wind_ride", &"water_breath", &"crystal_guard"]:
+		player.combat.powers.grant(pw)
+	player.place_at(world.village.elder_position() + Vector3(0, 0.3, 2.0))
+	await wait(1.0)
+	var c0: int = player.combat.inv.coins
+	world.story._on_elder()
+	var taps := await close_dialogue()
+	await wait(0.5)
+	var c1: int = player.combat.inv.coins
+	say("  elder (marks 3): taps %d, coins +%d, gifted=%s, lights round the pillar %d" % [taps, c1 - c0, rr.progress.gifted, world.village.marks_shown()])
+	world.story._on_elder()
+	await close_dialogue()
+	await wait(0.3)
+	say("  elder again: coins +%d" % (player.combat.inv.coins - c1))
+	world.save_game()
+	return c1 - c0 == 2000 and rr.progress.gifted and player.combat.inv.coins == c1 and world.village.marks_shown() == 3
+
+## --deep-flow=check: on the same save, the deep comes back as left.
+func _deep_check() -> bool:
+	var rr := _rr()
+	var st := rr.state(&"deep")
+	await wait(1.5)
+	var lp := player.global_position - _o()
+	var ok: bool = rr.deep.door_open and rr.deep.pillars.size() > DeepLayout.PILLARS.size() and st["start"] == &"dome_b" \
+		and DeepLayout.dome_at(lp) == &"dome_b" and rr.progress.has_mark(&"deep") and rr.progress.gifted and (rr.boss == null or rr.boss.alive()) \
+		and rr._chests.has(&"boss") and rr._chests[&"boss"].visible
+	say("check: start=%s at %s (dome %s) door=%s pillars=%d mark=%s gifted=%s finds=%d" % [st["start"], _v(lp), DeepLayout.dome_at(lp), rr.deep.door_open, rr.deep.pillars.size(), rr.progress.has_mark(&"deep"), rr.progress.gifted, st["finds"].size()])
+	say("CHECK OK" if ok else "CHECK FAILED")
+	_finish(0 if ok else 1)
+	return ok
 
 # --- monsters chasing over uneven ground ---------------------------------------------------------
 

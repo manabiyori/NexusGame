@@ -35,6 +35,10 @@ func _refresh() -> void:
 		_legend.text = "□ 区　● 読んだ碑　金の縁 息の印を受け取った区　◎ 忘れ路の地下　◇ 篝火　▲ あなた　　［M］閉じる"
 		_canvas.queue_redraw()
 		return
+	if run.kind == &"deep":
+		_legend.text = "色の濃さ＝深さ　◇ 泡の祠　○ 泡の柱　◎ 沈み灯の塔　⊘ 鍵のない扉　▲ あなた　　［M］閉じる"
+		_canvas.queue_redraw()
+		return
 	var full: bool = run.player.combat.studies.unlocked(&"sky_map")
 	_legend.text = "● 行った島　◇ 祠　△ 上昇気流　◎ 風鳴りの空殿　▲ あなた" + ("" if full else "　　（探索「空の地図欄」で、まだ行っていない島も見える）") + "　　［M］閉じる"
 	_canvas.queue_redraw()
@@ -42,6 +46,9 @@ func _refresh() -> void:
 func _draw_map() -> void:
 	if run != null and run.kind == &"city" and run.city != null:
 		_draw_city()
+		return
+	if run != null and run.kind == &"deep" and run.deep != null:
+		_draw_deep()
 		return
 	if run == null or run.kind != &"sky" or run.sky == null:
 		return
@@ -174,3 +181,56 @@ func _draw_city() -> void:
 	var dir := Vector2(f.x, f.z).normalized()
 	var side := Vector2(-dir.y, dir.x)
 	_canvas.draw_colored_polygon(PackedVector2Array([me + dir * 11.0, me - dir * 6.0 + side * 6.0, me - dir * 6.0 - side * 6.0]), Color(1.0, 0.5, 0.35))
+
+## 深海領域: the valley from above (north up), shaded by depth, with the domes, the pillars, the
+## sunken tower, the door and 記憶の間, a depth scale and the hero.
+func _draw_deep() -> void:
+	var size := _canvas.size
+	var font := UiFont.get_font()
+	_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.06, 0.1, 0.8))
+	var k := minf((size.x - 140.0) / 430.0, (size.y - 30.0) / 330.0)
+	var off := Vector2(20.0 + 90.0 * k, 15.0 + 80.0 * k)
+	var to := func(p: Vector3) -> Vector2: return off + Vector2(p.x, p.z) * k
+	var cell := 6.0
+	for zi in range(-80, 252, int(cell)):
+		for xi in range(-90, 332, int(cell)):
+			var x := float(xi) + cell * 0.5
+			var z := float(zi) + cell * 0.5
+			if DeepLayout.inside(x, z) > 0.0:
+				continue
+			var depth := -DeepLayout.floor_y(x, z)
+			_canvas.draw_rect(Rect2(to.call(Vector3(xi, 0, zi)), Vector2.ONE * (cell * k + 0.6)), _depth_col(depth))
+	var ink := Color(0.8, 0.95, 1.0)
+	for p in run.deep.pillars:
+		_canvas.draw_arc(to.call(p), 3.5, 0.0, TAU, 12, Color(0.75, 0.97, 1.0, 0.9), 1.5)
+	for sh in DeepLayout.SHRINES:
+		_canvas.draw_string(font, to.call(sh["at"]) + Vector2(-7, 6), "◇", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.7, 0.95, 1.0))
+	_canvas.draw_string(font, to.call(DeepLayout.TOWER) + Vector2(-7, 6), "◎", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.9, 0.95, 1.0))
+	_canvas.draw_string(font, to.call(DeepLayout.DOOR) + Vector2(-7, 6), "⊘", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.5, 0.9, 1.0))
+	_canvas.draw_arc(to.call(DeepLayout.HALL), DeepLayout.HALL_R * k, 0.0, TAU, 40, ink, 1.5)
+	for z in [&"A", &"B", &"C"]:
+		var at: Vector3 = {&"A": Vector3(-10, 0, -50), &"B": Vector3(92, 0, 70), &"C": Vector3(200, 0, 205)}[z]
+		_canvas.draw_string(font, to.call(at), DeepLayout.zone_name(z), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.95, 0.8))
+	_canvas.draw_string(font, to.call(DeepLayout.HALL) + Vector2(-30, -DeepLayout.HALL_R * k - 6), DeepLayout.zone_name(&"H"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ink)
+	# the depth scale
+	var sx := size.x - 100.0
+	for i in 11:
+		var d := i * 10.0
+		_canvas.draw_rect(Rect2(Vector2(sx, 30.0 + i * 36.0), Vector2(22, 36)), _depth_col(d))
+		if i % 2 == 0:
+			_canvas.draw_string(font, Vector2(sx + 28, 30.0 + i * 36.0 + 8), "%d m" % roundi(d), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ink)
+	var lp := run.player.global_position - run.deep.origin
+	var me: Vector2 = to.call(lp)
+	var f := run.player.facing()
+	var dir := Vector2(f.x, f.z).normalized()
+	var side := Vector2(-dir.y, dir.x)
+	_canvas.draw_colored_polygon(PackedVector2Array([me + dir * 11.0, me - dir * 6.0 + side * 6.0, me - dir * 6.0 - side * 6.0]), Color(1.0, 0.5, 0.35))
+	_canvas.draw_string(font, me + Vector2(10, -8), "水深 %d m" % maxi(0, roundi(-lp.y)), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.85, 0.7))
+
+static func _depth_col(d: float) -> Color:
+	var a := Color(0.45, 0.78, 0.8)
+	var b := Color(0.12, 0.35, 0.55)
+	var c := Color(0.03, 0.08, 0.2)
+	if d < 45.0:
+		return a.lerp(b, clampf((d - 15.0) / 30.0, 0.0, 1.0))
+	return b.lerp(c, clampf((d - 45.0) / 50.0, 0.0, 1.0))

@@ -125,7 +125,7 @@ func _on_look_chosen(l: HeroLook) -> void:
 ## would cover the screen, so they are left for a normal start.
 static func dev_entry() -> bool:
 	for a in OS.get_cmdline_user_args():
-		for p in ["--realm=", "--enter=", "--city-flow", "--chase-test", "--sky-dungeon", "--city-dungeon", "--flow", "--boss", "--cliff-test"]:
+		for p in ["--realm=", "--enter=", "--city-flow", "--deep-flow", "--chase-test", "--sky-dungeon", "--city-dungeon", "--deep-dungeon", "--flow", "--boss", "--cliff-test"]:
 			if a.begins_with(p):
 				return true
 	return false
@@ -934,6 +934,10 @@ func _dev_args(args: PackedStringArray) -> void:
 			realms.entered.connect(func(_s): get_tree().create_timer(1.0).timeout.connect(func():
 				realms.warp(&"gate")
 				dungeons.enter_city(player.global_position)), CONNECT_ONE_SHOT)
+		elif a == "--deep-dungeon": # dev: after --realm=deep, swim into 沈み灯の塔 (from its gate at the sunken tower)
+			realms.entered.connect(func(_s): get_tree().create_timer(1.0).timeout.connect(func():
+				realms.warp(&"gate")
+				dungeons.enter_deep(player.global_position)), CONNECT_ONE_SHOT)
 		elif a.begins_with("--realm-warp="): # dev: --realm-warp=a5|b1|c1|boss after --realm
 			var isl := StringName(a.substr(13))
 			realms.entered.connect(func(_s): get_tree().create_timer(0.5).timeout.connect(func(): realms.warp(isl)), CONNECT_ONE_SHOT)
@@ -960,11 +964,16 @@ func _dev_args(args: PackedStringArray) -> void:
 		elif a == "--flow": # dev: after --enter, clear a floor, descend and leave (prints [flow])
 			if args.has("--city-dungeon"): # 忘れ路の地下: lamps, stairs, keeper, guardian, reward (prints [dflow])
 				_dev_flow().city_dungeon_flow.call_deferred()
+			elif args.has("--deep-dungeon"): # 沈み灯の塔: valves, stairs, keeper, guardian, reward (prints [dflow])
+				_dev_flow().realm_dungeon_flow.call_deferred(&"deep")
 			else:
 				get_tree().create_timer(9.0).timeout.connect(func(): dungeons.dev_flow())
 		elif a.begins_with("--city-flow"): # dev: with --realm=city, play the city through (prints [cflow]); =check reads a save back
 			var check := a == "--city-flow=check"
 			realms.entered.connect(func(_s): get_tree().create_timer(1.5).timeout.connect(func(): _dev_flow().city_flow(check)), CONNECT_ONE_SHOT)
+		elif a.begins_with("--deep-flow"): # dev: with --realm=deep, play the deep through (prints [deepflow]); =check reads a save back
+			var dcheck := a == "--deep-flow=check"
+			realms.entered.connect(func(_s): get_tree().create_timer(1.5).timeout.connect(func(): _dev_flow().deep_flow(dcheck)), CONNECT_ONE_SHOT)
 		elif a.begins_with("--chase-test"): # dev: monsters chase the hero up slopes, steps and bridges (prints [chase]); =land|sky|city
 			var where := a.get_slice("=", 1) if a.contains("=") else "land"
 			if where == "land":

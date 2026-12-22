@@ -53,6 +53,11 @@ var wind_lift := 0.0 ## m/s: a rising wind lifts the hero toward this while in t
 var glide_boost_t := 0.0 ## s left of faster gliding after a wind ring
 var sea_surface := INF ## 4-6/4-7: a realm's water surface (world y); INF = the map's water
 var sea_neutral := false ## 4-7: no floating up or sinking in deep water
+var sea_push := Vector3.ZERO ## 4-7: a current's push (m/s) while swimming
+var swim_mult := 1.0 ## 4-7: out of breath swims slower (Breath.speed_mult)
+## 4-7: in the deep sea the feet stay this far under the surface (the head stays under).
+const SEA_CEIL := 2.2
+const SEA_SETTLE := 8.0 ## m/s² the up/down speed eases back to still
 const GLIDE_BOOST := 1.5
 const CLOUD_STEP_MULT := 1.25 ## 雲踏み: the step in the air (once until the feet touch ground)
 const CREEP_STOP := 0.05 ## standing still on a gentle slope: no creeping down it
@@ -151,6 +156,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			stamina.tick_swim(delta, fast)
 		speed = (SWIM_FAST_SPEED if fast else SWIM_SPEED) * (1.0 + (combat.skills.bonus(&"swim_pct") if combat else 0.0))
+		if sea_neutral:
+			speed *= swim_mult
 	else:
 		stamina.tick(delta, wants_sprint)
 		sprinting = wants_sprint and stamina.can_sprint()
@@ -165,13 +172,25 @@ func _physics_process(delta: float) -> void:
 		target = combat.tech_velocity
 	elif combat and combat.attacking():
 		target *= 0.2
+	if swimming and sea_neutral:
+		target += sea_push
 	velocity.x = lerpf(velocity.x, target.x, clampf(ACCEL * delta, 0, 1))
 	velocity.z = lerpf(velocity.z, target.z, clampf(ACCEL * delta, 0, 1))
 
 	var can_input := input_enabled and not dead and not UiState.any_open()
 	diving = false
 	gliding = false
-	if swimming:
+	if swimming and sea_neutral:
+		# 4-7: hanging in deep water — [Space] up, [roll] down, otherwise still; never out of it
+		velocity.y = move_toward(velocity.y, 0.0, SEA_SETTLE * delta)
+		if can_input and Input.is_action_pressed("dodge"):
+			diving = true
+			velocity.y = -DIVE_SPEED
+		elif can_input and Input.is_action_pressed("jump"):
+			velocity.y = DIVE_SPEED
+		if global_position.y >= sea_surface - SEA_CEIL and velocity.y > 0.0:
+			velocity.y = 0.0
+	elif swimming:
 		var surface := sea_surface if sea_surface != INF else TerrainGen.WATER_LEVEL
 		velocity.y = swim_velocity_y(global_position.y, surface)
 		if breath and can_input:
@@ -217,6 +236,8 @@ func _physics_process(delta: float) -> void:
 	if idle and is_on_floor() and Vector2(global_position.x - stood.x, global_position.z - stood.z).length() < CREEP_STOP * 0.1:
 		global_position.x = stood.x # the body is nudged down the slope each frame: keep it still
 		global_position.z = stood.z
+	if swimming and sea_neutral and global_position.y > sea_surface - SEA_CEIL:
+		global_position.y = sea_surface - SEA_CEIL
 	climbing = false if mount else _climb_check(dir, can_input, swimming, delta)
 	if was_climbing and not climbing and can_input and dir.length() > 0.1 and not is_on_floor() and not stamina.exhausted():
 		velocity = dir * 3.5 + Vector3.UP * 4.5 # pull up over the lip

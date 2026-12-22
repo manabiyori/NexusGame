@@ -166,8 +166,8 @@ func test_craft() -> void:
 	assert_eq(inv.count(&"galefeather_blade"), 1)
 	assert_eq(inv.count(&"gale_feather"), 0)
 	assert_near(st.xp[&"tech"], 20.0)
-	assert_eq(RealmCraft.for_shop(&"weapons"), [&"galefeather_blade", &"weaver_needle"])
-	assert_eq(RealmCraft.for_shop(&"armor"), [&"cloudcotton_cloak", &"mended_mail"])
+	assert_eq(RealmCraft.for_shop(&"weapons"), [&"galefeather_blade", &"tidebone_sword", &"weaver_needle"])
+	assert_eq(RealmCraft.for_shop(&"armor"), [&"cloudcotton_cloak", &"abyssscale_mail", &"mended_mail"])
 
 # --- finds, monsters, the guardian, items ------------------------------------------------------
 

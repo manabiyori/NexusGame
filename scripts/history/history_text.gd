@@ -113,6 +113,8 @@ static func _site_name(id: String) -> String:
 		return DungeonSites.SKY_NAME
 	if id == String(DungeonSites.CITY_ID):
 		return DungeonSites.CITY_NAME
+	if id == String(DungeonSites.DEEP_ID):
+		return DungeonSites.DEEP_NAME
 	for b in DungeonSites.BIG:
 		if String(b[1]) == id:
 			return b[2]

@@ -10,6 +10,8 @@ signal group_cleared(island: StringName)
 var player: Player
 var groups: Array = [] ## {island, spots, monsters: [], up: bool, cleared: bool, at (world centre)}
 var _t := 0.0
+var max_alive := RealmData.MAX_ALIVE
+var prepare := Callable() ## called with each monster before it is added (深海領域: water and domes)
 
 ## `spots_of`: [[island id, world centre, [ {sp, guard, at (world), fence} ], tier], ...]
 func setup(p_player: Player, spots_of: Array) -> void:
@@ -42,7 +44,7 @@ func update(hero: Vector3) -> void:
 					m.queue_free()
 			g["monsters"] = []
 			g["up"] = false
-		elif not g["up"] and not g["cleared"] and d < RealmData.SPAWN_NEAR and alive_count() + g["spots"].size() <= RealmData.MAX_ALIVE:
+		elif not g["up"] and not g["cleared"] and d < RealmData.SPAWN_NEAR and alive_count() + g["spots"].size() <= max_alive:
 			_raise(g)
 
 ## Numbers for a realm monster (a guardian: tier +1, HP ×2.5, xp ×3, 1.6 times the size).
@@ -63,6 +65,8 @@ func _raise(g: Dictionary) -> void:
 		var m := Monster.create(spec, null, s["at"] + Vector3(0, 0.4, 0), player)
 		m.fence_at = g["at"]
 		m.fence_r = s["fence"]
+		if prepare.is_valid():
+			prepare.call(m)
 		add_child(m)
 		if s["guard"]:
 			m.scale = Vector3.ONE * 1.6
