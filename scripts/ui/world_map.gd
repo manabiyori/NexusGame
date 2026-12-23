@@ -34,6 +34,10 @@ func _ready() -> void:
 	holder.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	holder.offset_left = -MAP_PX * 0.5
 	holder.offset_top = -MAP_PX * 0.5 + 10
+	if Mobile.active(): # スマホの低い画面に入るよう少し小さく
+		holder.scale = Vector2(0.84, 0.84)
+		holder.offset_left = -MAP_PX * 0.42
+		holder.offset_top = -MAP_PX * 0.42 + 22
 	add_child(holder)
 	_map = ColorRect.new()
 	_map.size = Vector2(MAP_PX, MAP_PX)

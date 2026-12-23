@@ -16,6 +16,7 @@ func setup(p_exploration: Exploration, p_player: Player) -> void:
 func _ready() -> void:
 	layer = 4
 	var root := Control.new()
+	root.name = "Root"
 	root.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	root.offset_left = -SIZE - 24
 	root.offset_top = -SIZE - 24
@@ -55,3 +56,14 @@ func _process(_delta: float) -> void:
 	mat.set_shader_parameter("fog_tex", exploration.fog_tex)
 	mat.set_shader_parameter("center", Exploration.to_uv(player.global_position))
 	_arrow.rotation = -player.model.rotation.y
+
+## スマホ: 右下は指のボタンなので、小さくして右上（メニューの下）へ。
+func move_for_touch() -> void:
+	var root: Control = get_node("Root")
+	var k := 0.7
+	root.scale = Vector2(k, k)
+	root.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	root.offset_left = -SIZE * k - 20
+	root.offset_right = -20
+	root.offset_top = 150
+	root.offset_bottom = 150 + SIZE * k

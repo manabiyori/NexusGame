@@ -64,7 +64,10 @@ func _place(kind: StringName, pts: PackedVector3Array) -> void:
 	var buckets := {}
 	var sr: Vector2 = KINDS[kind][2]
 	var bsize := SMALL_CHUNK if kind in [&"grass", &"flower"] else CHUNK
+	var step := Quality.grass_step() if kind in [&"grass", &"flower"] else 1 # スマホは草と花を減らす
+	var n := -1
 	for p in pts:
+		n += 1
 		var key := Vector2i(int(floor((p.x + TerrainGen.HALF_SIZE) / bsize)), int(floor((p.z + TerrainGen.HALF_SIZE) / bsize)))
 		var v := rng.randi() % nv
 		var s := rng.randf_range(sr.x, sr.y)
@@ -73,6 +76,8 @@ func _place(kind: StringName, pts: PackedVector3Array) -> void:
 			basis = basis.rotated(Vector3(1, 0, 0), rng.randf_range(-0.3, 0.3))
 		var sink := 0.25 * s if kind == &"rock" else 0.05
 		var tint := Color.from_hsv(rng.randf_range(0.2, 0.3), rng.randf_range(0.0, 0.25), rng.randf_range(0.8, 1.1))
+		if n % step != 0:
+			continue
 		if not buckets.has(key):
 			buckets[key] = []
 			for i in nv:

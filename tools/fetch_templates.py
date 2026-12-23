@@ -1,7 +1,8 @@
 """Godot の Windows 用書き出しテンプレート（x86_64）だけを取り出して入れる。
 
 公式の tpz（約1.3GB）を丸ごと落とさず、HTTP の Range で必要な部分（約70MB の通信、入れた後 約200MB）だけ読む。
-使い方: python -I tools/fetch_templates.py <入れ先フォルダ>
+使い方: python -I tools/fetch_templates.py <入れ先フォルダ>            … Windows 用
+        python -I tools/fetch_templates.py <入れ先フォルダ> --android  … Android 用（android_debug.apk / android_release.apk）
 """
 import io
 import os
@@ -13,6 +14,7 @@ VERSION = "4.8-stable"
 URL = "https://github.com/godotengine/godot/releases/download/%s/Godot_v%s_export_templates.tpz" % (VERSION, VERSION)
 WANT = ["version.txt", "windows_release_x86_64.exe", "windows_debug_x86_64.exe",
         "windows_release_x86_64_console.exe", "windows_debug_x86_64_console.exe"]
+WANT_ANDROID = ["version.txt", "android_debug.apk", "android_release.apk"]
 
 
 class HttpFile(io.RawIOBase):
@@ -48,9 +50,10 @@ class HttpFile(io.RawIOBase):
 
 def main():
     dest = sys.argv[1]
+    want = WANT_ANDROID if "--android" in sys.argv[2:] else WANT
     os.makedirs(dest, exist_ok=True)
     z = zipfile.ZipFile(io.BufferedReader(HttpFile(URL), 4 << 20))
-    for name in WANT:
+    for name in want:
         info = z.getinfo("templates/" + name)
         out = os.path.join(dest, name)
         print("取り出し: %s (%d MB)" % (name, info.file_size // (1 << 20)))

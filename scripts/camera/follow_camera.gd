@@ -4,6 +4,7 @@ extends Node3D
 
 const MOUSE_SENS := 0.0025
 const PAD_SENS := 2.6
+const TOUCH_SENS := 0.006 ## スマホ: 右半分をなぞる1点あたり
 const BASE_LENGTH := 4.5
 const SPRINT_EXTRA := 0.5
 const HEIGHT := 1.6
@@ -27,14 +28,23 @@ func _ready() -> void:
 	target = get_node(target_path)
 	arm.spring_length = BASE_LENGTH
 	arm.add_excluded_object(target.get_rid())
-	cam.far = 1500.0
-	if not OS.get_cmdline_user_args().has("--no-capture"):
+	cam.far = Quality.camera_far()
+	if Mobile.capture_mouse():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= event.relative.x * MOUSE_SENS
 		pitch = clampf(pitch - event.relative.y * MOUSE_SENS, -1.2, 0.6)
+
+## スマホ: 右半分を指でなぞった分だけ向きを変える。
+func touch_look(rel: Vector2) -> void:
+	var yp := touch_turn(yaw, pitch, rel)
+	yaw = yp.x
+	pitch = yp.y
+
+static func touch_turn(p_yaw: float, p_pitch: float, rel: Vector2) -> Vector2:
+	return Vector2(p_yaw - rel.x * TOUCH_SENS, clampf(p_pitch - rel.y * TOUCH_SENS, -1.2, 0.6))
 
 func _process(delta: float) -> void:
 	var look := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")

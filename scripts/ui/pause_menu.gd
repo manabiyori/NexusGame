@@ -40,6 +40,30 @@ func add_button(b: Button, index: int) -> void:
 	_box.add_child(b)
 	_box.move_child(b, index)
 
+## スマホ: キーの代わりに、メニューから開く近道（持ち物・地図など）。
+const SHORTCUTS := [["持ち物", "inventory"], ["記録", "toggle_journal"], ["旅", "journey"], ["技", "skills"],
+	["研究", "studies"], ["回復", "quick_heal"], ["馬を呼ぶ", "call_horse"], ["道具", "tool_use"], ["道具を替える", "tool_next"]]
+
+func add_shortcuts(touch: TouchControls) -> void:
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	for s in SHORTCUTS:
+		var action: String = s[1]
+		var b := MenuStyle.button(s[0], func():
+			close()
+			touch.tap(action))
+		b.custom_minimum_size = Vector2(150, 56)
+		b.add_theme_font_size_override("font_size", 20)
+		grid.add_child(b)
+	_box.add_child(grid)
+	_box.move_child(grid, 2)
+	_box.offset_left = -240
+	_box.offset_right = 240
+	_box.offset_top = -300
+	_box.offset_bottom = 300
+
 func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("pause"):
 		if visible:

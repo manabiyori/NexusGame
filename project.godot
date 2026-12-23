@@ -9,6 +9,7 @@ boot_splash/bg_color=Color(0.0157, 0.0314, 0.0392, 1)
 boot_splash/image="res://assets/ui/boot.png"
 boot_splash/show_image=true
 config/features=PackedStringArray("4.8", "Forward Plus")
+config/quit_on_go_back=false
 
 [autoload]
 
@@ -22,11 +23,19 @@ History="*res://scripts/history/local_history_service.gd"
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/handheld/orientation=4
 
 [gui]
 
 theme/custom_font="res://assets/fonts/NotoSansJP-Regular.otf"
 
+[input_devices]
+
+pointing/emulate_mouse_from_touch=true
+
 [rendering]
 
 renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+rendering_device/fallback_to_opengl3=true
+textures/vram_compression/import_etc2_astc=true

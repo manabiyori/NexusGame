@@ -94,6 +94,12 @@ void fragment() {
 	_hud.offset_right = -220 # left of the minimap
 	_hud.offset_top = -62
 	_hud.offset_bottom = -34
+	if Mobile.active(): # スマホ: 右下は指のボタン。右上の地図の下へ
+		_hud.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		_hud.offset_left = -520
+		_hud.offset_right = -20
+		_hud.offset_top = 292
+		_hud.offset_bottom = 320
 	_hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hud.add_theme_font_size_override("font_size", 18)
 	_hud.add_theme_color_override("font_color", Color(1.0, 0.92, 0.75))

@@ -37,7 +37,8 @@ func build(make_item: Callable, make_label: Callable, extra: Dictionary) -> void
 	add_child(make_item.call("もどる", func(): if not _busy: back.emit()))
 	_msg = make_label.call("", 15)
 	add_child(_msg)
-	_name.grab_focus.call_deferred()
+	if not Mobile.active(): # スマホは指で押したときにキーボードを出す（すぐ出すと画面が隠れる）
+		_name.grab_focus.call_deferred()
 	if dev["code"] != "" and not _dev_done: # dev: join at once with the given pass phrase (once a run)
 		_dev_done = true
 		_code.text = dev["code"]
@@ -58,10 +59,11 @@ func _field(hint: String, text: String, max_len: int, secret: bool) -> LineEdit:
 	e.placeholder_text = hint
 	e.text = text
 	e.max_length = max_len
-	e.secret = secret
-	e.custom_minimum_size = Vector2(380, 38)
+	e.secret = secret and not Mobile.active() # スマホは打った字が見えるほうが入れやすい
+	e.custom_minimum_size = Vector2(440, 56) if Mobile.active() else Vector2(380, 38)
+	e.virtual_keyboard_enabled = true
 	e.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	e.add_theme_font_size_override("font_size", 20)
+	e.add_theme_font_size_override("font_size", 24 if Mobile.active() else 20)
 	e.text_submitted.connect(func(_t): _join())
 	add_child(e)
 	return e

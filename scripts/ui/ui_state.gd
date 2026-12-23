@@ -9,9 +9,18 @@ static func set_overlay(who: Object, open: bool) -> void:
 		_open[who.get_instance_id()] = true
 	else:
 		_open.erase(who.get_instance_id())
-	if OS.get_cmdline_user_args().has("--no-capture"):
+	if not Mobile.capture_mouse():
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if not _open.is_empty() else Input.MOUSE_MODE_CAPTURED
 
 static func any_open() -> bool:
 	return not _open.is_empty()
+
+## 開いている画面（スマホの「閉じる」ボタン用）。
+static func open_objects() -> Array:
+	var out := []
+	for id in _open:
+		var o := instance_from_id(id)
+		if o != null:
+			out.append(o)
+	return out

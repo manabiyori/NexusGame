@@ -82,7 +82,9 @@ func _process(delta: float) -> void:
 	_more.modulate.a = (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006)) if _shown >= n else 0.0
 	if Engine.get_process_frames() == _opened_frame:
 		return
-	if Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("ui_accept"):
+	var tapped := _tapped
+	_tapped = false
+	if tapped or Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("ui_accept"):
 		if _shown < n:
 			_shown = n # first press finishes the line
 		elif _i + 1 < _lines.size():
@@ -90,6 +92,12 @@ func _process(delta: float) -> void:
 			_show_line()
 		else:
 			_close()
+
+var _tapped := false ## スマホ: 画面のどこかを指で押すと次へ
+
+func _input(event: InputEvent) -> void:
+	if visible and event is InputEventScreenTouch and event.pressed and Mobile.active():
+		_tapped = true
 
 func _close() -> void:
 	visible = false

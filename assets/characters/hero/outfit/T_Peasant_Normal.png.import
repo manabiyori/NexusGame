@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://blaj1vdpo80sg"
 path.s3tc="res://.godot/imported/T_Peasant_Normal.png-ddf523fc282ebb2db31f43333ad38b8d.s3tc.ctex"
+path.etc2="res://.godot/imported/T_Peasant_Normal.png-ddf523fc282ebb2db31f43333ad38b8d.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/hero/outfit/T_Peasant_Normal.png"
-dest_files=["res://.godot/imported/T_Peasant_Normal.png-ddf523fc282ebb2db31f43333ad38b8d.s3tc.ctex"]
+dest_files=["res://.godot/imported/T_Peasant_Normal.png-ddf523fc282ebb2db31f43333ad38b8d.s3tc.ctex", "res://.godot/imported/T_Peasant_Normal.png-ddf523fc282ebb2db31f43333ad38b8d.etc2.ctex"]
 
 [params]
 

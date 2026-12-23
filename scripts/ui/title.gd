@@ -33,6 +33,8 @@ var _busy := false
 var _world_label: Label
 var _worlds: WorldSelectMenu
 var _join: JoinWorldMenu
+var _column: VBoxContainer
+var _kb_shift := 0.0 ## スマホ: キーボードが出ている間、入力欄が隠れないよう上へずらす量
 
 static func should_show(args: PackedStringArray) -> bool:
 	for a in args:
@@ -95,6 +97,26 @@ func _process(delta: float) -> void:
 	if _cam and not _busy:
 		_t += delta
 		_cam.global_transform = TitleFlyover.pose(world.gen, _t, _center)
+	if Mobile.active() and visible:
+		_follow_keyboard()
+
+## スマホ: 名前・合言葉の欄を押してキーボードが出たら、欄がキーボードの上に来るまで画面をずらす。
+func _follow_keyboard() -> void:
+	var kb_px := DisplayServer.virtual_keyboard_get_height()
+	var focus := get_viewport().gui_get_focus_owner()
+	var want := 0.0
+	if kb_px > 0 and focus is LineEdit:
+		var view_h := get_viewport().get_visible_rect().size.y
+		var kb := kb_px * view_h / maxf(DisplayServer.window_get_size().y, 1.0)
+		want = keyboard_shift(focus.get_global_rect().end.y + _kb_shift, view_h - kb - 12.0)
+	if want != _kb_shift:
+		_kb_shift = want
+		_column.offset_top = -want
+		_column.offset_bottom = -want
+
+## 欄の下の端（ずらす前）と、キーボードの上の端から、上へずらす量。
+static func keyboard_shift(field_bottom: float, kb_top: float) -> float:
+	return maxf(field_bottom - kb_top, 0.0)
 
 func _set_game_ui(on: bool) -> void:
 	for n in GAME_UI:
@@ -276,6 +298,7 @@ func _build_ui() -> void:
 	_root.add_child(shade)
 
 	var column := VBoxContainer.new()
+	_column = column
 	column.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 	column.offset_left = 96
 	column.offset_right = 600
@@ -284,7 +307,7 @@ func _build_ui() -> void:
 	_root.add_child(column)
 
 	column.add_child(_label("PROJECT", 20, GOLD, 10, 0.0))
-	column.add_child(_label("NEXUS", 104, INK, 16, 0.9))
+	column.add_child(_label("NEXUS", 64 if Mobile.active() else 104, INK, 16, 0.9)) # スマホは低い画面に入れる
 	var rule := ColorRect.new()
 	rule.color = Color(GOLD, 0.8)
 	rule.custom_minimum_size = Vector2(72, 2)
@@ -295,7 +318,7 @@ func _build_ui() -> void:
 	column.add_child(_gap(10))
 	_world_label = _label("", 15, Color(GOLD, 0.8), 1, 0.0)
 	column.add_child(_world_label)
-	column.add_child(_gap(30))
+	column.add_child(_gap(12 if Mobile.active() else 30))
 
 	_menu = VBoxContainer.new()
 	_menu.add_theme_constant_override("separation", 6)
@@ -325,7 +348,10 @@ func _build_ui() -> void:
 	_loading.visible = false
 	column.add_child(_loading)
 
-	var hint := _label("WASD 移動　左クリック 攻撃　右クリック 回避　E 調べる・話す　1/2/3 技　K スキル　J 旅の目的　F 晶護　H 馬　I 持ち物　B 建築　M 地図　Esc メニュー", 13, Color(INK, 0.5), 1, 0.0)
+	var keys := "WASD 移動　左クリック 攻撃　右クリック 回避　E 調べる・話す　1/2/3 技　K スキル　J 旅の目的　F 晶護　H 馬　I 持ち物　B 建築　M 地図　Esc メニュー"
+	if Mobile.active():
+		keys = "左半分をなぞって歩く　右半分をなぞって見回す　右下のボタンで攻撃・ジャンプ・調べる　右上のメニューから持ち物・地図など"
+	var hint := _label(keys, 13, Color(INK, 0.5), 1, 0.0)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	hint.offset_left = 96
 	hint.offset_right = 1000
@@ -373,7 +399,7 @@ func _item(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(300, 46)
+	b.custom_minimum_size = Vector2(300, 56 if Mobile.active() else 46)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.add_theme_font_size_override("font_size", 24)
 	b.add_theme_color_override("font_color", Color(INK, 0.72))

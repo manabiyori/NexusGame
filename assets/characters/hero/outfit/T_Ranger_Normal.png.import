@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://be0w3pqcfglw1"
 path.s3tc="res://.godot/imported/T_Ranger_Normal.png-7a242af5dc9b7218df8c74383d98bd09.s3tc.ctex"
+path.etc2="res://.godot/imported/T_Ranger_Normal.png-7a242af5dc9b7218df8c74383d98bd09.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/hero/outfit/T_Ranger_Normal.png"
-dest_files=["res://.godot/imported/T_Ranger_Normal.png-7a242af5dc9b7218df8c74383d98bd09.s3tc.ctex"]
+dest_files=["res://.godot/imported/T_Ranger_Normal.png-7a242af5dc9b7218df8c74383d98bd09.s3tc.ctex", "res://.godot/imported/T_Ranger_Normal.png-7a242af5dc9b7218df8c74383d98bd09.etc2.ctex"]
 
 [params]
 

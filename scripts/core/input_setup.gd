@@ -38,6 +38,7 @@ const ACTIONS := {
 
 func _enter_tree() -> void:
 	register()
+	Mobile.setup(get_tree().root)
 
 static func register() -> void:
 	for action in ACTIONS:

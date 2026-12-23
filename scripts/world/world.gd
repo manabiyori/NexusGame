@@ -105,6 +105,28 @@ func _ready() -> void:
 	else:
 		_maybe_create_character.call_deferred()
 	TitleScreen.skip_next = false
+	if TouchControls.wanted(): # スマホ: 指の操作
+		touch = TouchControls.new()
+		touch.name = "TouchControls"
+		touch.camera = $CameraRig
+		touch.busy = func(): return in_title or not player.input_enabled
+		touch.has_button = _has_touch_button
+		add_child(touch)
+		$PauseMenu.add_shortcuts(touch)
+		$Minimap.move_for_touch()
+
+var touch: TouchControls
+
+## スマホ: 力（晶護の盾）・技・道具のボタンは、持っているときだけ出す。
+func _has_touch_button(action: String) -> bool:
+	match action:
+		"guard":
+			return player.combat.powers.has(&"crystal_guard")
+		"skill_1", "skill_2", "skill_3":
+			return player.combat.skills.active_in_slot(int(action.right(1))) != &""
+		"tool_use":
+			return tools != null and not tools.studies.tools.is_empty()
+	return true
 
 var creator: CharacterCreate
 
@@ -1041,7 +1063,7 @@ func _process(delta: float) -> void:
 		save_game()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED: # スマホは裏へ回ると閉じられることがある
 		save_game()
 
 func _on_quality_changed(level: Quality.Level) -> void:
