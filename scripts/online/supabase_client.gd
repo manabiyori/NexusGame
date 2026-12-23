@@ -91,16 +91,41 @@ func rpc_call(fn: String, args: Dictionary) -> Dictionary:
 	return {"ok": true, "data": r["json"]}
 
 ## {code (0 = no answer), json}
+## The wait is counted here, not with HTTPRequest.timeout: its timer counts the frame's delta,
+## and the first frame after building the world (several seconds) used to end a request at once.
 func _post(to: String, headers: PackedStringArray, body: Dictionary) -> Dictionary:
 	var req := HTTPRequest.new()
-	req.timeout = TIMEOUT
 	add_child(req)
-	if req.request(to, headers, HTTPClient.METHOD_POST, JSON.stringify(body)) != OK:
+	var err := req.request(to, headers, HTTPClient.METHOD_POST, JSON.stringify(body))
+	if err != OK:
+		print("[online] request failed to start (%s): %s" % [error_string(err), _path(to)])
 		req.queue_free()
 		return {"code": 0, "json": null}
-	var res: Array = await req.request_completed
+	var box := []
+	req.request_completed.connect(func(a, b, c, d): box.append([a, b, c, d]), CONNECT_ONE_SHOT)
+	var waited := 0.0
+	while box.is_empty():
+		await get_tree().process_frame
+		waited = wait_step(waited, get_process_delta_time())
+		if box.is_empty() and waited >= TIMEOUT:
+			req.cancel_request()
+			box.append([HTTPRequest.RESULT_TIMEOUT, 0, PackedStringArray(), PackedByteArray()])
+	var res: Array = box[0]
 	req.queue_free()
 	if res[0] != HTTPRequest.RESULT_SUCCESS:
+		print("[online] no answer (result %d): %s" % [res[0], _path(to)])
 		return {"code": 0, "json": null}
 	var text: String = (res[3] as PackedByteArray).get_string_from_utf8()
+	if int(res[1]) >= 300:
+		print("[online] http %d: %s %s" % [res[1], _path(to), text.left(200)])
 	return {"code": int(res[1]), "json": JSON.parse_string(text) if text != "" else null}
+
+## One frame of waiting; a long frame (the game was busy, not the network) counts as at most MAX_STEP.
+const MAX_STEP := 0.25
+static func wait_step(waited: float, delta: float) -> float:
+	return waited + clampf(delta, 0.0, MAX_STEP)
+
+## The part of a URL that is safe to log (no host).
+static func _path(to: String) -> String:
+	var i := to.find("/", to.find("//") + 2)
+	return to.substr(i) if i >= 0 else to

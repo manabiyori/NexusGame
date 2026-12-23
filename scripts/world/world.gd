@@ -729,6 +729,7 @@ func _on_shared_rejected(rec: Dictionary, reason: String, text: String) -> void:
 		for id in s.get("cost", {}):
 			player.combat.inv.add(id, s["cost"][id])
 		text += "（素材は戻った）"
+		print("[online] materials %s" % _dev_cost_counts(s.get("cost", {})))
 	_history_queue.append(["toast", text, ""])
 	history_world.refresh()
 	save_game()
@@ -921,6 +922,34 @@ func _history_dev_args(args: PackedStringArray) -> void:
 				if which == "all" or String(id) in which.split(","):
 					History.record_walked(id)
 	history_world.refresh(true)
+
+## Dev (--study-start=<id>): found (if not yet) and research started with the materials taken,
+## like the research menu (no level or place check). Logs the materials before and after.
+func _dev_study_start(sid: StringName) -> void:
+	var s := HistoryData.subject(sid)
+	if s.is_empty():
+		return
+	Discovery.register(sid)
+	if History.stage_of(sid) < 1:
+		History.record_found(sid)
+	var inv := player.combat.inv
+	for id in s["cost"]:
+		if inv.count(id) < s["cost"][id]:
+			print("[online] study-start %s: not enough %s" % [sid, id])
+			return
+	var r := History.start_study(sid)
+	print("[online] study-start %s: %s" % [sid, "ok" if r["ok"] else str(r.get("reason", ""))])
+	if r["ok"]:
+		for id in s["cost"]:
+			inv.remove(id, s["cost"][id])
+		inv.changed.emit()
+	print("[online] materials %s" % _dev_cost_counts(s["cost"]))
+
+func _dev_cost_counts(cost: Dictionary) -> String:
+	var out := []
+	for id in cost:
+		out.append("%s=%d" % [id, player.combat.inv.count(id)])
+	return ",".join(out)
 
 ## False until the player has chosen a look (new game, or a save from before phase 3).
 func has_look() -> bool:
@@ -1170,6 +1199,9 @@ func _dev_args(args: PackedStringArray) -> void:
 			for part in a.substr(7).split(","):
 				var kv := part.split(":")
 				player.combat.inv.add(StringName(kv[0]), kv[1].to_int() if kv.size() > 1 else 1)
+		elif a.begins_with("--study-start="): # dev: start research as the research menu does (materials taken; after --give)
+			for id in a.substr(14).split(","):
+				_dev_study_start(StringName(id))
 		elif a.begins_with("--build-demo="): # dev: a small house of every piece at x,z
 			var v := a.substr(13).split_floats(",")
 			_build_demo(Vector3(v[0], 0, v[1]))

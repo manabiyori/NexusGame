@@ -130,3 +130,20 @@ func test_names_in_shared_world() -> void:
 	assert_true(line.begins_with("あおさんが"), line)
 	HistoryText.shared = false
 	assert_true(HistoryText.is_me({"id": "p-other", "kind": "player"}), "local: the player is me")
+
+func test_dev_join_args() -> void:
+	var a := JoinWorldMenu.dev_args(PackedStringArray(["--save=x", "--shared-name=あおいろのたびびとさんです", "--shared-code=nexus-test-1"]))
+	assert_eq(a["name"], "あおいろのたびびとさんで")
+	assert_eq(a["code"], "nexus-test-1")
+	var none := JoinWorldMenu.dev_args(PackedStringArray(["--save=x"]))
+	assert_eq(none["code"], "")
+	assert_eq(none["name"], "")
+
+## The History autoload is ready before it becomes the shared service: its _process (the pull
+## every 20 s) must be switched on by hand (found on the real server: others' news never came).
+func test_shared_service_pulls_on_its_own() -> void:
+	var extra := {}
+	WorldMode.install(h, extra)
+	assert_true(WorldMode.choose(extra, WorldMode.SHARED, await _joined_dict()))
+	WorldMode.install(h, extra, FakeSupabase.new(db))
+	assert_true(h.is_processing(), "the shared service processes")

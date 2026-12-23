@@ -141,3 +141,12 @@ func test_study_without_duration_is_invalid() -> void:
 	assert_eq(_submit(a, _rec("study_start", "broken_tablet", {"duration": "10"}))["reason"], "invalid", "not a number")
 	assert_eq(_submit(a, _rec("study_start", "broken_tablet", {"duration": null}))["reason"], "invalid", "null")
 	assert_true(_submit(a, _rec("study_start", "broken_tablet", {"duration": 10}))["ok"])
+
+## A long frame (building the world) must not end a request at once (found on the real server).
+func test_request_wait_ignores_long_frames() -> void:
+	assert_near(SupabaseClient.wait_step(0.0, 9.0), SupabaseClient.MAX_STEP, 0.0001)
+	assert_near(SupabaseClient.wait_step(1.0, 0.016), 1.016, 0.0001)
+	var w := 0.0
+	for i in 3:
+		w = SupabaseClient.wait_step(w, 30.0)
+	assert_true(w < SupabaseClient.TIMEOUT, "three long frames are not a timeout")

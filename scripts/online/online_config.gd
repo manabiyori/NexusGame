@@ -7,6 +7,13 @@ extends RefCounted
 ## (the server's worlds.min_build is compared with this).
 const BUILD := 1
 
+## The build sent to the server. Dev: --shared-build=<n> pretends to be another build (an old one).
+static func build() -> int:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shared-build="):
+			return a.substr(15).to_int()
+	return BUILD
+
 ## Read first wins: user://supabase.cfg (a friend's PC), then res://server/supabase/config.cfg
 ## (packed into the exe; ignored by git). Format: see config.example.cfg.
 const PATHS := ["user://supabase.cfg", "res://server/supabase/config.cfg"]

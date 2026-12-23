@@ -40,7 +40,10 @@ static func make_client(fake := false):
 		var f := FakeSupabase.open_file(FAKE_PATH)
 		f.db["real_clock"] = true
 		return f
-	return SupabaseClient.from_config()
+	var c := SupabaseClient.from_config()
+	if OS.get_cmdline_user_args().has("--shared-offline"): # dev: the server can't be reached
+		c.url = "https://127.0.0.1:9"
+	return c
 
 ## Puts the right service on `h` (the History autoload) and loads that world's history from the
 ## save. Call before anything connects to `h` (set_script resets it). Returns the mode used.

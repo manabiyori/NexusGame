@@ -56,6 +56,7 @@ func _init() -> void:
 ## Attaches the connection (before from_dict, so the saved login can be restored into it).
 func setup(p_client) -> void:
 	client = p_client
+	set_process(true) # the History autoload got this script after it was ready (no automatic _process)
 	if client is Node and not client.is_inside_tree() and client.get_parent() == null:
 		add_child(client)
 
@@ -169,7 +170,7 @@ func _append(kind: StringName, subject: StringName, actor: Dictionary, data: Dic
 	return rec
 
 func _wire(rec: Dictionary) -> Dictionary:
-	return {"v": rec["v"], "build": OnlineConfig.BUILD, "rid": rec["rid"], "kind": rec["kind"], "subject": rec["subject"], "data": rec["data"]}
+	return {"v": rec["v"], "build": OnlineConfig.build(), "rid": rec["rid"], "kind": rec["kind"], "subject": rec["subject"], "data": rec["data"]}
 
 func _find(rid: String) -> int:
 	for i in _log.size():
@@ -244,6 +245,9 @@ func _flush() -> void:
 			break
 		_set_online(true)
 		var d: Dictionary = r["data"]
+		if d.get("ok", false) and _id_taken(item["rec"], d.get("rec")):
+			_reissue(item["rec"], d.get("rec"))
+			continue
 		if d.get("ok", false):
 			_outbox.pop_front()
 			_confirm(item["rec"]["rid"], d.get("rec", {}))
@@ -261,6 +265,30 @@ func _flush() -> void:
 			if not x[0]["quiet"]:
 				rejected.emit(x[0]["rec"], x[1], reject_text(x[0]["rec"], x[1]))
 		synced.emit()
+
+## The server already had this id for another record of mine (a save lost after sending: the
+## counter started again). The answer is that old record, not this one.
+func _id_taken(rec: Dictionary, server_rec) -> bool:
+	return server_rec is Dictionary and str(server_rec.get("rid", "")) == rec["rid"] \
+		and (str(server_rec.get("kind", "")) != rec["kind"] or str(server_rec.get("subject", "")) != rec["subject"])
+
+## Gives the record a new id (after every id of mine seen) and keeps it first in the outbox.
+func _reissue(rec: Dictionary, server_rec) -> void:
+	_note_rid(_clean(server_rec))
+	var old: String = rec["rid"]
+	_rids.erase(old)
+	_pending.erase(old)
+	_counters[_me_id] = int(_counters.get(_me_id, 0)) + 1
+	rec["rid"] = "%d-%s-%06d" % [world_seed(), _rid_tag(), _counters[_me_id]]
+	_rids[rec["rid"]] = true
+	_pending[rec["rid"]] = true
+	print("[online] record id %s was taken; sent again as %s" % [old, rec["rid"]])
+
+## Keeps the id counter after every id of mine seen (from the save or the server).
+func _note_rid(rec: Dictionary) -> void:
+	if rec.is_empty() or rec["actor"]["id"] != _me_id or not str(rec["rid"]).begins_with("%d-%s-" % [world_seed(), _rid_tag()]):
+		return
+	_counters[_me_id] = maxi(int(_counters.get(_me_id, 0)), str(rec["rid"]).get_slice("-", 2).to_int())
 
 func _confirm(rid: String, server_rec) -> void:
 	_pending.erase(rid)
@@ -307,6 +335,9 @@ func _take(recs: Array, batch: bool) -> void:
 		if rec.is_empty():
 			continue
 		_server_seq = maxi(_server_seq, int(rec["seq"]))
+		_note_rid(rec)
+		if _pending.has(rec["rid"]) and _find(rec["rid"]) >= 0 and _id_taken(_log[_find(rec["rid"])], rec):
+			_reissue(_log[_find(rec["rid"])], rec) # mine waits under a new id; the old one is added below
 		if _rids.has(rec["rid"]):
 			if _pending.has(rec["rid"]):
 				_confirm(rec["rid"], rec)
@@ -316,6 +347,7 @@ func _take(recs: Array, batch: bool) -> void:
 		_log.append(rec)
 		_rids[rec["rid"]] = true
 		news.append(rec)
+		print("[online] got #%d %s %s (%s)" % [rec["seq"], rec["kind"], rec["subject"], rec["actor"]["name"]])
 	_sort()
 	if news.is_empty():
 		return
@@ -382,7 +414,7 @@ func join_world(code: String, name: String) -> Dictionary:
 		return {"ok": false, "reason": "offline"}
 	if not client.is_signed_in() and not await client.sign_in_anon():
 		return {"ok": false, "reason": "offline"}
-	var r: Dictionary = await client.rpc_call("join_world", {"p_code": code, "p_name": name, "p_build": OnlineConfig.BUILD})
+	var r: Dictionary = await client.rpc_call("join_world", {"p_code": code, "p_name": name, "p_build": OnlineConfig.build()})
 	if not r["ok"]:
 		return {"ok": false, "reason": r["reason"]}
 	var d = r["data"]
@@ -513,6 +545,8 @@ func from_dict(d) -> bool:
 			_outbox.append({"rec": rec, "quiet": bool(item.get("quiet", false))})
 			counter = maxi(counter, str(rec["rid"]).get_slice("-", 2).to_int())
 	_counters[_me_id] = counter
+	for rec in _log:
+		_note_rid(rec)
 	var st = d.get("t")
 	_set_time(maxf(t, float(st)) if (st is float or st is int) and not is_nan(float(st)) else t)
 	var rest = d.get("rest")

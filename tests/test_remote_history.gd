@@ -238,3 +238,80 @@ func test_chronicle_order_after_pull_and_reload() -> void:
 	assert_eq(again.records().map(func(r): return r["subject"]), ["moon_drop", "stone_circle", "broken_tablet", "sporelamp", "firefly_bulb"], "same after reload")
 	assert_eq(again.records()[-1]["seq"] > RemoteHistoryService.PENDING_SEQ, true, "provisional last")
 	again.free()
+
+## A save lost after sending (the game was closed before it saved): the counter of record ids
+## must not start again at 1, or a new record takes the id of an old one (found on the real server).
+func test_counter_follows_own_records_in_save() -> void:
+	assert_true(a.record_found(&"broken_tablet")["ok"])
+	assert_true(a.record_found(&"moon_drop")["ok"])
+	await a.flush_now()
+	var d := a.to_dict()
+	d["counter"] = 0 # the old save
+	var a2 := RemoteHistoryService.new()
+	a2.setup(FakeSupabase.new(db))
+	assert_true(a2.from_dict(d))
+	assert_true(a2.record_found(&"stone_circle")["ok"])
+	assert_eq(a2.stage_of(&"stone_circle"), 1, "the new find counts")
+	await a2.flush_now()
+	assert_eq(a2.pending_count(), 0)
+	assert_true(db["records"].any(func(r): return r["kind"] == "found" and r["subject"] == "stone_circle"), "on the server")
+	a2.free()
+
+func test_counter_follows_own_records_pulled() -> void:
+	assert_true(a.record_found(&"broken_tablet")["ok"])
+	await a.flush_now()
+	var d := a.to_dict()
+	d["counter"] = 0
+	d["log"] = [] # nothing kept: the records come back from the server
+	d["seq"] = 0
+	var a2 := RemoteHistoryService.new()
+	a2.setup(FakeSupabase.new(db))
+	assert_true(a2.from_dict(d))
+	await a2.sync_now()
+	assert_true(a2.record_found(&"stone_circle")["ok"])
+	await a2.flush_now()
+	assert_true(db["records"].any(func(r): return r["kind"] == "found" and r["subject"] == "stone_circle"), "on the server")
+	a2.free()
+
+## Sent before the pull (the save was lost): the server answers with the old record of that id;
+## the record is sent again under a new id instead of being taken for the old one.
+func test_taken_id_is_sent_again() -> void:
+	assert_true(a.record_found(&"broken_tablet")["ok"])
+	await a.flush_now()
+	var d := a.to_dict()
+	d["counter"] = 0
+	d["log"] = []
+	d["seq"] = 0
+	var a2 := RemoteHistoryService.new()
+	a2.setup(FakeSupabase.new(db))
+	assert_true(a2.from_dict(d))
+	assert_true(a2.record_found(&"stone_circle")["ok"])
+	await a2.flush_now()
+	assert_eq(a2.pending_count(), 0)
+	assert_true(db["records"].any(func(r): return r["kind"] == "found" and r["subject"] == "stone_circle"), "on the server")
+	await a2.sync_now()
+	assert_eq(a2.stage_of(&"stone_circle"), 1)
+	assert_eq(a2.stage_of(&"broken_tablet"), 1)
+	assert_eq(a2.records({"kinds": [&"found"]}).size(), 2, "no doubles")
+	a2.free()
+
+## The same, when the old record comes back in a pull before the new one is sent.
+func test_taken_id_seen_in_pull_first() -> void:
+	assert_true(a.record_found(&"broken_tablet")["ok"])
+	await a.flush_now()
+	var d := a.to_dict()
+	d["counter"] = 0
+	d["log"] = []
+	d["seq"] = 0
+	var a2 := RemoteHistoryService.new()
+	a2.setup(FakeSupabase.new(db))
+	assert_true(a2.from_dict(d))
+	assert_true(a2.record_found(&"stone_circle")["ok"])
+	await a2.call("_pull_new", false)
+	assert_eq(a2.stage_of(&"stone_circle"), 1, "still found (waiting to be sent)")
+	assert_eq(a2.stage_of(&"broken_tablet"), 1)
+	await a2.flush_now()
+	assert_true(db["records"].any(func(r): return r["kind"] == "found" and r["subject"] == "stone_circle"), "on the server")
+	await a2.sync_now()
+	assert_eq(a2.records({"kinds": [&"found"]}).size(), 2, "no doubles")
+	a2.free()

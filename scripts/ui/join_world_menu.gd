@@ -12,6 +12,7 @@ var _msg: Label
 var _busy := false
 var _fake := false
 var _session := {}
+static var _dev_done := false
 
 ## make_item: (text, callback) -> Button; make_label: (text, size) -> Label.
 func build(make_item: Callable, make_label: Callable, extra: Dictionary) -> void:
@@ -23,6 +24,9 @@ func build(make_item: Callable, make_label: Callable, extra: Dictionary) -> void
 	var d = extra.get("shared_history")
 	_session = d.get("session", {}) if d is Dictionary and d.get("session") is Dictionary else {}
 	var old_name := str(d["me"].get("name", "")) if d is Dictionary and d.get("me") is Dictionary else ""
+	var dev := dev_args(OS.get_cmdline_user_args())
+	if dev["name"] != "":
+		old_name = dev["name"]
 	add_theme_constant_override("separation", 8)
 	add_child(make_label.call("みんなの世界に入る（作り手から教わった合言葉で）", 15))
 	add_child(make_label.call("名前（年代記に出る。12文字まで）", 14))
@@ -34,6 +38,20 @@ func build(make_item: Callable, make_label: Callable, extra: Dictionary) -> void
 	_msg = make_label.call("", 15)
 	add_child(_msg)
 	_name.grab_focus.call_deferred()
+	if dev["code"] != "" and not _dev_done: # dev: join at once with the given pass phrase (once a run)
+		_dev_done = true
+		_code.text = dev["code"]
+		_join.call_deferred()
+
+## Dev: --shared-name=<name> and --shared-code=<pass phrase> fill the fields (and join at once).
+static func dev_args(args: PackedStringArray) -> Dictionary:
+	var out := {"name": "", "code": ""}
+	for a in args:
+		if a.begins_with("--shared-name="):
+			out["name"] = a.substr(14).strip_edges().left(12)
+		elif a.begins_with("--shared-code="):
+			out["code"] = a.substr(14).strip_edges()
+	return out
 
 func _field(hint: String, text: String, max_len: int, secret: bool) -> LineEdit:
 	var e := LineEdit.new()

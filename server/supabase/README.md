@@ -40,6 +40,7 @@ values ('かぞくの世界', extensions.crypt('ここに合言葉', extensions.
 - 1週間だれも使わないとプロジェクトが一時停止します。Supabase の画面の「Restore」で戻せます（記録は消えません）。
 - 中身を見る：**Table Editor** の `records`（記録）、`members`（参加者）。
 - 世界をやり直す：`delete from public.records where world_id = '…';`（参加者は残る）
+- テストの世界の試し記録を消す：`cleanup_test_world.sql` を貼って Run（消すのはテストの世界の records だけ）
 
 ## 関数の一覧（ゲームが呼ぶもの）
 | 関数 | 返すもの |
