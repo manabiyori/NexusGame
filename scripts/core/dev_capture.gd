@@ -149,7 +149,7 @@ func _track_stall() -> void:
 
 static func world_loading(tree: SceneTree) -> bool:
 	var w := tree.current_scene
-	return w != null and w.get("loading") == true
+	return w == null or w.get("loading") == true # null: 場面を切り替えている途中
 
 func _process(delta: float) -> void:
 	if _last_usec == 0 and _ready_ms < 0:

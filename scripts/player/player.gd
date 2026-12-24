@@ -82,6 +82,16 @@ func _ready() -> void:
 	collision_mask = 1 | 2 | DungeonFloor.GLASS_LAYER # terrain/props, monsters, the sky halls' glass
 	floor_max_angle = deg_to_rad(MAX_CLIMB_DEG)
 	floor_snap_length = 0.6
+	if not defer_body:
+		build_body()
+
+## 世界をつくる場面では、最初の画面を出してから作る（World が呼ぶ）。
+var defer_body := false
+
+## 人形と戦いの準備。
+func build_body() -> void:
+	if hero:
+		return
 	hero = HeroModel.new()
 	hero.name = "Hero"
 	hero.rotation_degrees.y = 180.0 # the base character faces +Z; the player faces -Z

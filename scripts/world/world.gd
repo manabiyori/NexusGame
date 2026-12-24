@@ -44,6 +44,9 @@ var _history_toast_gap := 0.0
 @onready var player: Player = $Player
 @onready var env: EnvironmentController = $WorldEnvironment
 
+func _enter_tree() -> void:
+	$Player.defer_body = true # 主人公の人形は最初の画面のあとで（起動の止まりを短く）
+
 func _ready() -> void:
 	BootTrace.mark("world")
 	gen = TerrainGen.new(GameConfig.NEXUS_SEED)
@@ -52,6 +55,8 @@ func _ready() -> void:
 		Discovery.reset()
 	# 世界づくりのあいだは止めて、「世界をつくっています…」を出す（画面とスマホの応答は止めない）
 	_begin_loading()
+	await get_tree().process_frame
+	player.build_body()
 	await get_tree().process_frame
 	Discovery.load_state()
 	_install_history(args)
@@ -189,9 +194,30 @@ static func preload_paths() -> Array[String]:
 			uniq.append(p)
 	return uniq
 
+## 作り直す前に、たくさんある草木と地形の欠片を少しずつ消す（一度に消すと止まるので）。
+func dismantle() -> void:
+	get_tree().paused = true
+	var pacer := Pacer.new(get_tree(), LOAD_BUDGET_MS)
+	var big: Array[Node] = []
+	for holder in [$Vegetation, $Terrain]:
+		for c in holder.get_children():
+			if c.get_child_count() > 64: # 草木の当たり（形が何千もある）
+				big.append(c)
+			else:
+				c.free()
+			if pacer.due():
+				await pacer.wait()
+	for b in big:
+		for c in b.get_children():
+			c.free()
+			if pacer.due():
+				await pacer.wait()
+		b.free()
+
 func _begin_loading() -> void:
-	for p in preload_paths():
-		ResourceLoader.load_threaded_request(p)
+	for p in preload_paths(): # 起動の場面で読み終えていれば何もしない（作り直しのとき用）
+		if not ResourceLoader.has_cached(p):
+			ResourceLoader.load_threaded_request(p)
 	loading = true
 	get_tree().paused = true
 	get_viewport().disable_3d = true

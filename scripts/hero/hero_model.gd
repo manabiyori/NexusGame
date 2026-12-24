@@ -167,6 +167,18 @@ func _mask_mesh(src: Mesh, skin: Skin, regions: Array) -> ArrayMesh:
 		out.surface_set_material(si, src.surface_get_material(si))
 	return out
 
+## 起動の場面で: 動きの一覧と、体の隠し方（服の下）を前もって作っておく。
+## looks: [[sex, armor], ...]。木に入れない人形を作って捨てるだけ（結果は static のキャッシュに残る）。
+static func warm(looks: Array) -> void:
+	_anim_library()
+	for lk in looks:
+		var l := HeroLook.new()
+		l.sex = lk[0]
+		var h := HeroModel.new()
+		h.build(l)
+		h.set_outfit(OutfitDb.parts(l.sex, lk[1]), OutfitDb.tint(lk[1]), OutfitDb.skin(l.sex, lk[1]))
+		h.queue_free()
+
 static func _anim_library() -> AnimationLibrary:
 	if _library == null:
 		var ual: Node = (load(ANIMS) as PackedScene).instantiate()

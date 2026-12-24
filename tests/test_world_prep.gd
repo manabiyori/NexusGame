@@ -69,3 +69,25 @@ func test_shrink_uses_mipmap_level() -> void:
 	assert_true(Quality.shrink(img, 64) == img, "大きくなければそのまま")
 	var plain := Image.create(64, 64, false, Image.FORMAT_RGBA8)
 	assert_eq(Quality.shrink(plain, 32).get_width(), 32, "段がなければ縮めて作る")
+
+func test_boot_warms_village_and_hero_looks() -> void:
+	var looks: Array = (load("res://scripts/core/boot.gd") as GDScript).call("warm_looks")
+	assert_true(looks.size() >= 6, "主人公（男女）と里の人")
+	assert_true([&"male", &"elder_robe"] in looks, "長老")
+	for lk in looks:
+		assert_true(lk[0] in HeroLook.SEXES)
+		assert_true(not OutfitDb.parts(lk[0], lk[1]).is_empty())
+
+func test_player_builds_body_at_once_by_default() -> void:
+	var p: Player = (load("res://scenes/player.tscn") as PackedScene).instantiate()
+	assert_true(not p.defer_body, "世界の場面の外（テストなど）ではすぐ作る")
+	p.free()
+
+func test_title_builds_its_screen_when_opened() -> void:
+	var t := TitleScreen.new()
+	var tree := Engine.get_main_loop() as SceneTree
+	tree.root.add_child(t)
+	assert_eq(t.get_child_count(), 0, "起動のときは作らない")
+	t._ensure_ui()
+	assert_true(t.get_child_count() > 0)
+	t.free()

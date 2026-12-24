@@ -45,10 +45,15 @@ static func should_show(args: PackedStringArray) -> bool:
 func _ready() -> void:
 	layer = 40
 	visible = false
-	_build_ui()
+
+## 画面は初めて開くときに作る（起動の止まりを短く）
+func _ensure_ui() -> void:
+	if _root == null:
+		_build_ui()
 
 ## Shows the title over `p_world`. Called at boot (at_boot = true) and from the pause menu.
 func open(p_world: Node3D, at_boot := false) -> void:
+	_ensure_ui()
 	world = p_world
 	_busy = false
 	visible = true
@@ -162,6 +167,7 @@ func _new_game() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	BootTrace.mark("reload")
+	await world.dismantle()
 	get_tree().reload_current_scene()
 
 ## Glides the camera down behind the player, then hands control over.
@@ -259,6 +265,7 @@ func _switch_world(mode: int, shared: Dictionary) -> void:
 	_loading.visible = true
 	UiState.set_overlay(self, false)
 	await get_tree().create_timer(0.6).timeout
+	await world.dismantle()
 	get_tree().reload_current_scene()
 
 # --- look -----------------------------------------------------------------
