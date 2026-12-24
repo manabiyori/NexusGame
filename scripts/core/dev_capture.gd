@@ -27,9 +27,21 @@ func _ready() -> void:
 			_perf_log = a.substr(11)
 		elif a.begins_with("--perf-hide="): # dev: hide world children by name (cost probing)
 			_hide.call_deferred(a.substr(12).split(","))
+		elif a.begins_with("--perf-off="): # dev: stop world children from running (cost probing)
+			_off.call_deferred(a.substr(11).split(","))
 	if _perf_log != "":
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	set_process(_shot != "" or _fps_log != "" or _perf_log != "")
+
+func _off(names: PackedStringArray) -> void:
+	await get_tree().create_timer(0.5).timeout
+	var w := get_tree().get_first_node_in_group("world")
+	if "list" in names:
+		print("[perf-off] ", w.get_children().map(func(c): return c.name))
+	for c in w.get_children():
+		for n in names:
+			if c.name.begins_with(n):
+				c.process_mode = Node.PROCESS_MODE_DISABLED
 
 func _hide(names: PackedStringArray) -> void:
 	await get_tree().create_timer(0.5).timeout
@@ -54,6 +66,49 @@ func _hide(names: PackedStringArray) -> void:
 			for c in w.get_children():
 				if c.name.begins_with(n) and c is Node3D:
 					c.visible = false
+
+## Textures used by the materials in the scene: [[bytes, "WxH format path"], ...]
+func _scene_textures() -> Array:
+	var seen := {}
+	var mats := []
+	var stack: Array[Node] = [get_tree().root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if n is GeometryInstance3D:
+			mats.append(n.material_override)
+			mats.append(n.material_overlay)
+		if n is MeshInstance3D and n.mesh:
+			for i in n.mesh.get_surface_count():
+				mats.append(n.get_surface_override_material(i))
+				mats.append(n.mesh.surface_get_material(i))
+		if n is MultiMeshInstance3D and n.multimesh and n.multimesh.mesh:
+			for i in n.multimesh.mesh.get_surface_count():
+				mats.append(n.multimesh.mesh.surface_get_material(i))
+	var texs := []
+	for m in mats:
+		if m == null or seen.has(m):
+			continue
+		seen[m] = true
+		for p in m.get_property_list():
+			var v = m.get(p.name)
+			if v is Texture2D:
+				texs.append(v)
+		if m is ShaderMaterial and m.shader:
+			for u in m.shader.get_shader_uniform_list():
+				var v = m.get_shader_parameter(u.name)
+				if v is Texture2D:
+					texs.append(v)
+	var out := []
+	for t in texs:
+		if seen.has(t):
+			continue
+		seen[t] = true
+		var img: Image = t.get_image()
+		if img == null:
+			continue
+		out.append([img.get_data_size(), "%dx%d %s mip=%s %s" % [img.get_width(), img.get_height(), img.get_format(), img.has_mipmaps(), t.resource_path]])
+	return out
 
 func _sample() -> Dictionary:
 	var vp := get_viewport().get_viewport_rid()
@@ -95,6 +150,30 @@ func _process(delta: float) -> void:
 			f.store_line("adapter %s" % RenderingServer.get_video_adapter_name())
 			for k in _sum:
 				f.store_line("%s %.2f" % [k, _sum[k] / maxf(_frames, 1)])
+			# the biggest textures in video memory (what to shrink first)
+			var counts := {}
+			var stack: Array[Node] = [get_tree().root]
+			while not stack.is_empty():
+				var n: Node = stack.pop_back()
+				stack.append_array(n.get_children())
+				var key: String = n.get_script().resource_path.get_file() if n.get_script() else n.get_class()
+				var c: Array = counts.get(key, [0, 0])
+				c[0] += 1
+				if n.is_processing() or n.is_physics_processing():
+					c[1] += 1
+				counts[key] = c
+			var keys := counts.keys()
+			keys.sort_custom(func(a, b): return counts[a][0] > counts[b][0])
+			for k in keys.slice(0, 20):
+				f.store_line("  nodes %s %d (processing %d)" % [k, counts[k][0], counts[k][1]])
+			var tex := _scene_textures()
+			tex.sort_custom(func(a, b): return a[0] > b[0])
+			var all := 0
+			for t in tex:
+				all += t[0]
+			f.store_line("scene textures %d  %.1fMB" % [tex.size(), all / 1048576.0])
+			for t in tex.slice(0, 25):
+				f.store_line("  %.1fMB %s" % [t[0] / 1048576.0, t[1]])
 		# behave like the user closing the window (lets the world save)
 		get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
 		get_tree().quit()

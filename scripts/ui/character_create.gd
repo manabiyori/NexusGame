@@ -28,6 +28,8 @@ func open() -> void:
 	_build()
 	visible = true
 	get_tree().paused = true
+	if Mobile.active(): # スマホ: 後ろの世界は見えないので描かない
+		get_viewport().disable_3d = true
 	UiState.set_overlay(self, true)
 	_ok.grab_focus()
 
@@ -116,7 +118,7 @@ func _preview() -> Control:
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
 	vp.transparent_bg = true
-	vp.msaa_3d = Viewport.MSAA_4X
+	vp.msaa_3d = Viewport.MSAA_DISABLED if Mobile.active() else Viewport.MSAA_4X
 	box.add_child(vp)
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
@@ -182,6 +184,7 @@ func _refresh() -> void:
 func _confirm() -> void:
 	visible = false
 	get_tree().paused = false
+	get_viewport().disable_3d = false
 	UiState.set_overlay(self, false)
 	if _model:
 		_model.queue_free()

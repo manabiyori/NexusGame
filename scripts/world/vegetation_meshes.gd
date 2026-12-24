@@ -7,9 +7,9 @@ static var _cache := {}
 static func bark_material() -> StandardMaterial3D:
 	if not _cache.has("bark"):
 		var m := StandardMaterial3D.new()
-		m.albedo_texture = load("res://assets/textures/Bark012/Color.png")
+		m.albedo_texture = Quality.texture("res://assets/textures/Bark012/Color.png")
 		m.normal_enabled = true
-		m.normal_texture = load("res://assets/textures/Bark012/NormalGL.png")
+		m.normal_texture = Quality.texture("res://assets/textures/Bark012/NormalGL.png")
 		m.roughness = 0.9
 		m.uv1_scale = Vector3(2, 3, 1)
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -28,9 +28,9 @@ static func foliage_material(variant: int) -> ShaderMaterial:
 static func rock_material() -> StandardMaterial3D:
 	if not _cache.has("rock"):
 		var m := StandardMaterial3D.new()
-		m.albedo_texture = load("res://assets/textures/Rock030/Color.jpg")
+		m.albedo_texture = Quality.texture("res://assets/textures/Rock030/Color.jpg")
 		m.normal_enabled = true
-		m.normal_texture = load("res://assets/textures/Rock030/NormalGL.jpg")
+		m.normal_texture = Quality.texture("res://assets/textures/Rock030/NormalGL.jpg")
 		m.uv1_triplanar = true
 		m.uv1_world_triplanar = true
 		m.uv1_scale = Vector3(0.25, 0.25, 0.25)

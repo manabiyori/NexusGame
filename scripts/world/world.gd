@@ -45,6 +45,7 @@ var _history_toast_gap := 0.0
 @onready var env: EnvironmentController = $WorldEnvironment
 
 func _ready() -> void:
+	BootTrace.mark("world")
 	gen = TerrainGen.new(GameConfig.NEXUS_SEED)
 	var args := OS.get_cmdline_user_args()
 	if args.has("--reset-save"):
@@ -52,29 +53,35 @@ func _ready() -> void:
 	Discovery.load_state()
 	_install_history(args)
 	var t0 := Time.get_ticks_msec()
+	BootTrace.mark("terrain")
 	$Terrain.build(gen)
 	var t1 := Time.get_ticks_msec()
 	var walk := Walkability.new(gen)
+	BootTrace.mark("landmarks")
 	$Landmarks.build(gen, walk)
+	BootTrace.mark("dungeons")
 	dungeons = DungeonRun.new()
 	dungeons.name = "Dungeons"
 	add_child(dungeons)
 	dungeons.setup(self, gen, player, walk, $Landmarks.positions.values())
-	dungeons.entered.connect(func(_s): $Minimap.visible = false)
+	dungeons.entered.connect(func(_s): $Minimap.visible = false; BootTrace.mark("dungeon"))
 	dungeons.left.connect(func(_s): $Minimap.visible = not realms.in_realm()) # the sky dungeon leads back into its realm
+	BootTrace.mark("realms")
 	realms = RealmRun.new()
 	realms.name = "Realms"
 	add_child(realms)
 	realms.setup(self, gen, player, walk, $Landmarks.positions.values(), dungeons.sites)
-	realms.entered.connect(func(_s): $Minimap.visible = false)
+	realms.entered.connect(func(_s): $Minimap.visible = false; BootTrace.mark("realm"))
 	realms.left.connect(func(_s): $Minimap.visible = true)
 	var t2 := Time.get_ticks_msec()
 	var clear_spots: Array = $Landmarks.positions.values() + [Village.CENTER]
 	for s in dungeons.sites + realms.enabled_sites():
 		clear_spots.append(s["pos"])
+	BootTrace.mark("vegetation")
 	$Vegetation.build(gen, clear_spots)
 	print("[world] terrain %d ms, landmarks %d ms, vegetation %d ms" % [t1 - t0, t2 - t1, Time.get_ticks_msec() - t2])
 	player.gen = gen
+	BootTrace.mark("discoveries")
 	$Discoveries.build(gen, $Landmarks.positions, $Vegetation.points, player, walk)
 	$Exploration.build(gen, player)
 	$Minimap.setup($Exploration, player)
@@ -82,11 +89,13 @@ func _ready() -> void:
 	$HUD.setup(player, $CameraRig, $Discoveries)
 	$Journal.player = player
 	add_to_group("world")
+	BootTrace.mark("adventure")
 	_build_adventure()
 	story = StoryDirector.new()
 	story.name = "Story"
 	add_child(story)
 	story.setup(self)
+	BootTrace.mark("restore")
 	_restore(args)
 	_restore_history(args)
 	$Discoveries.found.connect(_on_discovered)
@@ -101,6 +110,7 @@ func _ready() -> void:
 	creator.chosen.connect(_on_look_chosen)
 	$Title.play_started.connect(_maybe_create_character)
 	if TitleScreen.should_show(args) and not TitleScreen.skip_next:
+		BootTrace.mark("title")
 		$Title.open(self, true)
 	else:
 		_maybe_create_character.call_deferred()
@@ -133,12 +143,14 @@ var creator: CharacterCreate
 ## First start (or a save from before phase 3): choose how the hero looks.
 func _maybe_create_character() -> void:
 	if not has_look():
+		BootTrace.mark("creator")
 		creator.open()
 	elif not dev_entry():
 		story.begin()
 
 func _on_look_chosen(l: HeroLook) -> void:
 	_look_chosen = true
+	BootTrace.mark("look_chosen")
 	player.apply_look(l)
 	save_game()
 	if not dev_entry():
@@ -1057,6 +1069,7 @@ func _process(delta: float) -> void:
 	_clock += delta
 	if not in_title:
 		_history_process(delta)
+	_trace_process(delta)
 	_autosave += delta
 	if _autosave >= AUTOSAVE_SEC:
 		_autosave = 0.0
@@ -1065,6 +1078,25 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED: # スマホは裏へ回ると閉じられることがある
 		save_game()
+		BootTrace.finish()
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		BootTrace.tick()
+
+var _trace_t := 0.0
+var _play_t := 0.0
+
+## スマホ: 遊び始めて少ししたら「遊んでいる途中」に。あとは時々メモリを書き足す。
+func _trace_process(delta: float) -> void:
+	if not BootTrace.enabled():
+		return
+	if not in_title and BootTrace.stage in ["play", "look_chosen"] and not creator.visible:
+		_play_t += delta
+		if _play_t >= 8.0:
+			BootTrace.mark("playing")
+	_trace_t += delta
+	if _trace_t >= 3.0:
+		_trace_t = 0.0
+		BootTrace.tick()
 
 func _on_quality_changed(level: Quality.Level) -> void:
 	env.apply_quality(level)

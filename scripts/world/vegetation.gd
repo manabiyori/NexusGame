@@ -103,7 +103,7 @@ func _place(kind: StringName, pts: PackedVector3Array) -> void:
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
 			mmi.position = center
-			if kind == &"grass" or kind == &"flower":
+			if not Quality.vegetation_shadow(kind):
 				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mmi)
 			_instances.append(mmi)

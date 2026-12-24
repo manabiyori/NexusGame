@@ -12,11 +12,25 @@ const MOON_SHADOW_LOW := 100.0
 
 ## スマホの軽量: PC の軽量からさらに、描く解像度・影・草・見える距離を下げる（色と雰囲気は同じ）。
 const MOBILE_SCALE_3D := 0.5
+## スマホ: 3D を描く行数の目安（1080 行の画面なら 0.4 倍）。細かい画面ほど下げて、重さを画面に左右されにくく。
+const MOBILE_TARGET_ROWS := 432.0
 const MOBILE_SHADOW := 40.0
 const MOBILE_SHADOW_ATLAS := 1024
 const MOBILE_FOG_BEGIN := 110.0
 const MOBILE_FOG_END := 230.0
 const MOBILE_CAMERA_FAR := 700.0
+## スマホ: 里の人（主人公と同じ細かい人形）を描く距離。影も落とさない。
+const MOBILE_NPC_RANGE := 45.0
+## スマホ: 地形・樹皮の模様の一辺の最大（PC は 1024 のまま）。
+const MOBILE_TEX_MAX := 512
+## スマホ: 細かい形の省き方（大きいほど遠くを粗く）。PC は 1.0。
+const MOBILE_LOD_THRESHOLD := 4.0
+
+## スマホの描く解像度: 画面の行数から（0.35〜0.5 倍）。
+static func mobile_scale(screen_rows: int) -> float:
+	if screen_rows <= 0:
+		return MOBILE_SCALE_3D
+	return clampf(MOBILE_TARGET_ROWS / screen_rows, 0.35, MOBILE_SCALE_3D)
 
 ## スマホで「軽量」のとき。
 static func mobile_low() -> bool:
@@ -29,6 +43,10 @@ static func grass_step() -> int:
 static func camera_far() -> float:
 	return MOBILE_CAMERA_FAR if Mobile.active() else 1500.0
 
+## タイトルの空からの眺め（スマホは霧の先は描かない）。
+static func title_far() -> float:
+	return MOBILE_CAMERA_FAR if Mobile.active() else 2000.0
+
 static func pick_auto(adapter_name: String) -> Level:
 	if Mobile.active():
 		return Level.LOW
@@ -36,6 +54,36 @@ static func pick_auto(adapter_name: String) -> Level:
 	if n == "" or n.contains("intel") or n.contains("llvmpipe") or n.contains("microsoft basic"):
 		return Level.LOW
 	return Level.HIGH
+
+## 木と岩が影を落とすか（スマホは落とさない: 影の描き直しが重い）。草と花はどちらでも落とさない。
+static func vegetation_shadow(kind: StringName) -> bool:
+	return not Mobile.active() and not kind in [&"grass", &"flower"]
+
+## スマホ: 里の人の人形を軽くする（影を落とさず、近くでだけ描く）。PC は何もしない。
+static func lighten_npc(model: Node) -> void:
+	if not Mobile.active():
+		return
+	for g in model.find_children("*", "GeometryInstance3D", true, false):
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.visibility_range_end = MOBILE_NPC_RANGE
+		g.visibility_range_end_margin = 5.0
+
+static var _tex_cache := {}
+
+## 模様を読む。スマホでは一辺 MOBILE_TEX_MAX まで縮める（描画のメモリが 1/4 に）。
+static func texture(path: String) -> Texture2D:
+	var t: Texture2D = load(path)
+	if not Mobile.active() or t == null or t.get_width() <= MOBILE_TEX_MAX:
+		return t
+	if not _tex_cache.has(path):
+		var img := t.get_image()
+		if img.is_compressed():
+			return t
+		img.clear_mipmaps()
+		img.resize(MOBILE_TEX_MAX, MOBILE_TEX_MAX * img.get_height() / img.get_width(), Image.INTERPOLATE_BILINEAR)
+		img.generate_mipmaps()
+		_tex_cache[path] = ImageTexture.create_from_image(img)
+	return _tex_cache[path]
 
 ## Vegetation draw-distance multiplier for the current preset.
 static func vegetation_range_mult(kind: StringName = &"") -> float:
@@ -73,8 +121,9 @@ static func apply(level: Level, viewport: Viewport, env: Environment, sun: Direc
 			light.directional_shadow_max_distance = (MOON_SHADOW_LOW if light == moon else 60.0) if low else 200.0
 			light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if low else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 			light.shadow_blur = 1.0 if low else 1.5
+	viewport.mesh_lod_threshold = MOBILE_LOD_THRESHOLD if Mobile.active() else 1.0
 	if mobile_low():
-		viewport.scaling_3d_scale = MOBILE_SCALE_3D
+		viewport.scaling_3d_scale = mobile_scale(DisplayServer.window_get_size().y)
 		viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 		env.fog_depth_begin = MOBILE_FOG_BEGIN
 		env.fog_depth_end = MOBILE_FOG_END

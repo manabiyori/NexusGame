@@ -39,6 +39,7 @@ const ACTIONS := {
 func _enter_tree() -> void:
 	register()
 	Mobile.setup(get_tree().root)
+	BootTrace.mark("boot")
 
 static func register() -> void:
 	for action in ACTIONS:

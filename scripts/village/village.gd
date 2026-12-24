@@ -319,6 +319,7 @@ func _keeper(root: Node3D, _color: Color) -> void:
 	npc.rotation_degrees = Vector3(0, 180, 0)
 	npc.build(l)
 	npc.set_outfit(OutfitDb.parts(l.sex, spec[3]), OutfitDb.tint(spec[3]), OutfitDb.skin(l.sex, spec[3]))
+	Quality.lighten_npc(npc)
 	var ap := npc.anim
 	ap.play("Idle")
 	ap.seek(randf() * 2.0)
@@ -346,6 +347,7 @@ func _elder() -> void:
 	elder.build(l)
 	elder.set_outfit(OutfitDb.parts(l.sex, &"elder_robe"), OutfitDb.tint(&"elder_robe"), OutfitDb.skin(l.sex, &"elder_robe"))
 	elder.scale = Vector3.ONE * 0.97
+	Quality.lighten_npc(elder)
 	elder.anim.play("Idle")
 	_cyl(root, 0.035, 1.9, _dark_wood, Vector3(-0.45, 0.95, 0.15), Vector3(0, 0, 6), 0.03) # walking staff
 	var knot := _mat(Color(0.75, 0.9, 1.0), 0.3, Color(0.5, 0.8, 1.0), 1.5)

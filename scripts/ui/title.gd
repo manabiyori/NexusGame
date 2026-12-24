@@ -69,7 +69,7 @@ func open(p_world: Node3D, at_boot := false) -> void:
 	_center = world.get_node("Landmarks").positions.get(&"giant_tree", Vector3.ZERO)
 	_t = randf() * TitleFlyover.PERIOD
 	_cam = Camera3D.new()
-	_cam.far = 2000.0
+	_cam.far = Quality.title_far()
 	_cam.fov = 60.0
 	world.add_child(_cam)
 	_cam.global_transform = TitleFlyover.pose(world.gen, _t, _center)
@@ -102,6 +102,8 @@ func _process(delta: float) -> void:
 
 ## スマホ: 名前・合言葉の欄を押してキーボードが出たら、欄がキーボードの上に来るまで画面をずらす。
 func _follow_keyboard() -> void:
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		return
 	var kb_px := DisplayServer.virtual_keyboard_get_height()
 	var focus := get_viewport().gui_get_focus_owner()
 	var want := 0.0
@@ -138,6 +140,7 @@ func _continue() -> void:
 	_descend()
 
 func _new_game_pressed() -> void:
+	BootTrace.mark("new_game")
 	if Discovery.has_save():
 		_menu.visible = false
 		_confirm.visible = true
@@ -158,6 +161,7 @@ func _new_game() -> void:
 	UiState.set_overlay(self, false)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	BootTrace.mark("reload")
 	get_tree().reload_current_scene()
 
 ## Glides the camera down behind the player, then hands control over.
@@ -165,6 +169,7 @@ func _descend() -> void:
 	if _busy:
 		return
 	_busy = true
+	BootTrace.mark("descend")
 	var rig_cam: Camera3D = world.get_node("CameraRig/SpringArm3D/Camera3D")
 	var from := _cam.global_transform
 	var tw := create_tween()
@@ -195,6 +200,7 @@ func _descend() -> void:
 	world.player.input_enabled = true
 	_set_game_ui(true)
 	UiState.set_overlay(self, false)
+	BootTrace.mark("play")
 	play_started.emit()
 
 func _toggle_quality() -> void:
@@ -275,6 +281,8 @@ func _show_menu() -> void:
 	_join.visible = false
 	_world_label.text = WorldMode.label(Discovery.extra)
 	_menu.get_child(0).grab_focus.call_deferred()
+
+var crash_note: Label
 
 func _build_ui() -> void:
 	_root = Control.new()
@@ -366,6 +374,16 @@ func _build_ui() -> void:
 	ver.offset_bottom = -28
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_root.add_child(ver)
+	# スマホ: 前回が途中で止まっていたら、どこで止まったかを右上に小さく（実機でログが取れないため）
+	crash_note = _label(BootTrace.previous_failure(), 13, Color(1.0, 0.8, 0.6, 0.75), 0, 0.0)
+	crash_note.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	crash_note.offset_left = -640
+	crash_note.offset_right = -24
+	crash_note.offset_top = 16
+	crash_note.offset_bottom = 40
+	crash_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	crash_note.visible = crash_note.text != ""
+	_root.add_child(crash_note)
 
 	_fade = ColorRect.new()
 	_fade.color = Color(0.01, 0.02, 0.03, 0.0)

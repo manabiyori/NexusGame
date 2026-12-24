@@ -19,6 +19,8 @@ uniform float tile = 0.25;
 uniform sampler2D slope_tex : filter_linear, repeat_disable;
 uniform float half_size = 512.0;
 uniform float cell = 2.0;
+// スマホ: 細かい凹凸（法線の模様）を省く（地形がいちばん重いので）
+uniform bool lite = false;
 
 varying vec3 world_pos;
 
@@ -78,24 +80,32 @@ void fragment() {
 	vec3 nm = vec3(0.0);
 	if (w_grass > 0.0) {
 		col += samp(grass_albedo, uv, dx, dy, far) * w_grass * vec3(0.92, 1.0, 0.85);
-		nm += textureGrad(grass_normal, uv, dx, dy).rgb * w_grass;
+		if (!lite) {
+			nm += textureGrad(grass_normal, uv, dx, dy).rgb * w_grass;
+		}
 	}
 	if (w_dirt > 0.0) {
 		col += samp(dirt_albedo, uv, dx, dy, far) * w_dirt;
-		nm += textureGrad(dirt_normal, uv, dx, dy).rgb * w_dirt;
+		if (!lite) {
+			nm += textureGrad(dirt_normal, uv, dx, dy).rgb * w_dirt;
+		}
 	}
 	if (w_rock > 0.0) {
 		col += samp(rock_albedo, uv * 0.5, dx * 0.5, dy * 0.5, far) * w_rock;
-		nm += textureGrad(rock_normal, uv * 0.5, dx * 0.5, dy * 0.5).rgb * w_rock;
+		if (!lite) {
+			nm += textureGrad(rock_normal, uv * 0.5, dx * 0.5, dy * 0.5).rgb * w_rock;
+		}
 	}
 	if (w_mud > 0.0) {
 		col += samp(mud_albedo, uv, dx, dy, far) * w_mud;
-		nm += textureGrad(mud_normal, uv, dx, dy).rgb * w_mud;
+		if (!lite) {
+			nm += textureGrad(mud_normal, uv, dx, dy).rgb * w_mud;
+		}
 	}
 	// Large-scale color variation breaks repetition.
 	col *= mix(0.82, 1.08, vnoise(world_pos.xz * 0.012));
 	ALBEDO = col;
-	NORMAL_MAP = nm;
+	NORMAL_MAP = lite ? vec3(0.5, 0.5, 1.0) : nm;
 	NORMAL_MAP_DEPTH = mix(1.0, 0.3, far);
 	ROUGHNESS = mix(0.95, 0.55, w_mud);
 }

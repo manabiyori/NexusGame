@@ -15,9 +15,11 @@ func build(p_gen: TerrainGen) -> void:
 	mat.set_shader_parameter("slope_tex", ImageTexture.create_from_image(slope_image(gen.heights())))
 	mat.set_shader_parameter("half_size", TerrainGen.HALF_SIZE)
 	mat.set_shader_parameter("cell", TerrainGen.CELL)
+	mat.set_shader_parameter("lite", Mobile.active())
 	for layer in [["grass", "Grass004"], ["dirt", "Ground037"], ["rock", "Rock030"], ["mud", "Ground054"]]:
-		mat.set_shader_parameter(layer[0] + "_albedo", load("res://assets/textures/%s/Color.jpg" % layer[1]))
-		mat.set_shader_parameter(layer[0] + "_normal", load("res://assets/textures/%s/NormalGL.jpg" % layer[1]))
+		mat.set_shader_parameter(layer[0] + "_albedo", Quality.texture("res://assets/textures/%s/Color.jpg" % layer[1]))
+		if not Mobile.active(): # スマホは凹凸の模様を使わない（読み込まない）
+			mat.set_shader_parameter(layer[0] + "_normal", Quality.texture("res://assets/textures/%s/NormalGL.jpg" % layer[1]))
 	for cz in CHUNKS:
 		for cx in CHUNKS:
 			for lod in LODS:
