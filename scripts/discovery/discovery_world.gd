@@ -10,15 +10,18 @@ var popup: Node
 var _target: Discoverable
 var _sfx: AudioStreamPlayer
 
-func build(gen: TerrainGen, landmarks: Dictionary, veg_points: Dictionary, p_player: Player, walk: Walkability = null) -> void:
+## p_placed: 前もって DiscoveryPlacer.place した結果（空ならここで計算する）
+func build(gen: TerrainGen, landmarks: Dictionary, veg_points: Dictionary, p_player: Player, walk: Walkability = null, p_placed: Dictionary = {}, pacer: Pacer = null) -> void:
 	player = p_player
-	var placed := DiscoveryPlacer.place(Discovery.all_defs(), gen, landmarks, veg_points, walk)
+	var placed := p_placed if not p_placed.is_empty() else DiscoveryPlacer.place(Discovery.all_defs(), gen, landmarks, veg_points, walk)
 	for def in Discovery.all_defs():
 		var d := Discoverable.new()
 		d.setup(def, placed[def.id])
 		add_child(d)
 		if Discovery.is_discovered(def.id):
 			d.mark_found()
+		if pacer and pacer.due():
+			await pacer.wait()
 	prompt = load("res://scenes/ui/interact_prompt.tscn").instantiate()
 	popup = load("res://scenes/ui/discovery_popup.tscn").instantiate()
 	add_child(prompt)

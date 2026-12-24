@@ -75,8 +75,9 @@ static func _score(gen: TerrainGen, key: StringName, p: Vector3) -> float:
 			return 30.0 - slope - absf(dist - 300.0) * 0.02
 	return -INF
 
-func build(gen: TerrainGen, walk: Walkability = null) -> void:
-	positions = compute(gen, walk)
+## p_positions: 前もって compute した結果（空ならここで計算する）
+func build(gen: TerrainGen, walk: Walkability = null, p_positions: Dictionary = {}, pacer: Pacer = null) -> void:
+	positions = p_positions if not p_positions.is_empty() else compute(gen, walk)
 	for key in positions:
 		var scene: PackedScene = load(SCENES[key])
 		var node: Node3D = scene.instantiate()
@@ -85,3 +86,5 @@ func build(gen: TerrainGen, walk: Walkability = null) -> void:
 		node.global_position = positions[key]
 		if node.has_method("setup"):
 			node.setup(gen)
+		if pacer and pacer.due():
+			await pacer.wait()

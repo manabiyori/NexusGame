@@ -59,11 +59,12 @@ var _check_t := 0.0
 var _stones_left := 0 ## 風鳴りの空殿: wind stones still silent on this floor (the stairs wait for them)
 var _seal_check: Callable
 
-func setup(p_world: Node3D, p_gen: TerrainGen, p_player: Player, walk: Walkability, avoid: Array) -> void:
+## p_sites: 前もって DungeonSites.plan した結果（null ならここで計算する）
+func setup(p_world: Node3D, p_gen: TerrainGen, p_player: Player, walk: Walkability, avoid: Array, p_sites = null, pacer: Pacer = null) -> void:
 	world = p_world
 	gen = p_gen
 	player = p_player
-	sites = DungeonSites.plan(gen, walk, avoid)
+	sites = p_sites if p_sites is Array else DungeonSites.plan(gen, walk, avoid)
 	if OS.is_debug_build():
 		print("[dungeons] ", ", ".join(sites.map(func(s): return "%s(%d,%.1f,%d)" % [s["id"], s["pos"].x, s["pos"].y, s["pos"].z])))
 	for s in sites:
@@ -72,6 +73,8 @@ func setup(p_world: Node3D, p_gen: TerrainGen, p_player: Player, walk: Walkabili
 		add_child(e)
 		e.build(s, gen, _try_enter.bind(s))
 		_entrances[s["id"]] = e
+		if pacer and pacer.due():
+			await pacer.wait()
 
 func in_dungeon() -> bool:
 	return not current.is_empty()

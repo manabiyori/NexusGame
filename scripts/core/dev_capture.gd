@@ -14,7 +14,10 @@ var _elapsed := 0.0
 var _frames := 0
 var _sum := {}
 
+var _boot_usec := 0
+
 func _ready() -> void:
+	_boot_usec = Time.get_ticks_usec()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):
@@ -129,7 +132,34 @@ func _sample() -> Dictionary:
 		"video_mem_mb": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 	}
 
+## 1 フレームの最長の止まり（世界づくりの区切りを確かめる）
+var _last_usec := 0
+var _longest_usec := 0
+var _longest_stage := ""
+var _ready_ms := -1
+
+func _track_stall() -> void:
+	var now := Time.get_ticks_usec()
+	if _last_usec > 0 and now - _last_usec > 150000:
+		print("[stall] %.0f ms (%s)" % [(now - _last_usec) / 1000.0, BootTrace.stage])
+	if _last_usec > 0 and now - _last_usec > _longest_usec:
+		_longest_usec = now - _last_usec
+		_longest_stage = BootTrace.stage
+	_last_usec = now
+
+static func world_loading(tree: SceneTree) -> bool:
+	var w := tree.current_scene
+	return w != null and w.get("loading") == true
+
 func _process(delta: float) -> void:
+	if _last_usec == 0 and _ready_ms < 0:
+		_last_usec = _boot_usec
+	_track_stall()
+	if world_loading(get_tree()) and not OS.get_cmdline_user_args().has("--shot-loading"):
+		return # 世界ができるまでは数えない（--delay は世界ができてから。--shot-loading なら起動から）
+	if _ready_ms < 0:
+		_ready_ms = Time.get_ticks_msec()
+		print("[stall] world ready at %.1fs, longest frame so far %.0f ms (%s)" % [_ready_ms / 1000.0, _longest_usec / 1000.0, _longest_stage])
 	_elapsed += delta
 	if _elapsed > 1.0:
 		_frames += 1
@@ -174,6 +204,7 @@ func _process(delta: float) -> void:
 			f.store_line("scene textures %d  %.1fMB" % [tex.size(), all / 1048576.0])
 			for t in tex.slice(0, 25):
 				f.store_line("  %.1fMB %s" % [t[0] / 1048576.0, t[1]])
+		print("[stall] longest frame %.0f ms (%s)" % [_longest_usec / 1000.0, _longest_stage])
 		# behave like the user closing the window (lets the world save)
 		get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
 		get_tree().quit()

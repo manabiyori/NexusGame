@@ -14,8 +14,9 @@ var base_tex: ImageTexture
 var fog_tex: ImageTexture
 var _last := Vector3.INF
 
-func build(gen: TerrainGen, p_player: Player) -> void:
-	base_tex = ImageTexture.create_from_image(MapArt.base_image(gen))
+## base: 前もって作った MapArt.base_image（null ならここで作る）
+func build(gen: TerrainGen, p_player: Player, base: Image = null) -> void:
+	base_tex = ImageTexture.create_from_image(base if base != null else MapArt.base_image(gen))
 	fog_tex = ImageTexture.create_from_image(grid.image())
 	grid.changed.connect(_on_changed)
 	p_player.moved.connect(_on_moved)

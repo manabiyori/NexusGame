@@ -16,6 +16,8 @@ func _ready() -> void:
 	set_process(not _plan.is_empty())
 
 func _process(delta: float) -> void:
+	if DevCapture.world_loading(get_tree()):
+		return # 世界ができてから数える
 	_t += delta
 	for e in _plan:
 		var on: bool = _t >= e[1] and _t < e[2]

@@ -7,12 +7,15 @@ const LODS := [[1, 0.0, 130.0], [4, 120.0, 380.0], [8, 360.0, 0.0]] # [step, beg
 
 var gen: TerrainGen
 
-func build(p_gen: TerrainGen) -> void:
+## slope: 前もって作った Terrain.slope_image（null ならここで作る）。pacer: 区切って作る。
+func build(p_gen: TerrainGen, pacer: Pacer = null, slope: Image = null) -> void:
 	gen = p_gen
+	if slope == null:
+		slope = slope_image(gen.heights())
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/terrain.gdshader")
 	mat.set_shader_parameter("water_level", TerrainGen.WATER_LEVEL)
-	mat.set_shader_parameter("slope_tex", ImageTexture.create_from_image(slope_image(gen.heights())))
+	mat.set_shader_parameter("slope_tex", ImageTexture.create_from_image(slope))
 	mat.set_shader_parameter("half_size", TerrainGen.HALF_SIZE)
 	mat.set_shader_parameter("cell", TerrainGen.CELL)
 	mat.set_shader_parameter("lite", Mobile.active())
@@ -32,6 +35,8 @@ func build(p_gen: TerrainGen) -> void:
 				if lod[0] > 1:
 					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(mi)
+			if pacer and pacer.due():
+				await pacer.wait()
 	_build_collision()
 	_build_water()
 

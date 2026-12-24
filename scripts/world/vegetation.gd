@@ -22,15 +22,16 @@ var _pads: Array[float] = []
 var _kinds: Array[StringName] = []
 
 ## clearings: world positions around which trees/rocks are removed (landmarks).
-func build(p_gen: TerrainGen, clearings: Array = [], clear_radius := 26.0) -> void:
+## scatter: 前もって Scatter.points した結果（kind -> 点。空ならここで計算する）。pacer: 区切って作る。
+func build(p_gen: TerrainGen, clearings: Array = [], clear_radius := 26.0, scatter: Dictionary = {}, pacer: Pacer = null) -> void:
 	gen = p_gen
 	for kind in KINDS:
-		var pts := Scatter.points(gen, kind, GameConfig.NEXUS_SEED)
+		var pts: PackedVector3Array = scatter[kind] if scatter.has(kind) else Scatter.points(gen, kind, GameConfig.NEXUS_SEED)
 		if kind in [&"tree", &"rock"] and not clearings.is_empty():
 			pts = _without_clearings(pts, clearings, clear_radius)
 		points[kind] = pts
-		_place(kind, pts)
-	_build_colliders()
+		await _place(kind, pts, pacer)
+	await _build_colliders(pacer)
 
 static func _without_clearings(pts: PackedVector3Array, clearings: Array, r: float) -> PackedVector3Array:
 	var out := PackedVector3Array()
@@ -55,7 +56,7 @@ func _meshes(kind: StringName) -> Array[Mesh]:
 			&"glowplant": out.append(VegetationMeshes.glowplant(500 + v))
 	return out
 
-func _place(kind: StringName, pts: PackedVector3Array) -> void:
+func _place(kind: StringName, pts: PackedVector3Array, pacer: Pacer = null) -> void:
 	var meshes := _meshes(kind)
 	var nv := meshes.size()
 	var rng := RandomNumberGenerator.new()
@@ -84,6 +85,8 @@ func _place(kind: StringName, pts: PackedVector3Array) -> void:
 				buckets[key].append([[], []])
 		buckets[key][v][0].append(Transform3D(basis, p - Vector3(0, sink, 0)))
 		buckets[key][v][1].append(Color(tint.r, tint.g, tint.b, 1.0))
+		if pacer and n % 512 == 0 and pacer.due():
+			await pacer.wait()
 	for key in buckets:
 		var center := Vector3(-TerrainGen.HALF_SIZE + (key.x + 0.5) * bsize, 0, -TerrainGen.HALF_SIZE + (key.y + 0.5) * bsize)
 		for v in nv:
@@ -110,6 +113,8 @@ func _place(kind: StringName, pts: PackedVector3Array) -> void:
 			_base_ranges.append(KINDS[kind][0])
 			_pads.append(bsize * 0.71) # range is measured to the bucket center
 			_kinds.append(kind)
+		if pacer and pacer.due():
+			await pacer.wait()
 	apply_quality()
 
 ## Re-applies draw distances after a quality change.
@@ -118,17 +123,21 @@ func apply_quality() -> void:
 		_instances[i].visibility_range_end = _base_ranges[i] * Quality.vegetation_range_mult(_kinds[i]) + _pads[i]
 		_instances[i].visibility_range_end_margin = 10.0
 
-func _build_colliders() -> void:
+func _build_colliders(pacer: Pacer = null) -> void:
 	var body := StaticBody3D.new()
 	body.name = "VegetationBody"
 	var trunk := CylinderShape3D.new()
 	trunk.radius = 0.45
 	trunk.height = 6.0
+	var i := 0
 	for p in points[&"tree"]:
 		var cs := CollisionShape3D.new()
 		cs.shape = trunk
 		cs.position = p + Vector3(0, 3.0, 0)
 		body.add_child(cs)
+		i += 1
+		if pacer and i % 256 == 0 and pacer.due():
+			await pacer.wait()
 	var boulder := SphereShape3D.new()
 	boulder.radius = 0.9
 	for p in points[&"rock"]:

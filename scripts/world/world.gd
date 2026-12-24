@@ -50,27 +50,38 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.has("--reset-save"):
 		Discovery.reset()
+	# 世界づくりのあいだは止めて、「世界をつくっています…」を出す（画面とスマホの応答は止めない）
+	_begin_loading()
+	await get_tree().process_frame
 	Discovery.load_state()
 	_install_history(args)
+	var pacer := Pacer.new(get_tree(), LOAD_BUDGET_MS)
+	pacer.on_wait = _show_load
 	var t0 := Time.get_ticks_msec()
+	BootTrace.mark("prep")
+	var prep := WorldPrep.new(gen, Discovery.all_defs())
+	await prep.run_async(get_tree(), func(): _loader.show_progress(prep.progress() * 0.5, prep.step_name()))
+	var pr: Dictionary = prep.result
 	BootTrace.mark("terrain")
-	$Terrain.build(gen)
+	_show_load()
+	await $Terrain.build(gen, pacer, pr["slope"])
 	var t1 := Time.get_ticks_msec()
-	var walk := Walkability.new(gen)
+	var walk: Walkability = pr["walk"]
 	BootTrace.mark("landmarks")
-	$Landmarks.build(gen, walk)
+	await $Landmarks.build(gen, walk, pr["landmarks"], pacer)
+	await pacer.wait()
 	BootTrace.mark("dungeons")
 	dungeons = DungeonRun.new()
 	dungeons.name = "Dungeons"
 	add_child(dungeons)
-	dungeons.setup(self, gen, player, walk, $Landmarks.positions.values())
+	await dungeons.setup(self, gen, player, walk, $Landmarks.positions.values(), pr["dungeon_sites"], pacer)
 	dungeons.entered.connect(func(_s): $Minimap.visible = false; BootTrace.mark("dungeon"))
 	dungeons.left.connect(func(_s): $Minimap.visible = not realms.in_realm()) # the sky dungeon leads back into its realm
 	BootTrace.mark("realms")
 	realms = RealmRun.new()
 	realms.name = "Realms"
 	add_child(realms)
-	realms.setup(self, gen, player, walk, $Landmarks.positions.values(), dungeons.sites)
+	await realms.setup(self, gen, player, walk, $Landmarks.positions.values(), dungeons.sites, pr["realm_sites"], pacer)
 	realms.entered.connect(func(_s): $Minimap.visible = false; BootTrace.mark("realm"))
 	realms.left.connect(func(_s): $Minimap.visible = true)
 	var t2 := Time.get_ticks_msec()
@@ -78,24 +89,31 @@ func _ready() -> void:
 	for s in dungeons.sites + realms.enabled_sites():
 		clear_spots.append(s["pos"])
 	BootTrace.mark("vegetation")
-	$Vegetation.build(gen, clear_spots)
+	await pacer.wait()
+	await $Vegetation.build(gen, clear_spots, 26.0, pr["scatter"], pacer)
 	print("[world] terrain %d ms, landmarks %d ms, vegetation %d ms" % [t1 - t0, t2 - t1, Time.get_ticks_msec() - t2])
 	player.gen = gen
 	BootTrace.mark("discoveries")
-	$Discoveries.build(gen, $Landmarks.positions, $Vegetation.points, player, walk)
-	$Exploration.build(gen, player)
+	await pacer.wait()
+	await $Discoveries.build(gen, $Landmarks.positions, $Vegetation.points, player, walk, pr.get("discoveries", {}), pacer)
+	await pacer.wait()
+	$Exploration.build(gen, player, pr.get("map_base"))
 	$Minimap.setup($Exploration, player)
 	$WorldMap.setup($Exploration, player, $Discoveries)
 	$HUD.setup(player, $CameraRig, $Discoveries)
 	$Journal.player = player
 	add_to_group("world")
 	BootTrace.mark("adventure")
-	_build_adventure()
+	await pacer.wait()
+	await _build_adventure(pacer)
+	await pacer.wait()
+	BootTrace.mark("story")
 	story = StoryDirector.new()
 	story.name = "Story"
 	add_child(story)
 	story.setup(self)
 	BootTrace.mark("restore")
+	await pacer.wait()
 	_restore(args)
 	_restore_history(args)
 	$Discoveries.found.connect(_on_discovered)
@@ -109,6 +127,7 @@ func _ready() -> void:
 	add_child(creator)
 	creator.chosen.connect(_on_look_chosen)
 	$Title.play_started.connect(_maybe_create_character)
+	_end_loading()
 	if TitleScreen.should_show(args) and not TitleScreen.skip_next:
 		BootTrace.mark("title")
 		$Title.open(self, true)
@@ -126,6 +145,72 @@ func _ready() -> void:
 		$Minimap.move_for_touch()
 
 var touch: TouchControls
+
+## 世界づくりの 1 回の区切り（ms）。スマホは PC の数倍かかるので、PC で小さめに。
+const LOAD_BUDGET_MS := 40.0
+## 世界をつくっている途中（止めてある・開発用のシャッターや自動操作も待つ）
+var loading := false
+var _loader: LoadingScreen
+## 段階 -> [表示の割合, 名前]
+const LOAD_STAGES := {"prep": [0.0, "高さ"], "terrain": [0.5, "地形"], "landmarks": [0.62, "目印"], "dungeons": [0.64, "ダンジョンの入口"],
+	"realms": [0.66, "領域の門"], "vegetation": [0.68, "木と草"], "discoveries": [0.86, "発見物"], "adventure": [0.88, "魔物"], "village": [0.9, "里"], "menus": [0.91, "メニュー"], "building": [0.92, "建築"],
+	"studies": [0.93, "研究"], "history": [0.94, "世界の歴史"], "base": [0.95, "拠点"], "eco": [0.96, "生き物"], "story": [0.97, "物語"],
+	"restore": [0.98, "記録"]}
+
+## 世界づくりで使う重い素材。計算のあいだに別のスレッドで読み始めておく（読み込みで止まらない）。
+static func preload_paths() -> Array[String]:
+	var out: Array[String] = []
+	for t in ["Grass004", "Ground037", "Rock030", "Ground054", "Bark012"]:
+		var ext := "png" if t == "Bark012" else "jpg"
+		out.append("res://assets/textures/%s/Color.%s" % [t, ext])
+		out.append("res://assets/textures/%s/NormalGL.%s" % [t, ext])
+	for s in ["terrain", "water", "waterfall", "glow", "foliage", "grass", "map_view"]:
+		out.append("res://shaders/%s.gdshader" % s)
+	for k in Landmarks.SCENES:
+		out.append(Landmarks.SCENES[k])
+	out.append(HeroModel.ANIMS)
+	for sex in HeroModel.BODY:
+		out.append(HeroModel.BODY[sex])
+		out.append("res://assets/characters/hero/hair/%s.gltf" % HeroModel.EYEBROWS[sex])
+	for k in Village.KEEPER_LOOKS + [[&"male", 2, 3, &"elder_robe"]]:
+		for p in OutfitDb.parts(k[0], k[3]):
+			out.append(HeroModel.OUTFIT_DIR % p)
+		var l := HeroLook.new()
+		l.sex = k[0]
+		l.hair = k[1]
+		out.append(l.hair_file())
+	out.append("res://scenes/ui/interact_prompt.tscn")
+	out.append("res://scenes/ui/discovery_popup.tscn")
+	var seen := {}
+	var uniq: Array[String] = []
+	for p in out:
+		if not seen.has(p) and ResourceLoader.exists(p):
+			seen[p] = true
+			uniq.append(p)
+	return uniq
+
+func _begin_loading() -> void:
+	for p in preload_paths():
+		ResourceLoader.load_threaded_request(p)
+	loading = true
+	get_tree().paused = true
+	get_viewport().disable_3d = true
+	_loader = LoadingScreen.new()
+	_loader.name = "Loading"
+	add_child(_loader)
+	UiState.set_overlay(_loader, true)
+
+func _show_load() -> void:
+	var s: Array = LOAD_STAGES.get(BootTrace.stage, [_loader.fraction, ""])
+	_loader.show_progress(s[0], s[1])
+
+func _end_loading() -> void:
+	loading = false
+	get_tree().paused = false
+	get_viewport().disable_3d = false
+	UiState.set_overlay(_loader, false)
+	_loader.queue_free()
+	_loader = null
 
 ## スマホ: 力（晶護の盾）・技・道具のボタンは、持っているときだけ出す。
 func _has_touch_button(action: String) -> bool:
@@ -166,7 +251,13 @@ static func dev_entry() -> bool:
 	return false
 
 ## Combat layer: monsters, combat HUD, death and respawn.
-func _build_adventure() -> void:
+## 区切りごとに 1 フレーム待つ（段階の名前を記録して）
+func _step(pacer: Pacer, id: String) -> void:
+	if pacer:
+		await pacer.wait()
+	BootTrace.mark(id)
+
+func _build_adventure(pacer: Pacer = null) -> void:
 	monsters = MonsterSpawner.new()
 	monsters.name = "Monsters"
 	add_child(monsters)
@@ -179,10 +270,12 @@ func _build_adventure() -> void:
 	add_child(combat_hud)
 	combat_hud.setup(player.combat)
 	player.combat.died.connect(_on_player_died)
+	await _step(pacer, "village")
 	village = Village.new()
 	village.name = "Village"
 	add_child(village)
-	village.build(gen)
+	await village.build(gen, pacer)
+	await _step(pacer, "menus")
 	interact_hub = InteractHub.new()
 	interact_hub.name = "InteractHub"
 	add_child(interact_hub)
@@ -210,6 +303,7 @@ func _build_adventure() -> void:
 			var a := TAU * i / 10.0
 			Burst.spawn(self, at + Vector3(cos(a) * reach * 0.8, 0.9, sin(a) * reach * 0.8), Color(1.0, 0.88, 0.55), 6))
 	player.combat.technique_used.connect(func(id: StringName): combat_hud.toast(PlayerCombat.NAMES[id]))
+	await _step(pacer, "building")
 	build = BuildSystem.new()
 	build.name = "Building"
 	add_child(build)
@@ -231,9 +325,13 @@ func _build_adventure() -> void:
 	build.markers_changed.connect(_rebuild_safe_zones)
 	build.notice.connect(combat_hud.toast)
 	inventory_menu.store = build.storage
+	await _step(pacer, "studies")
 	_build_studies()
+	await _step(pacer, "history")
 	_build_history()
+	await _step(pacer, "base")
 	_build_base()
+	await _step(pacer, "eco")
 	_build_eco()
 	$WorldMap.places = func():
 		var out := [[Village.CENTER, "風見の里", Color(1.0, 0.85, 0.5)]] + dungeons.map_places() + realms.map_places()

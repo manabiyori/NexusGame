@@ -47,11 +47,12 @@ var _last_area := &"" ## the part of 天原 last stood on
 var _gate: Node3D ## 風鳴りの空殿's gate in the old city
 var _no_monsters := OS.get_cmdline_user_args().has("--no-monsters")
 
-func setup(p_world: Node3D, p_gen: TerrainGen, p_player: Player, walk: Walkability, avoid: Array, dungeon_sites: Array) -> void:
+## p_sites: 前もって RealmSites.plan した結果（null ならここで計算する）
+func setup(p_world: Node3D, p_gen: TerrainGen, p_player: Player, walk: Walkability, avoid: Array, dungeon_sites: Array, p_sites = null, pacer: Pacer = null) -> void:
 	world = p_world
 	gen = p_gen
 	player = p_player
-	sites = RealmSites.plan(gen, walk, avoid, dungeon_sites)
+	sites = p_sites if p_sites is Array else RealmSites.plan(gen, walk, avoid, dungeon_sites)
 	if OS.is_debug_build():
 		print("[realms] ", ", ".join(sites.map(func(s): return "%s(%d,%.1f,%d)" % [s["id"], s["pos"].x, s["pos"].y, s["pos"].z])))
 	for s in sites:
@@ -62,6 +63,8 @@ func setup(p_world: Node3D, p_gen: TerrainGen, p_player: Player, walk: Walkabili
 		add_child(e)
 		e.build(s, gen, _try_enter.bind(s))
 		_entrances[s["kind"]] = e
+		if pacer and pacer.due():
+			await pacer.wait()
 	hud = RealmHud.new()
 	hud.name = "RealmHud"
 	add_child(hud)

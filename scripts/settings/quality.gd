@@ -76,14 +76,31 @@ static func texture(path: String) -> Texture2D:
 	if not Mobile.active() or t == null or t.get_width() <= MOBILE_TEX_MAX:
 		return t
 	if not _tex_cache.has(path):
-		var img := t.get_image()
-		if img.is_compressed():
-			return t
-		img.clear_mipmaps()
-		img.resize(MOBILE_TEX_MAX, MOBILE_TEX_MAX * img.get_height() / img.get_width(), Image.INTERPOLATE_BILINEAR)
-		img.generate_mipmaps()
-		_tex_cache[path] = ImageTexture.create_from_image(img)
+		_tex_cache[path] = ImageTexture.create_from_image(shrink(t.get_image(), MOBILE_TEX_MAX))
 	return _tex_cache[path]
+
+## 一辺が `max_side` 以下になるまで縮めた画像。細かさの段（ミップマップ）があればその段をそのまま使う
+## （計算しなおさないので速い）。
+static func shrink(img: Image, max_side: int) -> Image:
+	var level := 0
+	var w := img.get_width()
+	var h := img.get_height()
+	while maxi(w, h) > max_side:
+		w = maxi(w >> 1, 1)
+		h = maxi(h >> 1, 1)
+		level += 1
+	if level == 0:
+		return img
+	if img.has_mipmaps() and level < img.get_mipmap_count() + 1:
+		var data := img.get_data().slice(img.get_mipmap_offset(level))
+		return Image.create_from_data(w, h, true, img.get_format(), data)
+	var out := img.duplicate() as Image
+	if out.is_compressed():
+		out.decompress()
+	out.clear_mipmaps()
+	out.resize(w, h, Image.INTERPOLATE_BILINEAR)
+	out.generate_mipmaps()
+	return out
 
 ## Vegetation draw-distance multiplier for the current preset.
 static func vegetation_range_mult(kind: StringName = &"") -> float:

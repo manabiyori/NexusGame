@@ -20,7 +20,8 @@ const NAMES := {
 	"realms": "領域の門", "vegetation": "木と草", "discoveries": "発見物", "adventure": "魔物と冒険",
 	"story": "物語", "restore": "記録の読み込み", "title": "タイトル", "new_game": "はじめから",
 	"descend": "タイトルから降りる", "creator": "外見選び", "look_chosen": "外見を決めた", "play": "遊び始め",
-	"playing": "遊んでいる途中", "realm": "領域に入る", "dungeon": "ダンジョンに入る", "reload": "世界を作り直す",
+	"playing": "遊んでいる途中", "prep": "高さと場所の計算", "village": "里", "menus": "メニュー", "building": "建築",
+	"studies": "研究", "history": "世界の歴史", "base": "拠点", "eco": "生き物", "realm": "領域に入る", "dungeon": "ダンジョンに入る", "reload": "世界を作り直す",
 }
 
 ## テスト用: -1 = 自動、0 = 記録しない、1 = 記録する
@@ -62,10 +63,10 @@ static func sample() -> Dictionary:
 
 ## 段階 `id` に入った（その段階の途中で止まれば、次の起動で知らせる）。
 static func mark(id: String) -> void:
+	stage = id # 段階の名前は PC でも（世界をつくる画面の表示）
 	if not enabled():
 		return
 	_load_previous()
-	stage = id
 	var s := sample()
 	var total: float = s["static_mb"] + s["video_mb"]
 	peak_mb = maxf(peak_mb, total)
@@ -73,6 +74,14 @@ static func mark(id: String) -> void:
 		id, Time.get_ticks_msec() / 1000.0, total, s["static_mb"], s["video_mb"], s["texture_mb"], s["buffer_mb"], s["objects"], s["nodes"],
 		s["resources"], s["draws"], s["prims"], s["fps"], (" os_free=%dMB" % s["os_free_mb"]) if s.has("os_free_mb") else ""])
 	_write(false)
+
+static var _lap_usec := 0
+## 開発用: 前の lap からの時間（40ms 以上なら [lap] でログに）
+static func lap(name: String) -> void:
+	var now := Time.get_ticks_usec()
+	if _lap_usec > 0 and now - _lap_usec > 40000 and OS.get_cmdline_user_args().has("--perf-trace"):
+		print("[lap] %-14s %d ms" % [name, (now - _lap_usec) / 1000])
+	_lap_usec = now
 
 ## 遊んでいる途中のメモリを時々書き足す（ピークが分かるように）。段階は変えない。
 static func tick() -> void:

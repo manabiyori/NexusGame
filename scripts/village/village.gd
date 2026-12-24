@@ -45,7 +45,8 @@ var _wood: StandardMaterial3D
 var _dark_wood: StandardMaterial3D
 var _stone: StandardMaterial3D
 
-func build(p_gen: TerrainGen) -> void:
+## pacer: 区切って作る（人形 1 体ずつなど）
+func build(p_gen: TerrainGen, pacer: Pacer = null) -> void:
 	gen = p_gen
 	_wood = _mat(Color(0.48, 0.34, 0.22), 0.85)
 	_dark_wood = _mat(Color(0.3, 0.2, 0.13), 0.9)
@@ -54,9 +55,15 @@ func build(p_gen: TerrainGen) -> void:
 	_pillar(CENTER)
 	for h in HOUSES:
 		_house(CENTER + h[0], h[1])
+		if pacer and pacer.due():
+			await pacer.wait()
 	for s in STALLS:
 		_stall(s)
+		if pacer and pacer.due():
+			await pacer.wait()
 	_elder()
+	if pacer and pacer.due():
+		await pacer.wait()
 	_record_office()
 	for a in 6:
 		var p := CENTER + Vector3(cos(a * TAU / 6.0 + 0.3), 0, sin(a * TAU / 6.0 + 0.3)) * 16.0
@@ -65,6 +72,8 @@ func build(p_gen: TerrainGen) -> void:
 	for c in get_children():
 		if c is Node3D:
 			MeshBaker.bake(c)
+			if pacer and pacer.due():
+				await pacer.wait()
 	MeshBaker.bake(self)
 
 func _ground(p: Vector3) -> Vector3:
